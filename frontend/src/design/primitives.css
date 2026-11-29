@@ -2069,3 +2069,143 @@ html[data-theme='dark'] .settings-side-item.active {
   z-index: 150;
   box-shadow: 2px 2px 0 var(--ink);
 }
+
+/* ===== Layout utilities (plugin pages) ===== */
+/* The spacing a page body needs between its parts, on one scale. A plugin page
+   is only the body the console frames — title block and `.page` padding are the
+   console's — so these are what a plugin lays that body out with instead of an
+   inline `display: flex; gap: …` per screen, each with its own gap (0.5rem, 6,
+   1rem, 1.25rem, 16 …) so no two pages lined up. Nothing here sets a column
+   count: `.card-grid` fills by minimum width, so it collapses to one column on
+   a phone without a tier in responsive.css. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.stack.gap-xs {
+  gap: 4px;
+}
+.stack.gap-sm {
+  gap: 8px;
+}
+.stack.gap-lg {
+  gap: 24px;
+}
+/* A horizontal run: buttons, tags, a label beside its value. Wraps rather than
+   overflowing, because a toolbar that outgrows a narrow column is the commonest
+   way these pages break. */
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+/* Same gap scale as .stack, so `gap-sm` means 8px in both directions. */
+.cluster.gap-xs {
+  gap: 4px;
+}
+.cluster.gap-sm {
+  gap: 8px;
+}
+.cluster.gap-lg {
+  gap: 24px;
+}
+/* The one child that takes the leftover width — a search box beside its
+   button — and still wraps below a usable minimum instead of squeezing. */
+.cluster > .grow {
+  flex: 1 1 200px;
+}
+.cluster.between {
+  justify-content: space-between;
+}
+.cluster.end {
+  justify-content: flex-end;
+}
+/* Equal-height children, for a row of panels or cards: `.cluster` centres by
+   default, which offsets the shorter one. */
+.cluster.stretch {
+  align-items: stretch;
+}
+.cluster.top {
+  align-items: flex-start;
+}
+/* Children of a stack are spaced by its gap alone; a paragraph's or list's
+   default margin would add to it. */
+.stack > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+/* A form column: single-line inputs stretch to their container, and on a wide
+   screen that is 1200px of text box for a hostname. */
+.measure {
+  max-width: 720px;
+}
+/* A control that keeps its own width in a grid or stack, instead of stretching. */
+.self-start {
+  align-self: start;
+  justify-self: start;
+}
+.flush {
+  margin: 0;
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+.card-grid.wide {
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+}
+/* Text tones. The two greys the plugin pages kept inlining as
+   `fontSize: 12, color: var(--ink-3)` and its 0.75rem / ink-2 cousins. */
+.text-muted {
+  color: var(--ink-3);
+}
+/* One step darker than muted: secondary copy that is still body text. */
+.text-soft {
+  color: var(--ink-2);
+}
+/* Links in plugin pages: the console has no bare-anchor rule, so an unclassed
+   `<a>` is the browser's blue. */
+.text-link {
+  color: var(--signal-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.text-link:hover {
+  color: var(--signal-deep);
+}
+.text-sm {
+  font-size: 12px;
+}
+.text-mono {
+  font-family: var(--mono);
+}
+.text-strong {
+  font-weight: 600;
+}
+.text-break {
+  overflow-wrap: anywhere;
+}
+/* A titled group of fields inside a panel: the legend reads as a section label
+   and the browser's own fieldset border and inset go. `display: flex` on a
+   fieldset is why this is a `.stack` modifier rather than a separate class. */
+fieldset.stack {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+fieldset.stack > legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-3);
+}

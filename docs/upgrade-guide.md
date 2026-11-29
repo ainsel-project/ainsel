@@ -230,6 +230,64 @@ rule. See
 [network-policies.md](network-policies.md#domain-filtered-https-egress-agentegressproxy)
 for the full picture.
 
+### Upgrading from v0.3 to v0.4
+
+No Postgres migration, no new required `values.yaml` key and no CRD schema change: the only
+CRD edit is a rewritten description on `AgentImage.spec.tools[].disabled`. Upgrade as in
+[General upgrade procedure](#general-upgrade-procedure); there is nothing to do before or
+after it except the checks below.
+
+#### Before the upgrade
+
+1. **Look for clients of the agent-image API.** Anything of yours that sends or reads
+   `enabled` on an image tool (scripts, plugins, MCP clients) keeps working on requests —
+   the field is accepted and ignored — but a reader that expects `enabled` in a response
+   will no longer find it.
+2. **Look for clients that branch on `403`.** See *Denied resource access answers 404* below.
+
+#### What changed
+
+- **Breaking: the image tool enable/disable switch is removed.** Since the grant moved to
+  `Agent.spec.enabledTools` ([#244](https://github.com/ainsel-project/ainsel/issues/244)),
+  an image tool's *Enabled/Disabled* switch restricted nothing — an agent that names a tool
+  gets it regardless of what the image page showed. Switching a tool "Disabled" there was a
+  cosmetic state, not a control. The console no longer renders the per-tool checkbox, the
+  bulk *All on*/*All off* buttons or any `N/M on` counters on the image's Tools tab, and
+  `enabled` is gone from the hub's agent-image request and response (a request that still
+  sends it is accepted and the field ignored). `AgentImage.spec.tools` stays: it is the
+  catalog the runtime provides and what grants are validated against. The CRD's
+  `spec.tools[].disabled` field is deprecated — the hub never reads or writes it, a stored
+  value survives untouched so existing objects still decode, and it is dropped with the
+  next schema tightening. Nothing about an agent's effective tool set changes because of
+  this removal; what preserves (or narrows) today's effective sets is the
+  `Agent.spec.enabledTools` grant migration
+  ([#368](https://github.com/ainsel-project/ainsel/issues/368)): an empty grant now means
+  *every* tool the image provides, a non-empty one is a hard limit.
+
+- **Denied resource access answers non-admins `404`, not `403`.** The resource authz guards
+  now return the same opaque `404` a missing resource gets, so a caller cannot confirm that
+  another tenant's agent, connector or invocation exists
+  ([#390](https://github.com/ainsel-project/ainsel/issues/390)). `403` remains for group
+  and admin gates. A client that treats `403` as "exists but forbidden" must treat `404`
+  the same way. See [Access Control](access-control.md) and the *Access* notes in the
+  [API reference](api-reference.md).
+- **Turn-timeout nack is retained and shown.** A task that hit the turn ceiling and later
+  completed is badged in the console, and the runner's nack wording changed so the hub can
+  match it. Roll the hub and the agent runtime images forward together, so the hub and
+  runner agree on the wording.
+- **Plugin pages can open an authenticated WebSocket.** The hub accepts a bearer token on
+  plugin WebSocket upgrades. Additive; nothing to configure.
+- **Console layout classes for plugin pages** (`.stack`, `.cluster`, `text-link` and
+  others) are new, and `.cluster` now uses the same gap scale as `.stack`. A plugin page
+  that already used `.cluster` may render with different spacing.
+- **Frontend image pinned to `nginx:1.31.9-alpine`** for upstream CVE fixes.
+
+#### Rolling back
+
+`helm rollback ainsel <revision> -n <ns>` is safe: v0.4 ran no database migration and
+changed no stored object. A tool entry written with the deprecated `disabled` flag
+survives either direction untouched.
+
 ### Upgrading from v0.2 to v0.3
 
 One ordered procedure for the whole jump, rehearsed end to end in a vcluster with
@@ -568,23 +626,6 @@ endpoints address agents: `PUT`/`DELETE /api/v1/skills/{id}/assignments/{agentNa
 the delete-conflict referrers are `{"agentName", "agentId"}` instead of
 `{"agentImageName", "agentImageId"}`. In the console the image's Tools tab is now clearly
 the catalog, and each agent's Tools and Skills sections edit that agent's own selection.
-
-- **Breaking: the image tool enable/disable switch is removed.** Since the grant moved to
-  `Agent.spec.enabledTools` ([#244](https://github.com/ainsel-project/ainsel/issues/244)),
-  an image tool's *Enabled/Disabled* switch restricted nothing — an agent that names a tool
-  gets it regardless of what the image page showed. Switching a tool "Disabled" there was a
-  cosmetic state, not a control. The console no longer renders the per-tool checkbox, the
-  bulk *All on*/*All off* buttons or any `N/M on` counters on the image's Tools tab, and
-  `enabled` is gone from the hub's agent-image request and response (a request that still
-  sends it is accepted and the field ignored). `AgentImage.spec.tools` stays: it is the
-  catalog the runtime provides and what grants are validated against. The CRD's
-  `spec.tools[].disabled` field is deprecated — the hub never reads or writes it, a stored
-  value survives untouched so existing objects still decode, and it is dropped with the
-  next schema tightening. Nothing about an agent's effective tool set changes because of
-  this removal; what preserves (or narrows) today's effective sets is the
-  `Agent.spec.enabledTools` grant migration
-  ([#368](https://github.com/ainsel-project/ainsel/issues/368)): an empty grant now means
-  *every* tool the image provides, a non-empty one is a hard limit.
 
 #### `next-task` long-poll removed
 
