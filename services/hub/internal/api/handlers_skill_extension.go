@@ -10,8 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -70,13 +70,6 @@ const (
 	// re-lists, which ttlMs tells it to do within five minutes.
 	skillCacheTTLMs = 300_000
 )
-
-// skillURISlug mirrors the store's slugRegex (skills.validateID): ids are
-// the sole component of a skill URI, so a URI can only identify a real row
-// when its id part matches the same grammar. Kept as a local copy because
-// the skills package does not export its expression; the two must stay in
-// step, enforced by TestSkillURISlugMatchesStoreGrammar.
-var skillURISlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // skillCatalogueHandler is the single composition point for the catalogue
 // endpoint: the extension router in front of the streamable MCP server,
@@ -169,10 +162,13 @@ func writeSkillJSONRPC(w http.ResponseWriter, id json.RawMessage, result any, rp
 	}{JSONRPC: "2.0", ID: id, Result: result, Error: rpcErr}
 	// A result is always a struct built from fixed fields and store rows;
 	// an encode failure here would be a bug, not input, and the router has
-	// no better answer than saying so.
+	// no better answer than saying so. The status line is already written,
+	// so the http.Error below only truncates the body — the log line is what
+	// makes the failure visible at all.
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		slog.Error("encode JSON-RPC skill response", "error", err)
 		http.Error(w, "failed to encode JSON-RPC response", http.StatusInternalServerError)
 	}
 }
@@ -352,7 +348,7 @@ func parseSkillURI(uri string) (string, bool) {
 		return "", false
 	}
 	id := strings.TrimSuffix(strings.TrimPrefix(uri, skillURIPrefix), skillURISuffix)
-	if !skillURISlug.MatchString(id) {
+	if !skills.ValidID.MatchString(id) {
 		return "", false
 	}
 	return id, true
@@ -443,7 +439,7 @@ func skillTemplateVar(v any) string {
 func readSkillResource(d SkillDiscovery) server.ResourceTemplateHandlerFunc {
 	return func(ctx context.Context, req mcp.ReadResourceRequest) ([]mcp.ResourceContents, error) {
 		id := skillTemplateVar(req.Params.Arguments["id"])
-		if id == "" || !skillURISlug.MatchString(id) {
+		if id == "" || !skills.ValidID.MatchString(id) {
 			return nil, fmt.Errorf("%w: no skill with id %q", server.ErrResourceNotFound, req.Params.URI)
 		}
 		sk, err := d.Get(ctx, id)

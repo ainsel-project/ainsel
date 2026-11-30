@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -516,15 +515,16 @@ func TestSkillsRouterOnlyInterceptsExactMethods(t *testing.T) {
 
 // --- cross-package invariants --------------------------------------------------
 
-var storeSlugRegex = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
-func TestSkillURISlugMatchesStoreGrammar(t *testing.T) {
+// TestSkillURIGrammarMatchesStoreGrammar pins the skill:// URI to the store's
+// own id grammar: skills.ValidID is the single expression, so this asserts
+// parseSkillURI accepts a URI exactly when its id part satisfies that grammar.
+func TestSkillURIGrammarMatchesStoreGrammar(t *testing.T) {
 	for _, id := range []string{"a", "pr-reader", "a-b-c", "skill-2", "x9",
 		"", "-a", "a-", "a--b", "A", "a_b", "a b", "a/b", "a.b"} {
 		uri := skillURIPrefix + id + skillURISuffix
 		_, ok := parseSkillURI(uri)
-		if ok != storeSlugRegex.MatchString(id) {
-			t.Errorf("parseSkillURI(%q) accepted=%v but the store grammar says %v", uri, ok, storeSlugRegex.MatchString(id))
+		if ok != skills.ValidID.MatchString(id) {
+			t.Errorf("parseSkillURI(%q) accepted=%v but the store grammar says %v", uri, ok, skills.ValidID.MatchString(id))
 		}
 	}
 	// Non-SKILL.md and non-skill shapes never parse, whatever the id.
