@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -281,9 +282,9 @@ func TestSkillsListPaging(t *testing.T) {
 		return mustResult[page](t, resp)
 	}
 
-	// Paging must be over a stable id-ascending order, not the store's
-	// created_at DESC default: offsets only mean something under an
-	// immutable ordering.
+	// Paging must walk a deterministic id-ascending order, not the store's
+	// created_at DESC default, and the cursor is a keyset cursor over that
+	// order: the last id of the page.
 	var seen []string
 	p := collect("")
 	for _, s := range p.Skills {
@@ -310,17 +311,21 @@ func TestSkillsListPaging(t *testing.T) {
 	}
 
 	// A cursor past the end answers with an empty page, not an error.
-	past := base64.RawURLEncoding.EncodeToString([]byte("99"))
+	past := base64.RawURLEncoding.EncodeToString([]byte("zzz-past-the-end"))
 	resp, _, _ := postSkillRPC(t, h, rpcReq(3, "skills/list", map[string]any{"cursor": past}))
 	pEnd := mustResult[page](t, resp)
 	if len(pEnd.Skills) != 0 || pEnd.NextCursor != "" {
 		t.Errorf("cursor past end: %d skills, nextCursor=%q; want empty page", len(pEnd.Skills), pEnd.NextCursor)
 	}
 
-	// A garbage cursor is invalid params, not a silent restart.
+	// A cursor that is not a skill id is invalid params, not a silent restart.
 	resp, _, _ = postSkillRPC(t, h, rpcReq(4, "skills/list", map[string]any{"cursor": "not-a-cursor!!"}))
 	if resp.Error == nil || resp.Error.Code != jsonRPCInvalidParams {
 		t.Errorf("garbage cursor: got %+v, want %d", resp.Error, jsonRPCInvalidParams)
+	}
+	resp, _, _ = postSkillRPC(t, h, rpcReq(6, "skills/list", map[string]any{"cursor": base64.RawURLEncoding.EncodeToString([]byte("Not A Skill Id"))}))
+	if resp.Error == nil || resp.Error.Code != jsonRPCInvalidParams {
+		t.Errorf("non-id cursor: got %+v, want %d", resp.Error, jsonRPCInvalidParams)
 	}
 	// Out-of-range limit is invalid params rather than a silent clamp.
 	resp, _, _ = postSkillRPC(t, h, rpcReq(5, "skills/list", map[string]any{"limit": 9999}))
@@ -532,5 +537,101 @@ func TestSkillURIGrammarMatchesStoreGrammar(t *testing.T) {
 		if _, ok := parseSkillURI(uri); ok {
 			t.Errorf("parseSkillURI(%q) accepted a URI it must reject", uri)
 		}
+	}
+}
+
+// TestSkillsListCursorIsStableUnderFrontInsert is the regression for the
+// pagination guarantee the listing documents: a keyset cursor is unaffected by
+// a skill whose id sorts before it, where an offset cursor would repeat (or,
+// on a delete, skip) an entry mid-walk.
+func TestSkillsListCursorIsStableUnderFrontInsert(t *testing.T) {
+	d := &stubDiscovery{byID: map[string]*skills.Skill{}}
+	for _, id := range []string{"b-one", "c-two", "d-three", "e-four"} {
+		d.all = append(d.all, skills.SkillSummary{ID: id})
+		d.byID[id] = &skills.Skill{ID: id, Description: "d-" + id, Body: "b-" + id}
+	}
+	h := skillCatalogueHandler(d)
+
+	type page struct {
+		Skills     []struct{ URI string } `json:"skills"`
+		NextCursor string                 `json:"nextCursor"`
+	}
+	collect := func(cursor string) page {
+		params := map[string]any{"limit": 2}
+		if cursor != "" {
+			params["cursor"] = cursor
+		}
+		resp, _, _ := postSkillRPC(t, h, rpcReq(2, "skills/list", params))
+		return mustResult[page](t, resp)
+	}
+
+	first := collect("")
+	if len(first.Skills) != 2 || first.NextCursor == "" {
+		t.Fatalf("first page: %+v", first)
+	}
+	seen := []string{first.Skills[0].URI, first.Skills[1].URI}
+
+	// Insert a skill whose id sorts before the cursor, then finish the walk.
+	d.all = append(d.all, skills.SkillSummary{ID: "a-zero"})
+	d.byID["a-zero"] = &skills.Skill{ID: "a-zero", Description: "d-a-zero", Body: "b-a-zero"}
+	for p := first; p.NextCursor != ""; {
+		p = collect(p.NextCursor)
+		for _, s := range p.Skills {
+			seen = append(seen, s.URI)
+		}
+		if len(seen) > 10 {
+			t.Fatal("walk does not terminate")
+		}
+	}
+	// The inserted skill sorts before the cursor, so it belongs to the page
+	// already served and must not reappear; nothing after the cursor is lost.
+	want := []string{
+		"skill://b-one/SKILL.md", "skill://c-two/SKILL.md",
+		"skill://d-three/SKILL.md", "skill://e-four/SKILL.md",
+	}
+	if strings.Join(seen, ",") != strings.Join(want, ",") {
+		t.Errorf("paged walk = %v, want %v", seen, want)
+	}
+}
+
+// TestSkillsListStoreErrorIsNotEchoedToHost pins that a store failure keeps its
+// detail in the hub's log and reaches the MCP host as a generic message, the
+// same shape skills/get uses for an unreadable skill.
+func TestSkillsListStoreErrorIsNotEchoedToHost(t *testing.T) {
+	d := extensionFixture()
+	d.searchE = errors.New("dial postgres: connect: connection refused at 10.0.0.7:5432")
+	resp, _, _ := postSkillRPC(t, skillCatalogueHandler(d), rpcReq(1, "skills/list", nil))
+	if resp.Error == nil || resp.Error.Code != -32603 {
+		t.Fatalf("error = %+v, want code -32603", resp.Error)
+	}
+	if strings.Contains(resp.Error.Message, "postgres") || strings.Contains(resp.Error.Message, "10.0.0.7") {
+		t.Errorf("internal detail leaked to the host: %q", resp.Error.Message)
+	}
+}
+
+// TestSkillsRouterPassesThroughOversizedBody pins the bounded probe: a body the
+// router refuses to buffer still reaches mcp-go whole, so a large tools/call is
+// answered exactly as it is by the unwrapped streamable handler.
+func TestSkillsRouterPassesThroughOversizedBody(t *testing.T) {
+	big := strings.Repeat("x", skillRouteProbeLimit+4096)
+	body := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_skill","arguments":{"id":"` + big + `"}}}`
+
+	post := func(h http.Handler) (int, string) {
+		req := httptest.NewRequest(http.MethodPost, skillMCPPath, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("X-Internal-Token", catalogueToken)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	d1, d2 := extensionFixture(), extensionFixture()
+	c1, b1 := post(skillCatalogueHandler(d1))
+	c2, b2 := post(http.HandlerFunc(skillMCPServer(d2).ServeHTTP))
+	if c1 != c2 || b1 != b2 {
+		t.Errorf("router altered the oversized request:\n wrapped:   %d %s\n unwrapped: %d %s", c1, b1, c2, b2)
+	}
+	if d1.calls != d2.calls {
+		t.Errorf("router changed what mcp-go saw: %d searches vs %d", d1.calls, d2.calls)
 	}
 }

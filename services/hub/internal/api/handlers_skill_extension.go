@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -64,6 +63,12 @@ const (
 	// cap mirrors skillSearchMaxLimit's headroom.
 	skillListDefaultLimit = 50
 	skillListMaxLimit     = 100
+	// skillRouteProbeLimit bounds how much of a POST body the router reads to
+	// decide whether the request is for it. skills/list and skills/get carry
+	// a cursor and a URI, so they fit with room to spare; anything larger is
+	// a tool-path payload the router must not buffer in memory just to rule
+	// out. A request over the limit is passed through unread-but-intact.
+	skillRouteProbeLimit = 64 << 10
 	// skillCacheTTLMs is the freshness hint on skills/list and skills/get.
 	// It also bounds the digest-vs-read skew window: a skill edited after
 	// a listing serves new bytes under the old digest until the host
@@ -92,17 +97,20 @@ func skillSkillsRouter(d SkillDiscovery, next http.HandlerFunc) http.HandlerFunc
 			next(w, r)
 			return
 		}
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			// Let the streamable handler produce the canonical error for
-			// an unreadable body; the router must not invent its own.
+		// The probe read is bounded (see skillRouteProbeLimit) and the bytes it
+		// consumed go straight back in front of whatever is still unread, so
+		// `next` always sees the request body whole — including on the
+		// read-error path, where mcp-go stays the one producing the canonical
+		// error rather than the router inventing its own.
+		head, err := io.ReadAll(io.LimitReader(r.Body, skillRouteProbeLimit+1))
+		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(head), r.Body))
+		if err != nil || len(head) > skillRouteProbeLimit {
 			next(w, r)
 			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
 
 		var probe jsonRPCRequest
-		if err := json.Unmarshal(body, &probe); err != nil {
+		if err := json.Unmarshal(head, &probe); err != nil {
 			next(w, r)
 			return
 		}
@@ -222,36 +230,42 @@ func listSkillsResult(ctx context.Context, d SkillDiscovery, raw json.RawMessage
 		}
 		limit = *params.Limit
 	}
-	offset := 0
+	// The cursor is the last id of the previous page, so it must be a skill id
+	// in the store's own grammar; anything else is not a cursor this server
+	// handed out.
+	after := ""
 	if params.Cursor != "" {
 		decoded, err := base64.RawURLEncoding.DecodeString(params.Cursor)
 		if err != nil {
 			return nil, &jsonRPCErrorBody{Code: jsonRPCInvalidParams, Message: "invalid cursor"}
 		}
-		offset, err = strconv.Atoi(string(decoded))
-		if err != nil || offset < 0 {
+		after = string(decoded)
+		if !skills.ValidID.MatchString(after) {
 			return nil, &jsonRPCErrorBody{Code: jsonRPCInvalidParams, Message: "invalid cursor"}
 		}
 	}
 
+	// The detail stays in the log: an MCP host gets a generic message, the
+	// same shape getSkillResult uses, so a driver or DB string is never
+	// echoed to whatever is fronting this endpoint.
 	found, err := d.SearchForDiscovery(ctx, "", nil)
 	if err != nil {
-		return nil, &jsonRPCErrorBody{Code: -32603, Message: "skill listing failed: " + err.Error()}
+		slog.Error("skill listing failed", "error", err)
+		return nil, &jsonRPCErrorBody{Code: -32603, Message: "skill listing failed"}
 	}
 
-	// Cursor stability is why the listing is re-sorted here: the store's
-	// default order is created_at DESC, and under an offset cursor a new
-	// skill inserts at the head and shifts every later entry — pages would
-	// silently skip or repeat skills mid-pagination. Ids are unique and
-	// immutable, so id-ascending is stable under both insert and delete.
+	// The listing is re-sorted because the store's default order is
+	// created_at DESC, which a new skill inserts into — no cursor over it
+	// means anything. Ids are unique and immutable, so id-ascending is a
+	// deterministic keyset order, and the cursor is a keyset cursor: the last
+	// id on the page, with the next page being the ids strictly after it. An
+	// insert or delete at the front therefore shifts nothing, which is what
+	// an offset cursor could not promise.
 	sorted := make([]skills.SkillSummary, len(found))
 	copy(sorted, found)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
 
-	if offset > len(sorted) {
-		offset = len(sorted)
-	}
-	page := sorted[offset:]
+	page := sorted[sort.Search(len(sorted), func(i int) bool { return sorted[i].ID > after }):]
 	truncated := len(page) > limit
 	if truncated {
 		page = page[:limit]
@@ -276,8 +290,8 @@ func listSkillsResult(ctx context.Context, d SkillDiscovery, raw json.RawMessage
 	}
 
 	next := ""
-	if truncated {
-		next = base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(offset + len(page))))
+	if truncated && len(page) > 0 {
+		next = base64.RawURLEncoding.EncodeToString([]byte(page[len(page)-1].ID))
 	}
 	return listSkillsResultBody{
 		ResultType: "complete",
