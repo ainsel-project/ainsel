@@ -46,7 +46,7 @@ func DedupeEntries(entries []string) []string {
 	return out
 }
 
-// TokenEnvValue builds the MCP_SERVER_TOKENS env-var value as a
+// tokenEnvValue builds the MCP_SERVER_TOKENS env-var value as a
 // comma-separated "name=$(VAR)" string. Each server whose TokenFromEnv is
 // set yields an entry that Kubernetes resolves at container start by
 // substituting the env var named TokenFromEnv. Callers must guarantee
@@ -56,7 +56,7 @@ func DedupeEntries(entries []string) []string {
 // server whose TokenFromEnv is not in that set is skipped and its details
 // are returned in `missingEnv` so the caller can surface a Degraded
 // condition and emit a Warning Event.
-func TokenEnvValue(servers []ainselv1alpha1.AgentImageMCPServer, envNames map[string]bool) (value string, missingEnv []MissingEnvEntry) {
+func tokenEnvValue(servers []ainselv1alpha1.AgentImageMCPServer, envNames map[string]bool) (value string, missingEnv []MissingEnvEntry) {
 	var parts []string
 	for _, s := range servers {
 		if s.TokenFromEnv == "" {
@@ -86,7 +86,7 @@ const (
 	HubAgentPath        = "/api/internal/agent-mcp"
 )
 
-// IsHubAgentEndpointURL reports whether url is one of the hub's own agent
+// isHubAgentEndpointURL reports whether url is one of the hub's own agent
 // endpoints: a plugin's agent MCP (<hubURL>/api/internal/plugins/<id>/agent-mcp)
 // or the platform read plane (<hubURL>/api/internal/agent-mcp). Only such
 // servers may reference PluginTokenEnv: handing the platform secret to any other
@@ -95,7 +95,7 @@ const (
 // The platform plane is matched exactly rather than by prefix. Its path has no
 // sub-structure, so a prefix match would accept a path the hub does not serve
 // and hand the credential to whatever answers there.
-func IsHubAgentEndpointURL(url, hubURL string) bool {
+func isHubAgentEndpointURL(url, hubURL string) bool {
 	hubURL = strings.TrimSuffix(hubURL, "/")
 	if hubURL == "" {
 		return false
@@ -103,7 +103,7 @@ func IsHubAgentEndpointURL(url, hubURL string) bool {
 	return strings.HasPrefix(url, hubURL+hubPluginPathPrefix) || url == hubURL+HubAgentPath
 }
 
-// TokenEnvValueWithPlatform is TokenEnvValue plus one platform exception: a
+// TokenEnvValueWithPlatform is tokenEnvValue plus one platform exception: a
 // server pointing at one of the hub's own agent endpoints may use PluginTokenEnv
 // even though it is not an AgentImage env var (the operator injects it on every
 // agent container).
@@ -111,11 +111,11 @@ func TokenEnvValueWithPlatform(servers []ainselv1alpha1.AgentImageMCPServer, env
 	var parts []string
 	var missing []MissingEnvEntry
 	for _, s := range servers {
-		if s.TokenFromEnv == PluginTokenEnv && IsHubAgentEndpointURL(s.URL, hubURL) {
+		if s.TokenFromEnv == PluginTokenEnv && isHubAgentEndpointURL(s.URL, hubURL) {
 			parts = append(parts, fmt.Sprintf("%s=$(%s)", s.Name, s.TokenFromEnv))
 			continue
 		}
-		v, m := TokenEnvValue([]ainselv1alpha1.AgentImageMCPServer{s}, envNames)
+		v, m := tokenEnvValue([]ainselv1alpha1.AgentImageMCPServer{s}, envNames)
 		if v != "" {
 			parts = append(parts, v)
 		}
