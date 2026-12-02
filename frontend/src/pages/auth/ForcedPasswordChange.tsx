@@ -17,15 +17,28 @@ import { Button } from '../../primitives/Button'
  * /auth/me, /auth/password and /auth/logout. That gate is the enforcement; this
  * screen is the presentation of it, so a user who cannot reach the change screen
  * is not a user who can use a stale password.
+ *
+ * Which accounts it renders for has to agree with RequireAuth, which sends any
+ * flagged user here regardless of mode. Checking the mode here instead (`!==
+ * 'local'`, the only mode when this was written) made the two bounce off each
+ * other in 'oidc+local' (issue #114): this screen returned the user to
+ * /dashboard, RequireAuth returned them here, and each hop is a
+ * `history.replaceState()` — WebKit aborts that storm with
+ * "SecurityError: Attempt to use history.replaceState() more than 100 times per
+ * 10 seconds" and the change screen is unreachable, so the issued password can
+ * never be replaced. The flag is the account test, as it is in RequireAuth: the
+ * hub only ever arms it for local accounts, so an OIDC-active session in
+ * coexistence mode simply falls through to the console.
  */
 export function ForcedPasswordChange() {
   const auth = useAuth()
   const navigate = useNavigate()
 
   if (!auth.ready) return null
-  // Only local accounts have a hub-managed password. OIDC passwords belong to
-  // the IdP, and 'none' mode has no accounts at all.
-  if (auth.mode !== 'local') return <Navigate to="/dashboard" replace />
+  // 'none' is the only mode with no accounts at all, so it has nothing to change.
+  // In 'local' and 'oidc+local' the flag below decides — see the note above on
+  // why the mode alone cannot.
+  if (auth.mode === 'none') return <Navigate to="/dashboard" replace />
   if (!auth.token) return <Navigate to="/login" replace />
   if (!auth.user?.mustChangePassword) return <Navigate to="/dashboard" replace />
 
