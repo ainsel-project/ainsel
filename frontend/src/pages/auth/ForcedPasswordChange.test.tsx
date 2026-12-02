@@ -11,8 +11,34 @@ import type { ResolvedConfig } from '../../runtime-config'
 // issued password can reach: the hub gate 403s everything else. These tests cover
 // who the screen shows itself to, and what a successful change leaves behind.
 
+// The OIDC provider is mocked so the 'oidc+local' cases below don't construct a
+// real UserManager (same seam Login.test.tsx uses); 'local' mode never touches it.
+const oidcMock = {
+  user: null as null | {
+    expired?: boolean
+    access_token?: string
+    profile?: Record<string, unknown>
+  },
+  isLoading: false,
+  isAuthenticated: false,
+  signinRedirect: vi.fn(),
+  signoutRedirect: vi.fn(),
+}
+vi.mock('react-oidc-context', () => ({
+  useAuth: () => oidcMock,
+  AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}))
+
 const LOCAL_CFG: ResolvedConfig = {
   authMode: 'local',
+  oidcIssuer: 'https://oidc.example.com',
+  oidcClientId: 'test-client',
+  oidcProjectId: 'test-project',
+}
+
+// The mode this bug lived in: local and OIDC accounts side by side (issue #114).
+const COEXISTENCE_CFG: ResolvedConfig = {
+  authMode: 'oidc+local',
   oidcIssuer: 'https://oidc.example.com',
   oidcClientId: 'test-client',
   oidcProjectId: 'test-project',
@@ -189,5 +215,44 @@ describe('ForcedPasswordChange', () => {
   it('sends an anonymous visitor to /login', () => {
     renderScreen()
     expect(screen.getByText('login')).toBeInTheDocument()
+  })
+
+  // Regression: this screen used to bail out unless the mode was exactly 'local',
+  // while RequireAuth sends a flagged user here in every mode. In 'oidc+local' the
+  // two bounced the user between /change-password and /dashboard, each hop a
+  // history.replaceState() — Safari aborted the storm with
+  // "SecurityError: Attempt to use history.replaceState() more than 100 times per
+  // 10 seconds" and the issued password could not be replaced at all.
+  it('shows the change screen to a flagged local account in oidc+local mode', () => {
+    seedLocalSession({
+      sub: 'local:dpinsel',
+      username: 'dpinsel',
+      isAdmin: true,
+      mustChangePassword: true,
+    })
+    localStorage.setItem('ainsel.activeMethod', 'local')
+    window.__AINSEL_CONFIG__ = COEXISTENCE_CFG
+
+    renderScreen()
+
+    expect(screen.getByText(/your password was issued by an administrator/)).toBeInTheDocument()
+    expect(screen.queryByText('console')).not.toBeInTheDocument()
+  })
+
+  it('does not trap an OIDC-active session in oidc+local mode', () => {
+    // The hub never arms the flag for OIDC identities, so the console is correct —
+    // the fix must not turn this screen into a trap for SSO users.
+    oidcMock.user = {
+      access_token: 'oidc-tok',
+      profile: { sub: '373930989086310595', preferred_username: 'dpinsel' },
+    }
+    localStorage.setItem('ainsel.activeMethod', 'oidc')
+    window.__AINSEL_CONFIG__ = COEXISTENCE_CFG
+
+    renderScreen()
+
+    expect(screen.getByText('console')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+    oidcMock.user = null
   })
 })
