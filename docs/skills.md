@@ -54,6 +54,24 @@ the agent's skill list without a catalog round-trip. Skills the agent was *not* 
 stay reachable through the catalogue MCP endpoint, which costs context only when the
 agent actually asks for one.
 
+The catalogue MCP endpoint (`POST /api/internal/skills/mcp`, gated by
+`HUB_SKILLS_MCP_TOKEN`) speaks two interfaces over one server. `search_skills` /
+`get_skill` are the tool surface every MCP host can use, including pi — which has no
+host-side support for the skills extension, so the mounted file remains how in-cluster
+agents get first-class skills. On top of it the hub also implements the standard
+**MCP Skills extension** (`io.modelcontextprotocol/skills`, SEP-2640): `skills/list`
+and `skills/get` return each skill as `skill://<id>/SKILL.md` with its verbatim
+frontmatter and a SHA-256 manifest, and the file is read with the standard
+`resources/read`. Hosts that implement the extension — Claude Code, VS Code / GitHub
+Copilot, MCP Inspector — can therefore load the library with no ainsel-specific
+knowledge. The endpoint is single-file only (`directoryRead: false`): a skill row is
+one `SKILL.md`, no supporting files yet.
+
+All of it renders through one function, `RenderSkillMD`: the mounted file, the
+`get_skill` result, the digests in `skills/list`, and the bytes behind
+`resources/read` are byte-identical for the same skill, by construction rather than
+by convention.
+
 Deleting a skill that at least one agent still selects fails with `409 Conflict` and
 lists the agents to fix first.
 

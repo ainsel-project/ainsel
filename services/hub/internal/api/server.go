@@ -528,7 +528,7 @@ func New(deps Deps) (*Server, error) {
 	}
 	if disc != nil {
 		s.skillDiscovery = disc
-		s.skillMCPHandler = s.requireCatalogueToken(skillMCPServer(disc).ServeHTTP)
+		s.skillMCPHandler = s.requireCatalogueToken(skillCatalogueHandler(disc).ServeHTTP)
 	}
 
 	mux := s.routes()

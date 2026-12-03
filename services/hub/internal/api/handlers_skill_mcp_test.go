@@ -29,22 +29,42 @@ type stubDiscovery struct {
 	calls   int
 	lastQ   string
 	lastTag []string
+	// onSearch runs at the start of a search, so a test can mutate the
+	// row set between the match set and the per-entry Get (the
+	// deleted-mid-page case the extension listing must survive).
+	onSearch func()
+	// hidden ids are omitted from search results while remaining
+	// Get-able, modelling skills that exist but are not listed.
+	hidden map[string]bool
 }
 
 func (s *stubDiscovery) SearchForDiscovery(_ context.Context, query string, tags []string) ([]skills.SkillSummary, error) {
 	s.calls++
 	s.lastQ, s.lastTag = query, tags
+	if s.onSearch != nil {
+		s.onSearch()
+	}
 	if s.searchE != nil {
 		return nil, s.searchE
+	}
+	var src []skills.SkillSummary
+	if len(s.hidden) > 0 {
+		for _, sum := range s.all {
+			if !s.hidden[sum.ID] {
+				src = append(src, sum)
+			}
+		}
+	} else {
+		src = s.all
 	}
 	// Mirror the store's ILIKE semantics loosely: the filter itself is
 	// tested at the store level, this only has to prove the tool forwards
 	// its arguments instead of ignoring them.
 	if query == "" && len(tags) == 0 {
-		return s.all, nil
+		return src, nil
 	}
 	var out []skills.SkillSummary
-	for _, sum := range s.all {
+	for _, sum := range src {
 		if query != "" && !strings.Contains(strings.ToLower(sum.ID+sum.Name+sum.Description), strings.ToLower(query)) {
 			continue
 		}
@@ -105,7 +125,9 @@ func newCatalogueServer(t *testing.T, d SkillDiscovery, token string) *Server {
 		})
 	}
 	if d != nil {
-		s.skillMCPHandler = s.requireCatalogueToken(skillMCPServer(d).ServeHTTP)
+		// Same composition as production New(): the extension router in
+		// front of the streamable server, one handler behind the token gate.
+		s.skillMCPHandler = s.requireCatalogueToken(skillCatalogueHandler(d).ServeHTTP)
 	}
 	return s
 }
