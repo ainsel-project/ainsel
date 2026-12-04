@@ -50,6 +50,15 @@ manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and Cust
 		paths="./..." \
 		paths="../../shared/api/..." \
 		output:crd:artifacts:config=config/crd/bases
+	# shared/api/ also defines CRDs owned by the agent operator (Agent and
+	# AgentImage) and types no longer installed as CRDs (Trigger and
+	# CronTrigger). controller-gen emits every shared type, so prune the ones
+	# this operator does not reconcile to keep envtest and direct applies
+	# limited to Plugin and WebhookConnector.
+	rm -f config/crd/bases/ainsel.dev_agents.yaml \
+	      config/crd/bases/ainsel.dev_agentimages.yaml \
+	      config/crd/bases/ainsel.dev_triggers.yaml \
+	      config/crd/bases/ainsel.dev_crontriggers.yaml
 
 .PHONY: generate
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.

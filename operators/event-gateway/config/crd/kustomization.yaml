@@ -3,6 +3,7 @@
 # It should be run by config/default
 resources:
 - bases/ainsel.dev_plugins.yaml
+- bases/ainsel.dev_webhookconnectors.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:
