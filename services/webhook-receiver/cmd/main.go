@@ -11,19 +11,28 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
+// listenAddr is the fixed listen address of the webhook receiver. It must
+// match the value the rest of the system pins it to: the event-gateway
+// operator's container port {Name: "http", ContainerPort: 8080} in
+// operators/event-gateway/internal/controller/webhookconnector_controller.go
+// (the connector Service and liveness probe target that port by name) and the
+// EXPOSE 8080 in services/webhook-receiver/Dockerfile. There is deliberately no
+// CONNECTOR_PORT env knob: nothing sets it, and a non-8080 value would desync
+// the listener from the named "http" port, breaking the probe and the Service.
+const listenAddr = ":8080"
+
 func main() {
 	connectorName := requireEnv("CONNECTOR_NAME")
 	secret := requireEnv("WEBHOOK_SECRET")
 	signatureHeader := requireEnv("SIGNATURE_HEADER")
 	hubURL := requireEnv("HUB_URL")
 	internalSecret := os.Getenv("HUB_INTERNAL_SECRET")
-	port := envOrDefault("CONNECTOR_PORT", "8080")
 
 	slog.Info("starting webhook-receiver",
 		"connector", connectorName,
 		"signatureHeader", signatureHeader,
 		"hubURL", hubURL,
-		"port", port,
+		"listenAddr", listenAddr,
 	)
 
 	pub := publisher.New(hubURL, internalSecret)
@@ -32,9 +41,9 @@ func main() {
 	mux.Handle("/metrics", promhttp.Handler())
 	mux.Handle("/", webhook.New(connectorName, secret, signatureHeader, pub))
 
-	slog.Info("listening", "port", port)
+	slog.Info("listening", "listenAddr", listenAddr)
 	srv := &http.Server{
-		Addr:              ":" + port,
+		Addr:              listenAddr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -54,11 +63,4 @@ func requireEnv(key string) string {
 		os.Exit(1)
 	}
 	return v
-}
-
-func envOrDefault(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return def
 }
