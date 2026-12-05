@@ -115,7 +115,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `dagre-d3-es` | 7.0.14 | MIT | [LICENSE.md](LICENSES/dagre-d3-es@7.0.14/LICENSE.md) |
 | `dayjs` | 1.11.23 | MIT | [LICENSE](LICENSES/dayjs@1.11.23/LICENSE) |
 | `delaunator` | 5.1.0 | ISC | [LICENSE](LICENSES/delaunator@5.1.0/LICENSE) |
-| `dompurify` | 3.4.17 | (MPL-2.0 OR Apache-2.0) — Apache-2.0 elected (see NOTICE) | [LICENSE](LICENSES/dompurify@3.4.17/LICENSE), [LICENSE-MPL](LICENSES/dompurify@3.4.17/LICENSE-MPL) |
+| `dompurify` | 3.5.1 | (MPL-2.0 OR Apache-2.0) — Apache-2.0 elected (see NOTICE) | [LICENSE](LICENSES/dompurify@3.5.1/LICENSE), [LICENSE-MPL](LICENSES/dompurify@3.5.1/LICENSE-MPL) |
 | `elkjs` | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later | [LICENSE.md](LICENSES/elkjs@0.12.2/LICENSE.md) |
 | `es-toolkit` | 1.53.2 | MIT | [LICENSE](LICENSES/es-toolkit@1.53.2/LICENSE), [NOTICE](LICENSES/es-toolkit@1.53.2/NOTICE) |
 | `hachure-fill` | 0.5.2 | MIT | [LICENSE](LICENSES/hachure-fill@0.5.2/LICENSE) |
