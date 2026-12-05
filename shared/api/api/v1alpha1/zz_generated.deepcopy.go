@@ -391,6 +391,13 @@ func (in *AgentLLM) DeepCopyInto(out *AgentLLM) {
 		*out = new(int)
 		**out = **in
 	}
+	if in.ThinkingLevelMap != nil {
+		in, out := &in.ThinkingLevelMap, &out.ThinkingLevelMap
+		*out = make(map[string]string, len(*in))
+		for key, val := range *in {
+			(*out)[key] = val
+		}
+	}
 	if in.Cost != nil {
 		in, out := &in.Cost, &out.Cost
 		*out = new(AgentLLMCost)

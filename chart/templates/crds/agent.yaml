@@ -360,6 +360,28 @@ spec:
                     type: string
                   temperature:
                     type: number
+                  thinkingLevelMap:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      ThinkingLevelMap translates pi's thinking levels (off, minimal, low,
+                      medium, high, xhigh, max) into the value the model accepts, written to
+                      the model's "thinkingLevelMap" in the generated pi models.json. pi sends
+                      its level as the request's reasoning effort, and some models accept only
+                      a subset — Qwen4 rejects "medium" with a 400 — so a custom endpoint
+                      serving such a model needs, for example, {"medium": "high"}. A level
+                      mapped to the empty string is written as null, which pi reads as "this
+                      level is unsupported". Levels left out keep the provider's own mapping
+                      (the built-in providers and Alibaba Token Plan ship one) or, without
+                      one, pass through unchanged. Changes take effect when the agent's pod
+                      next starts.
+                    maxProperties: 7
+                    type: object
+                    x-kubernetes-validations:
+                    - message: 'thinkingLevelMap keys must be pi thinking levels:
+                        off, minimal, low, medium, high, xhigh, max'
+                      rule: self.all(k, k in ['off', 'minimal', 'low', 'medium', 'high',
+                        'xhigh', 'max'])
                   vision:
                     description: |-
                       Vision controls whether pi sends image input. When true, the generated

@@ -1417,3 +1417,58 @@ func TestAgents_Update_EmptyPersonaObjectKeepsExisting(t *testing.T) {
 		t.Errorf("update with persona:{} must keep the existing persona, got %q", a.Spec.Persona.ID)
 	}
 }
+
+// thinkingLevelMap: absent keeps the stored map, a map replaces it whole, {}
+// clears it, and a key that is not a pi thinking level is a 400 naming it.
+func TestUpdateAgent_ThinkingLevelMap(t *testing.T) {
+	img := testAgentImage("img-1", "git")
+	s := testServer(t, img)
+	s.mux.HandleFunc("/api/v1/agents", s.handleAgents)
+	s.mux.HandleFunc("/api/v1/agents/", s.handleAgent)
+
+	do := func(method, path, body string) (int, SimpleAgentResponse, string) {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		var out SimpleAgentResponse
+		raw := rec.Body.String()
+		_ = json.Unmarshal([]byte(raw), &out)
+		return rec.Code, out, raw
+	}
+
+	code, created, raw := do(http.MethodPost, "/api/v1/agents",
+		`{"name":"Qwen Agent","imageRef":{"name":"img-1"},"llm":{"model":"qwen4-35b-a3b","provider":"ollama-cloud","thinkingLevelMap":{"medium":"high","max":""}}}`)
+	if code != http.StatusCreated {
+		t.Fatalf("create: expected 201, got %d: %s", code, raw)
+	}
+	if got := created.LLM.ThinkingLevelMap; len(got) != 2 || got["medium"] != "high" || got["max"] != "" {
+		t.Fatalf("create: thinkingLevelMap = %v, want medium->high and max->\"\"", got)
+	}
+	path := "/api/v1/agents/" + created.ID
+
+	if code, after, raw := do(http.MethodPut, path, `{"description":"keep the map"}`); code != http.StatusOK || len(after.LLM.ThinkingLevelMap) != 2 {
+		t.Fatalf("omitted: got %d, map %v, want the stored map kept: %s", code, after.LLM.ThinkingLevelMap, raw)
+	}
+
+	code, replaced, raw := do(http.MethodPut, path, `{"llm":{"thinkingLevelMap":{"minimal":"low"}}}`)
+	if code != http.StatusOK {
+		t.Fatalf("replace: expected 200, got %d: %s", code, raw)
+	}
+	if got := replaced.LLM.ThinkingLevelMap; len(got) != 1 || got["minimal"] != "low" {
+		t.Fatalf("replace: thinkingLevelMap = %v, want only minimal->low", got)
+	}
+	if replaced.LLM.Model != "qwen4-35b-a3b" {
+		t.Errorf("replace: model = %q, want it kept", replaced.LLM.Model)
+	}
+
+	if code, cleared, raw := do(http.MethodPut, path, `{"llm":{"thinkingLevelMap":{}}}`); code != http.StatusOK || cleared.LLM.ThinkingLevelMap != nil {
+		t.Fatalf("clear: got %d, map %v, want none: %s", code, cleared.LLM.ThinkingLevelMap, raw)
+	}
+
+	code, _, raw = do(http.MethodPut, path, `{"llm":{"thinkingLevelMap":{"medum":"high"}}}`)
+	if code != http.StatusBadRequest || !strings.Contains(raw, "medum") {
+		t.Fatalf("bad key: got %d %s, want a 400 naming \"medum\"", code, raw)
+	}
+}
