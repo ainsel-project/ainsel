@@ -1,7 +1,8 @@
 // Package pluginmcp is the hub-side MCP client for plugin MCP endpoints. It
 // talks to a plugin's streamable HTTP MCP server over its in-cluster endpoint,
-// stamping every request with the AInsel plugin headers, and caches successful
-// tools/list results per plugin id + manifest version.
+// stamping every request with the AInsel plugin headers (plugin id, credential,
+// and — when the call carries one — the caller context and invocation id), and
+// caches successful tools/list results per plugin id + manifest version.
 package pluginmcp
 
 import (
@@ -35,9 +36,14 @@ type Target struct {
 }
 
 // CallOptions carries the per-call credentials for a plugin tool call.
+// Context is the already-encoded X-Ainsel-Context value (base64 raw-URL JSON,
+// the wire format the console proxy stamps); it is set on calls made on
+// behalf of an authenticated user and left empty on background calls, which
+// must not carry a caller context.
 type CallOptions struct {
 	Credential   string
 	InvocationID string
+	Context      string
 }
 
 // cacheEntry is one cached tools/list result.
@@ -81,7 +87,7 @@ func (c *Client) ListTools(ctx context.Context, t Target, credential string) ([]
 		return entry.tools, nil
 	}
 
-	cl, err := c.connect(ctx, t, credential, "")
+	cl, err := c.connect(ctx, t, credential, "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +107,7 @@ func (c *Client) ListTools(ctx context.Context, t Target, credential string) ([]
 // CallTool invokes a tool on the plugin. A tool-level error comes back inside
 // the result with IsError set, not as an error.
 func (c *Client) CallTool(ctx context.Context, t Target, opts CallOptions, name string, args map[string]any) (*mcp.CallToolResult, error) {
-	cl, err := c.connect(ctx, t, opts.Credential, opts.InvocationID)
+	cl, err := c.connect(ctx, t, opts.Credential, opts.InvocationID, opts.Context)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +137,7 @@ func (c *Client) Invalidate(pluginID string) {
 // connect opens a fresh MCP session against the plugin endpoint: start the
 // transport and perform the initialize handshake. On success the caller owns
 // the returned client and must Close it.
-func (c *Client) connect(ctx context.Context, t Target, credential, invocationID string) (*mcpclient.Client, error) {
+func (c *Client) connect(ctx context.Context, t Target, credential, invocationID, callerContext string) (*mcpclient.Client, error) {
 	url := "http://" + t.Endpoint + t.Path
 
 	headers := func(context.Context) map[string]string {
@@ -141,6 +147,9 @@ func (c *Client) connect(ctx context.Context, t Target, credential, invocationID
 		}
 		if invocationID != "" {
 			h["X-Ainsel-Invocation-Id"] = invocationID
+		}
+		if callerContext != "" {
+			h["X-Ainsel-Context"] = callerContext
 		}
 		return h
 	}

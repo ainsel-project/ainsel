@@ -201,6 +201,9 @@ func TestListTools_SendsHeadersAndCaches(t *testing.T) {
 		if got := r.header.Get("X-Ainsel-Invocation-Id"); got != "" {
 			t.Errorf("X-Ainsel-Invocation-Id: got %q, want empty", got)
 		}
+		if got := r.header.Get("X-Ainsel-Context"); got != "" {
+			t.Errorf("X-Ainsel-Context: got %q, want empty (a list carries no caller)", got)
+		}
 	}
 
 	// The initialize handshake must identify the hub.
@@ -323,6 +326,50 @@ func TestCallTool_ForwardsInvocationID(t *testing.T) {
 	}
 	if !bytes.Contains(calls[0].body, []byte(`"query":"hello"`)) {
 		t.Errorf("tools/call body does not contain query: %s", calls[0].body)
+	}
+}
+
+// TestCallTool_ForwardsContextHeader: a CallTool carrying a Context stamps it
+// as X-Ainsel-Context on every request of the call, and one without a Context
+// stamps no header at all — the background paths (tools/list, agent-free
+// calls) must stay context-free so a plugin never reads a caller that is not
+// there. (#414)
+func TestCallTool_ForwardsContextHeader(t *testing.T) {
+	f := newFixture(t)
+	c := New(nil)
+
+	ctx := context.Background()
+	res, err := c.CallTool(ctx, f.target(), CallOptions{
+		Credential: "ainselp_call",
+		Context:    "dXNlci1jb250ZXh0",
+	}, "search", map[string]any{"query": "hello"})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("IsError: got true, want false")
+	}
+
+	calls := f.byMethod("tools/call")
+	if len(calls) != 1 {
+		t.Fatalf("tools/call requests: got %d, want 1", len(calls))
+	}
+	if got, want := calls[0].header.Get("X-Ainsel-Context"), "dXNlci1jb250ZXh0"; got != want {
+		t.Errorf("X-Ainsel-Context: got %q, want %q", got, want)
+	}
+
+	// A call without a Context must not stamp the header: absent, not empty.
+	if _, err := c.CallTool(ctx, f.target(), CallOptions{
+		Credential: "ainselp_call",
+	}, "search", map[string]any{"query": "hello"}); err != nil {
+		t.Fatalf("CallTool (no context): %v", err)
+	}
+	calls = f.byMethod("tools/call")
+	if len(calls) != 2 {
+		t.Fatalf("tools/call requests: got %d, want 2", len(calls))
+	}
+	if got := calls[1].header.Get("X-Ainsel-Context"); got != "" {
+		t.Errorf("X-Ainsel-Context without a Context: got %q, want empty", got)
 	}
 }
 
