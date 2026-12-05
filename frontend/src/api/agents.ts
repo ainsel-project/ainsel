@@ -12,6 +12,10 @@ export type AgentLLM = {
   /** Context window (tokens) declared in pi's models.json; should match the
    *  limit the actual LLM endpoint enforces, or compaction fires too late. */
   contextWindow?: number
+  /** pi thinking level → the reasoning-effort value the model accepts
+   *  ("" marks a level unsupported). Not edited in the console yet: a save
+   *  that leaves the key out keeps the stored map. */
+  thinkingLevelMap?: Record<string, string>
   /** The licence the named model arrives under, as reviewed by whoever set it
    *  (e.g. "Apache-2.0", "Qwen Community License 1.0"). The operator records
    *  it in the ModelLicenseRecorded condition; it never verifies the value —

@@ -195,6 +195,21 @@ type AgentLLM struct {
 	// +optional
 	// +kubebuilder:validation:Minimum=1024
 	ContextWindow *int `json:"contextWindow,omitempty"`
+	// ThinkingLevelMap translates pi's thinking levels (off, minimal, low,
+	// medium, high, xhigh, max) into the value the model accepts, written to
+	// the model's "thinkingLevelMap" in the generated pi models.json. pi sends
+	// its level as the request's reasoning effort, and some models accept only
+	// a subset — Qwen4 rejects "medium" with a 400 — so a custom endpoint
+	// serving such a model needs, for example, {"medium": "high"}. A level
+	// mapped to the empty string is written as null, which pi reads as "this
+	// level is unsupported". Levels left out keep the provider's own mapping
+	// (the built-in providers and Alibaba Token Plan ship one) or, without
+	// one, pass through unchanged. Changes take effect when the agent's pod
+	// next starts.
+	// +optional
+	// +kubebuilder:validation:MaxProperties=7
+	// +kubebuilder:validation:XValidation:rule="self.all(k, k in ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])",message="thinkingLevelMap keys must be pi thinking levels: off, minimal, low, medium, high, xhigh, max"
+	ThinkingLevelMap map[string]string `json:"thinkingLevelMap,omitempty"`
 	// ModelLicense records the licence the named model arrives under, as
 	// reviewed and accepted by whoever set it — e.g. "Apache-2.0",
 	// "Qwen Community License 1.0", "Anthropic Commercial Terms". The
