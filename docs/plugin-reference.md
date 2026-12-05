@@ -284,8 +284,8 @@ arrives instead:
 |---|---|---|
 | `X-Ainsel-Plugin-Id` | every proxied request | your own id, as the hub routed it |
 | `X-Ainsel-Forwarded-Prefix` | every proxied request | `/api/v1/plugins/<id>/<surface>` — the prefix your paths are mounted under |
-| `X-Ainsel-Credential` | `api` and `mcp` with a logged-in user; every MCP call the hub makes for an agent | an `ainselp_` token standing for the caller — use it as `Authorization: Bearer …` when calling back into the hub |
-| `X-Ainsel-Context` | `api` and `mcp` with a logged-in user | base64url JSON: same shape as `GET /api/v1/plugin-context` (`pluginId`, `kind`, `sub`, `username`, `isAdmin`, `permissions`, `groups[]`, `invocationId`), with your approved permissions |
+| `X-Ainsel-Credential` | `api` and `mcp` with a logged-in user; operator MCP tool calls (`POST /api/v1/plugin-tools/call`); every MCP call the hub makes for an agent | an `ainselp_` token standing for the caller — use it as `Authorization: Bearer …` when calling back into the hub |
+| `X-Ainsel-Context` | `api` and `mcp` with a logged-in user; operator MCP tool calls | base64url JSON: same shape as `GET /api/v1/plugin-context` (`pluginId`, `kind`, `sub`, `username`, `isAdmin`, `permissions`, `groups[]`, `invocationId`), with your approved permissions |
 | `X-Ainsel-Invocation-Id` | MCP calls the hub makes for an agent | the invocation the call belongs to, `^[A-Za-z0-9._:-]{1,128}$`; absent when the runtime sent none |
 
 Credential kinds, lifetimes and group semantics:
