@@ -858,7 +858,9 @@ rather than becoming an HTTP status.
 **Auth:** a logged-in user. The route is deliberately absent from the
 plugin-credential route table, so an `ainselp_` caller cannot call tools back
 into the hub. The hub mints that user's plugin credential for the call, so the
-tool acts as the caller.
+tool acts as the caller, and attaches it with `X-Ainsel-Context` describing
+the caller (same shape the proxy stamps) — a plugin that identifies its caller
+from that header sees the user, including the admin flag.
 
 **Request body:**
 ```json

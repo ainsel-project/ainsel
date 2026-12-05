@@ -79,23 +79,13 @@ func (s *Server) servePluginProxy(w http.ResponseWriter, r *http.Request, plugin
 				httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 				return
 			}
-			pc, err := s.userPluginContext(r, u)
-			if err != nil {
-				httpx.WriteError(w, http.StatusInternalServerError, "internal error")
-				return
-			}
-			pc.PluginID = pluginID
-			pc.Permissions = plugin.Spec.ApprovedPermissions
-			if pc.Permissions == nil {
-				pc.Permissions = []string{}
-			}
-			raw, err := json.Marshal(pc)
+			hdr, err := s.pluginContextHeader(r, u, pluginID, plugin.Spec.ApprovedPermissions)
 			if err != nil {
 				httpx.WriteError(w, http.StatusInternalServerError, "internal error")
 				return
 			}
 			credential = cred
-			contextHeader = base64.RawURLEncoding.EncodeToString(raw)
+			contextHeader = hdr
 		}
 	}
 
@@ -147,6 +137,30 @@ func (s *Server) servePluginProxy(w http.ResponseWriter, r *http.Request, plugin
 	}
 
 	pr.ServeHTTP(w, r)
+}
+
+// pluginContextHeader builds the X-Ainsel-Context value for a user caller of
+// one plugin: the user context (userPluginContext) with the plugin id and the
+// plugin's approved permissions stamped on — nil permissions become an empty
+// list, matching the payload the plugins are tested against — JSON-marshalled
+// and encoded with base64 raw-URL encoding. Every hub path that forwards a
+// user's identity to a plugin (the console proxy and the operator MCP tool
+// call) builds the header here, so the wire format has a single owner.
+func (s *Server) pluginContextHeader(r *http.Request, u *oidc.User, pluginID string, permissions []string) (string, error) {
+	pc, err := s.userPluginContext(r, u)
+	if err != nil {
+		return "", err
+	}
+	pc.PluginID = pluginID
+	pc.Permissions = permissions
+	if pc.Permissions == nil {
+		pc.Permissions = []string{}
+	}
+	raw, err := json.Marshal(pc)
+	if err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
 // userPluginContext builds a pluginContextResponse for a user.
