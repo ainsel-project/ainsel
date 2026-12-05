@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/ainsel-project/ainsel/compare/v0.4.0...v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **agents:** per-agent llm.thinkingLevelMap for models that reject pi's levels ([c5cae9f](https://github.com/ainsel-project/ainsel/commit/c5cae9f8e6f69a98152ccf9aa2ed679514afe074))
+* **agents:** per-agent llm.thinkingLevelMap for models that reject pi's levels ([4d68ac1](https://github.com/ainsel-project/ainsel/commit/4d68ac1c2aa2fb7a4d866b6911c0064d97403bdb))
+
+
+### Bug Fixes
+
+* **deps:** raise the dompurify override to 3.5 for GHSA-hrxw-jjj6-2g2j ([ca52826](https://github.com/ainsel-project/ainsel/commit/ca52826c5795a085c4bcc9643dd8307f48f4a04b))
+* **deps:** raise the dompurify override to 3.5 for GHSA-hrxw-jjj6-2g2j ([e0c146b](https://github.com/ainsel-project/ainsel/commit/e0c146b0cb5d02a20f0d69bbee889232ebce0b93))
+* **frontend:** show the forced password change screen in oidc+local mode ([da05f7e](https://github.com/ainsel-project/ainsel/commit/da05f7e73f805d9ef2308ffc6d4c94e65a99b3a7))
+* **frontend:** show the forced password change screen in oidc+local mode ([1a8d808](https://github.com/ainsel-project/ainsel/commit/1a8d8084cf07502107313487183c5c9a78bbd1f0))
+
 ## [0.4.0](https://github.com/ainsel-project/ainsel/compare/v0.3.0...v0.4.0) (2026-11-29)
 
 
