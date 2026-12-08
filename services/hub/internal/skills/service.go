@@ -161,7 +161,11 @@ func (e *ErrInUse) Error() string {
 	return fmt.Sprintf("skill is in use by %d agent(s)", len(e.Referrers))
 }
 
-var slugRegex = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+// ValidID is the grammar a skill id must satisfy: a lowercase alphanumeric
+// slug with single hyphens between the parts. Exported because other packages
+// must accept exactly the ids the store can hold — the skill:// URI grammar,
+// for one — rather than keeping a hand-copied pattern that can drift.
+var ValidID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 const (
 	maxIDLen          = 64
@@ -179,7 +183,7 @@ func validateID(id string) error {
 	if len(id) > maxIDLen {
 		return &ValidationError{Field: "id", Message: fmt.Sprintf("must be <= %d chars", maxIDLen)}
 	}
-	if !slugRegex.MatchString(id) {
+	if !ValidID.MatchString(id) {
 		return &ValidationError{Field: "id", Message: "must be lowercase alphanumeric with hyphens, no leading/trailing/consecutive hyphens"}
 	}
 	return nil
