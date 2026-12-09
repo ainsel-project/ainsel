@@ -869,6 +869,38 @@ from that header sees the user, including the admin flag.
 
 `pluginId` and `tool` are required; the body is capped at 1 MiB.
 
+**Example:** an admin calls the `mem0` plugin's `search_memory` tool.
+
+```bash
+curl -X POST https://ainsel.example.com/api/v1/plugin-tools/call \
+  -H "Authorization: Bearer $AINSEL_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"pluginId": "mem0", "tool": "search_memory", "arguments": {"query": "deploy notes"}}'
+```
+
+The plugin receives the MCP `tools/call` with `X-Ainsel-Credential: ainselp_…`
+and an `X-Ainsel-Context` header that decodes (base64url, no padding) to:
+
+```json
+{
+  "pluginId": "mem0",
+  "kind": "user",
+  "sub": "3f1c9a2e-…",
+  "username": "alice",
+  "isAdmin": true,
+  "permissions": ["agents:read"],
+  "groups": [
+    {"id": "g1", "name": "Team A", "role": "writer"}
+  ],
+  "invocationId": ""
+}
+```
+
+`permissions` are the plugin's approved permissions (`[]` when none are
+approved), and `invocationId` is empty because no agent invocation is involved.
+A plugin's admin gate reads `kind` and `isAdmin` from this header, so the call
+above passes it.
+
 **Response:** `200 OK` with the plugin's `CallToolResult`. `400` on an
 unparseable body or a missing `pluginId`/`tool`, `404 plugin not found` (plugin
 missing, disabled or not Ready), `404 tool not found` (the plugin does not serve
