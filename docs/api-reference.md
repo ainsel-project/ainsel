@@ -858,7 +858,9 @@ rather than becoming an HTTP status.
 **Auth:** a logged-in user. The route is deliberately absent from the
 plugin-credential route table, so an `ainselp_` caller cannot call tools back
 into the hub. The hub mints that user's plugin credential for the call, so the
-tool acts as the caller.
+tool acts as the caller, and attaches it with `X-Ainsel-Context` describing
+the caller (same shape the proxy stamps) — a plugin that identifies its caller
+from that header sees the user, including the admin flag.
 
 **Request body:**
 ```json
@@ -866,6 +868,38 @@ tool acts as the caller.
 ```
 
 `pluginId` and `tool` are required; the body is capped at 1 MiB.
+
+**Example:** an admin calls the `mem0` plugin's `search_memory` tool.
+
+```bash
+curl -X POST https://ainsel.example.com/api/v1/plugin-tools/call \
+  -H "Authorization: Bearer $AINSEL_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"pluginId": "mem0", "tool": "search_memory", "arguments": {"query": "deploy notes"}}'
+```
+
+The plugin receives the MCP `tools/call` with `X-Ainsel-Credential: ainselp_…`
+and an `X-Ainsel-Context` header that decodes (base64url, no padding) to:
+
+```json
+{
+  "pluginId": "mem0",
+  "kind": "user",
+  "sub": "3f1c9a2e-…",
+  "username": "alice",
+  "isAdmin": true,
+  "permissions": ["agents:read"],
+  "groups": [
+    {"id": "g1", "name": "Team A", "role": "writer"}
+  ],
+  "invocationId": ""
+}
+```
+
+`permissions` are the plugin's approved permissions (`[]` when none are
+approved), and `invocationId` is empty because no agent invocation is involved.
+A plugin's admin gate reads `kind` and `isAdmin` from this header, so the call
+above passes it.
 
 **Response:** `200 OK` with the plugin's `CallToolResult`. `400` on an
 unparseable body or a missing `pluginId`/`tool`, `404 plugin not found` (plugin

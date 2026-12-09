@@ -138,6 +138,11 @@ func (s *Server) agentPluginToolHandler(pluginID, toolName string, target plugin
 			return mcp.NewToolResultError("plugin credential unavailable"), nil
 		}
 
+		// No X-Ainsel-Context here, deliberately: this path carries the agent
+		// runtime's own identity — an agent-kind credential plus the invocation
+		// id — and no authenticated user. The context header describes a user
+		// caller (kind "user"); stamping one onto an agent call would
+		// misrepresent the caller, so it stays empty (#414).
 		result, err := s.getPluginMCPClient().CallTool(ctx, target, pluginmcp.CallOptions{
 			Credential:   credential,
 			InvocationID: caller.invocationID,
