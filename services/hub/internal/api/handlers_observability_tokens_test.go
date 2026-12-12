@@ -876,8 +876,22 @@ func TestTokensSummary_AcceptsTokenRangeSet(t *testing.T) {
 }
 
 func TestTokensSummary_FromToWindow(t *testing.T) {
+	var sawSpanRange, sawSpanOffset bool
 	srv := fakePromServer(t, func(path string, params url.Values) interface{} {
 		q := params.Get("query")
+		// A 72h custom window must render its span as the exact duration
+		// (259200s), never as a step-rounded "1d" — a >=24h span collapsed to
+		// a day would silently under-report the window (review of #417).
+		if strings.Contains(q, "offset 259200s") {
+			sawSpanOffset = true
+			return vectorResponse([]vectorSample{{Labels: map[string]string{}, Value: "1"}})
+		}
+		if strings.Contains(q, "[259200s]") {
+			sawSpanRange = true
+			return vectorResponse([]vectorSample{
+				{Labels: map[string]string{"token_type": "input"}, Value: "5"},
+			})
+		}
 		if strings.Contains(q, "offset") {
 			return vectorResponse([]vectorSample{{Labels: map[string]string{}, Value: "1"}})
 		}
@@ -888,15 +902,16 @@ func TestTokensSummary_FromToWindow(t *testing.T) {
 	defer srv.Close()
 	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
 
-	// A 72h custom window renders its span as a PromQL duration ("3d"-style:
-	// promStepString renders whole days as 1d only, so the span here is 72h
-	// -> not exercised; what matters is that from/to parse and answer 200).
 	req := httptest.NewRequest(http.MethodGet,
 		"/api/v1/observability/metrics/tokens/summary?from=2026-11-01T00:00:00Z&to=2026-11-04T00:00:00Z", nil)
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for from/to window, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !sawSpanRange || !sawSpanOffset {
+		t.Errorf("72h window must render as [259200s] with a 259200s offset; saw range=%v offset=%v",
+			sawSpanRange, sawSpanOffset)
 	}
 
 	// from after to, a lone bound, and a non-RFC 3339 value are all 400s.

@@ -305,6 +305,15 @@ func promStepString(step time.Duration) string {
 	return fmt.Sprintf("%dm", int64(step/time.Minute))
 }
 
+// promSpanString renders an arbitrary window length as a Prometheus range:
+// whole seconds, so a custom from/to window is exact whatever its length.
+// promStepString is for the fixed sub-day/day steps; rendering a window span
+// with it would truncate any span of 24h or more to a single "1d" and silently
+// under-report (review of issue #417).
+func promSpanString(span time.Duration) string {
+	return fmt.Sprintf("%ds", int64(span/time.Second))
+}
+
 // tokenTotal sums every token component the runtime publishes. This is the one
 // place the accounting rule lives — callers must not re-derive it, because
 // omitting the cache components is exactly the bug this guards against.
@@ -509,10 +518,11 @@ func (s *Server) getTokensSummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The PromQL range string is the range token; a custom from/to window has
-	// none, so its span is rendered as a duration instead.
+	// none, so its span is rendered as an exact duration instead — the span
+	// itself, not a step (a >=24h span must not collapse to "1d").
 	promRange := win.rangeKey
 	if win.rangeKey == "custom" {
-		promRange = promStepString(win.until.Sub(win.since))
+		promRange = promSpanString(win.until.Sub(win.since))
 	}
 	totals, err := tokenTotalsByType(ctx, s.prom, promRange)
 	if err != nil {
@@ -620,10 +630,8 @@ func (s *Server) getTokensTimeseries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	promRange := win.rangeKey
-	if win.rangeKey == "custom" {
-		promRange = promStepString(win.until.Sub(win.since))
-	}
+	// Each point's range is the step itself: 30m within a day, one UTC day
+	// beyond (promStepString is correct here — the step, not the window span).
 	query := fmt.Sprintf(`sum(increase(%s[%s]))`, metricTokensUsed, promStepString(step))
 
 	result, err := s.prom.QueryRange(r.Context(), query, win.since, win.until, step)
@@ -631,7 +639,6 @@ func (s *Server) getTokensTimeseries(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadGateway, "failed to query token timeseries: "+err.Error())
 		return
 	}
-	_ = promRange
 
 	points := make([]TimeseriesPoint, 0)
 	if len(result.Series) > 0 {
@@ -734,7 +741,7 @@ func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
 	} else {
 		promRange := win.rangeKey
 		if win.rangeKey == "custom" {
-			promRange = promStepString(win.until.Sub(win.since))
+			promRange = promSpanString(win.until.Sub(win.since))
 		}
 		rows, err = s.tokensBySubjectFromPrometheus(ctx, promRange)
 	}
