@@ -31,10 +31,6 @@ const (
 	// Kept at 24h for backward compatibility with the original "Tokens last 24h" tile.
 	defaultSummaryRange = "24h"
 
-	// summaryWindow is the duration form of defaultSummaryRange, used by the
-	// tokens timeseries endpoint which still renders a fixed 24h sparkline.
-	summaryWindow = 24 * time.Hour
-
 	// timeseriesStep determines how many sparkline points the 24h tile renders.
 	// 30 minutes → ~48 points across 24h. Matches the spec.
 	timeseriesStep = 30 * time.Minute

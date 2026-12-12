@@ -682,7 +682,6 @@ func (s *Store) TokenUsageRollupSince(ctx context.Context, sinceDay, untilDay ti
 	if !untilDay.IsZero() {
 		query += fmt.Sprintf(" AND day < $%d::date", argN)
 		args = append(args, untilDay)
-		argN++
 	}
 
 	var row TokenUsageRow
@@ -716,7 +715,6 @@ func (s *Store) TokenUsageBySubjectRollup(ctx context.Context, sinceDay, untilDa
 	if !untilDay.IsZero() {
 		query += fmt.Sprintf(" AND day < $%d::date", argN)
 		args = append(args, untilDay)
-		argN++
 	}
 	query += " GROUP BY agent_name, org, repo, event_type, model ORDER BY agent_name, org, repo, event_type, model"
 
