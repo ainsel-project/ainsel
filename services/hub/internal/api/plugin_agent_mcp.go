@@ -93,6 +93,21 @@ func (s *Server) handlePluginAgentMCP(w http.ResponseWriter, r *http.Request, pl
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")
 		return
 	}
+
+	// On this path the signed token is the only caller identity: no plain
+	// X-Ainsel-Context is stamped (see agentPluginToolHandler). A plugin at
+	// or above pluginApi 1.2 verifies the token as authentication, so a
+	// plugin that opted in but has no signing key is not routed to at all —
+	// the hub answers 503 rather than an unauthenticated call. Anyone else
+	// keeps the legacy behaviour with a warning.
+	if err := s.requireContextKey(ctx, pluginID, agentContextClaims(pluginID, caller.agentName, caller.invocationID)); err != nil {
+		if errors.Is(err, errPluginContextKeyMissing) && contextTokenRequired(manifest) {
+			httpx.WriteError(w, http.StatusServiceUnavailable, "plugin signing key is not available")
+			return
+		}
+		slog.Warn("plugin context token unavailable, forwarding without it", "plugin", pluginID, "error", err)
+	}
+
 	target := pluginMCPTarget(plugin.Name, endpoint, manifest)
 
 	// The tool list is the plugin's own answer, read as the plugin's background

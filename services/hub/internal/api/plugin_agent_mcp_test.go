@@ -253,6 +253,36 @@ func TestAgentMCP_ForwardsInvocationID(t *testing.T) {
 	}
 }
 
+// TestAgentMCP_OptedInPluginWithoutKeyIsRefused mirrors the console-proxy
+// opt-in rule on the agent path: the signed token is the only caller identity
+// here (no plain X-Ainsel-Context is stamped), so a plugin at pluginApi
+// >= 1.2 without a signing key must not be routed to at all — the hub
+// answers 503 and the plugin is never reached.
+func TestAgentMCP_OptedInPluginWithoutKeyIsRefused(t *testing.T) {
+	f := newPluginToolsFixture(t)
+	p := pluginToolsPluginCR(t, agentMCPPlugin, false, f.endpoint())
+	manifest := pluginToolsManifest(agentMCPPlugin)
+	manifest.PluginAPI = "1.2"
+	raw, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatalf("marshal manifest: %v", err)
+	}
+	p.Status.Manifest = &runtime.RawExtension{Raw: raw}
+
+	s, _ := agentMCPServer(t, p)
+	withContextKeys(s)
+	rec := postAgentMCP(t, s, agentMCPHeaders(agentMCPSecret, agentMCPAgent, agentMCPInvocation))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503: %s", rec.Code, rec.Body.String())
+	}
+	if msg := decodeAgentMCPError(t, rec); msg != "plugin signing key is not available" {
+		t.Errorf("error = %q, want %q", msg, "plugin signing key is not available")
+	}
+	if got := f.count("tools/list"); got != 0 {
+		t.Errorf("refused plugin saw %d requests, want 0", got)
+	}
+}
+
 // TestAgentMCP_OperatorToolRejected checks that an operator-audience tool is
 // invisible to agents: mcp-go rejects the call because the hub never registered
 // the tool, and the plugin is never reached for it.

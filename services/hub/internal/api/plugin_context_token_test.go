@@ -118,7 +118,7 @@ func TestPluginProxy_StampsSignedContextToken(t *testing.T) {
 	material := contextTestKey(7)
 	p := proxyPluginCR(t, net.JoinHostPort("127.0.0.1",
 		strings.Split(upstreamSvc.Listener.Addr().String(), ":")[1]), "1.1")
-	s, _ := pluginProxyCredServer(t, p, contextKeySecret("mem0", material))
+	s := pluginProxyCredServer(t, p, contextKeySecret("mem0", material))
 	withContextKeys(s)
 	s.authMW = proxyTestAuthMW(t)
 
@@ -162,7 +162,7 @@ func TestPluginProxy_OptedInPluginWithoutKeyIsRefused(t *testing.T) {
 	p := proxyPluginCR(t, net.JoinHostPort("127.0.0.1",
 		strings.Split(upstreamSvc.Listener.Addr().String(), ":")[1]), "1.2")
 
-	s, _ := pluginProxyCredServer(t, p)
+	s := pluginProxyCredServer(t, p)
 	withContextKeys(s)
 	s.authMW = proxyTestAuthMW(t)
 
@@ -188,7 +188,7 @@ func TestPluginProxy_LegacyPluginWithoutKeyKeepsWorking(t *testing.T) {
 	p := proxyPluginCR(t, net.JoinHostPort("127.0.0.1",
 		strings.Split(upstreamSvc.Listener.Addr().String(), ":")[1]), "1.1")
 
-	s, _ := pluginProxyCredServer(t, p)
+	s := pluginProxyCredServer(t, p)
 	withContextKeys(s)
 	s.authMW = proxyTestAuthMW(t)
 
@@ -219,7 +219,7 @@ func TestPluginProxy_ClientSuppliedTokenStripped(t *testing.T) {
 	material := contextTestKey(9)
 	p := proxyPluginCR(t, net.JoinHostPort("127.0.0.1",
 		strings.Split(upstreamSvc.Listener.Addr().String(), ":")[1]), "1.1")
-	s, _ := pluginProxyCredServer(t, p, contextKeySecret("mem0", material))
+	s := pluginProxyCredServer(t, p, contextKeySecret("mem0", material))
 	withContextKeys(s)
 	s.authMW = proxyTestAuthMW(t)
 
@@ -238,12 +238,12 @@ func TestPluginProxy_ClientSuppliedTokenStripped(t *testing.T) {
 
 // pluginProxyCredServer wires the proxy routes with a credential issuer, the
 // given seed objects and an auth middleware that injects the test caller.
-func pluginProxyCredServer(t *testing.T, objects ...runtime.Object) (*Server, struct{}) {
+func pluginProxyCredServer(t *testing.T, objects ...runtime.Object) *Server {
 	t.Helper()
 	s := testServer(t, objects...)
 	registerPluginRoutes(s)
 	s.pluginCreds = pluginTestIssuer(t)
-	return s, struct{}{}
+	return s
 }
 
 func proxyTestAuthMW(t *testing.T) func(http.Handler) http.Handler {
