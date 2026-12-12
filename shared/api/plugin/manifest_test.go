@@ -51,8 +51,8 @@ func marshalManifest(t *testing.T, m map[string]any) []byte {
 }
 
 func TestConstants(t *testing.T) {
-	if HostAPIVersion != "1.1" {
-		t.Errorf("HostAPIVersion = %q, want %q", HostAPIVersion, "1.1")
+	if HostAPIVersion != "1.2" {
+		t.Errorf("HostAPIVersion = %q, want %q", HostAPIVersion, "1.2")
 	}
 	if ManifestPath != "/ainsel-plugin.json" {
 		t.Errorf("ManifestPath = %q, want %q", ManifestPath, "/ainsel-plugin.json")
@@ -615,14 +615,15 @@ func TestValidate_PageComponentAndVisibility(t *testing.T) {
 	}
 }
 
-func TestCompatible_HostIs11(t *testing.T) {
+func TestCompatible_HostIs12(t *testing.T) {
 	cases := []struct {
 		pluginAPI string
 		want      bool
 	}{
 		{pluginAPI: "1.0", want: true},
 		{pluginAPI: "1.1", want: true},
-		{pluginAPI: "1.2", want: false},
+		{pluginAPI: "1.2", want: true},
+		{pluginAPI: "1.3", want: false},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("plugin_%s_vs_host_%s", tc.pluginAPI, HostAPIVersion), func(t *testing.T) {
