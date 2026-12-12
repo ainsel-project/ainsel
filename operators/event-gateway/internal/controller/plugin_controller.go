@@ -98,6 +98,10 @@ type PluginReconciler struct {
 //+kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 //+kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch
 //+kubebuilder:rbac:groups=discovery.k8s.io,resources=endpointslices,verbs=get;list;watch
+// The operator provisions and rotates each plugin's caller-context signing
+// key (see plugin_key.go). Namespace-scoped, one deterministic Secret per
+// plugin; do not widen it.
+//+kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile fetches and validates the plugin's manifest and updates the
 // Plugin's status with the result. Checks are evaluated in order and the
@@ -116,6 +120,15 @@ func (r *PluginReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 
 	if !p.DeletionTimestamp.IsZero() {
 		return ctrl.Result{}, nil
+	}
+
+	// Provision the plugin's caller-context signing key before anything else:
+	// the hub needs it to sign X-Ainsel-Context-Token, and a plugin that opted
+	// into the signed contract (pluginApi >= 1.2) is refused routing without
+	// it. A key failure is logged, not made a reconcile failure: it must not
+	// mask the manifest checks the status reports.
+	if err := r.ensurePluginKey(ctx, &p); err != nil {
+		logf.FromContext(ctx).Error(err, "caller-context key provisioning failed", "plugin", p.Name)
 	}
 
 	result := ctrl.Result{RequeueAfter: r.resync()}

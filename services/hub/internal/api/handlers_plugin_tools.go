@@ -92,7 +92,8 @@ func (s *Server) handleInternalPluginTools(w http.ResponseWriter, r *http.Reques
 			slog.Debug("plugin tools: background credential failed, skipping plugin", "plugin", plugin.Name, "error", err)
 			continue
 		}
-		tools, err := s.getPluginMCPClient().ListTools(ctx, pluginMCPTarget(plugin.Name, endpoint, manifest), credential)
+		tools, err := s.getPluginMCPClient().ListTools(ctx, pluginMCPTarget(plugin.Name, endpoint, manifest), credential,
+			s.pluginContextTokenFunc(plugin.Name, backgroundContextClaims(plugin.Name)))
 		if err != nil {
 			slog.Debug("plugin tools: plugin unreachable, skipping", "plugin", plugin.Name, "error", err)
 			continue
@@ -195,7 +196,8 @@ func (s *Server) handlePluginToolCall(w http.ResponseWriter, r *http.Request) {
 		writePluginMintError(w, err)
 		return
 	}
-	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential)
+	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential,
+		s.pluginContextTokenFunc(plugin.Name, backgroundContextClaims(plugin.Name)))
 	if err != nil {
 		slog.Warn("plugin tool call: plugin unreachable", "plugin", plugin.Name, "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")
@@ -225,7 +227,22 @@ func (s *Server) handlePluginToolCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := s.getPluginMCPClient().CallTool(ctx, target, pluginmcp.CallOptions{Credential: credential, Context: contextHeader}, body.Tool, body.Arguments)
+	// The signed companion of the plain context. A plugin at or above
+	// pluginApi 1.2 verifies the token and must not be routed to without
+	// one; anyone else keeps the legacy headers with a warning.
+	var contextToken pluginmcp.TokenFunc
+	tokenFunc, err := s.userContextSigning(ctx, r, user, plugin.Name, plugin.Spec.ApprovedPermissions)
+	if err != nil {
+		if errors.Is(err, errPluginContextKeyMissing) && contextTokenRequired(manifest) {
+			httpx.WriteError(w, http.StatusServiceUnavailable, "plugin signing key is not available")
+			return
+		}
+		slog.Warn("plugin context token unavailable, calling without it", "plugin", plugin.Name, "error", err)
+	} else {
+		contextToken = tokenFunc
+	}
+
+	result, err := s.getPluginMCPClient().CallTool(ctx, target, pluginmcp.CallOptions{Credential: credential, Context: contextHeader, ContextToken: contextToken}, body.Tool, body.Arguments)
 	if err != nil {
 		slog.Warn("plugin tool call failed", "plugin", plugin.Name, "tool", body.Tool, "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")

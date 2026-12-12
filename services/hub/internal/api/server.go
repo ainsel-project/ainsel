@@ -22,6 +22,7 @@ import (
 	"github.com/ainsel-project/ainsel/services/hub/internal/invocations"
 	"github.com/ainsel-project/ainsel/services/hub/internal/mcpservers"
 	"github.com/ainsel-project/ainsel/services/hub/internal/plugincreds"
+	"github.com/ainsel-project/ainsel/services/hub/internal/pluginctx"
 	"github.com/ainsel-project/ainsel/services/hub/internal/pluginmcp"
 	"github.com/ainsel-project/ainsel/services/hub/internal/prometheus"
 	"github.com/ainsel-project/ainsel/services/hub/internal/signin"
@@ -117,9 +118,15 @@ type Server struct {
 	signIn                 signin.Store
 	internalValidateSecret string
 	pluginCreds            *plugincreds.Issuer
-	pluginProxyTransport   http.RoundTripper
-	pluginProxyOnce        sync.Once
-	pluginMCPOnce          sync.Once
+	// pluginCtxKeys reads the per-plugin caller-context signing keys the
+	// event-gateway operator provisions, so the hub can sign
+	// X-Ainsel-Context-Token on every request it sends to a plugin. Built by
+	// New from the Kubernetes client; nil-safe (a hub with no keys signs
+	// nothing and warns).
+	pluginCtxKeys        *pluginctx.Loader
+	pluginProxyTransport http.RoundTripper
+	pluginProxyOnce      sync.Once
+	pluginMCPOnce        sync.Once
 	// routeLogOnce and routerOnce guard the lazy build of routeLog / router for
 	// a Server that was not built by New (the tests assemble one by hand). They
 	// make the first-use initialisation a happens-before edge for the reads on
@@ -487,6 +494,7 @@ func New(deps Deps) (*Server, error) {
 		eventQueue:             deps.EventQueue,
 		telemetry:              deps.Telemetry,
 		pluginCreds:            deps.PluginCreds,
+		pluginCtxKeys:          pluginctx.NewLoader(deps.Client, deps.Namespace),
 		pluginMCP:              deps.PluginMCP,
 		internalValidateSecret: deps.InternalValidateSecret,
 		skillsMCPToken:         deps.SkillsMCPToken,
