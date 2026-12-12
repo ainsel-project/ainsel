@@ -296,6 +296,18 @@ Each token carries claims for `kind` (user, agent, or plugin), `sub` (the
 caller's subject), `permissions`, and `groups`. Tokens expire in 5 minutes and
 the `exp` claim is always present.
 
+### Signed Caller Context
+
+Where a plugin receives a scoped credential (`X-Ainsel-Credential`) or the
+plain caller context (`X-Ainsel-Context`), the hub also sends
+`X-Ainsel-Context-Token`: the same claims signed with a per-plugin key
+(HS256, `aud` = the plugin id, 60-second lifetime) so the plugin can verify
+who called it without trusting the network. Only `kind: "user"` callers may
+carry `isAdmin`. The full contract — key Secret, rotation, claims — is in
+[plugin-reference.md](plugin-reference.md#signed-caller-context). Plugins
+declaring `pluginApi "1.2"` are routed only when their key exists; the hub
+answers 503 otherwise.
+
 ### Caller Kinds
 
 - **user**: Minted on behalf of an authenticated end-user. Inherits the user's

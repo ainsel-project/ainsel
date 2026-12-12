@@ -55,7 +55,7 @@ Parsing rules that bite:
 
 Types are JSON types. "Required" means the parser rejects the manifest without
 it. "Since" is the minimum `pluginApi` minor that introduced the field — the
-host implements `1.1`.
+host implements `1.2`.
 
 ### Top level
 
@@ -119,7 +119,7 @@ mount prefix, so:
 
 | Name | Value | Where |
 |---|---|---|
-| Host plugin API | `1.1` | `plugin.HostAPIVersion` in [`shared/api/plugin/manifest.go`](../shared/api/plugin/manifest.go) |
+| Host plugin API | `1.2` | `plugin.HostAPIVersion` in [`shared/api/plugin/manifest.go`](../shared/api/plugin/manifest.go) |
 | SDK plugin API | `1.1` | `PLUGIN_API_VERSION` in [`packages/plugin-sdk/src/index.ts`](../packages/plugin-sdk/src/index.ts) |
 | SDK package | `1.1.0` | [`@ainsel/plugin-sdk` on npm](https://www.npmjs.com/package/@ainsel/plugin-sdk), source in `packages/plugin-sdk/` |
 
@@ -129,6 +129,7 @@ the host plugin API changes; AInsel releases in between keep the row above.
 | AInsel release | Host plugin API | Accepts `pluginApi` | SDK |
 |---|---|---|---|
 | 0.3.0 and later | `1.1` | `1.0`, `1.1` | `@ainsel/plugin-sdk@^1.1` |
+| 0.5.0 and later | `1.2` | `1.0`–`1.2` | `@ainsel/plugin-sdk@^1.1` |
 
 The SDK is versioned on its own, not with AInsel: its minor tracks the plugin
 API (`1.1.x` implements `pluginApi "1.1"`), patch releases only fix the SDK, and
@@ -139,8 +140,8 @@ nothing for plugins publishes no new SDK.
 minor not newer than the host*:
 
 ```
-pluginApi "1.0" … "1.1"  → compatible with host 1.1
-pluginApi "1.2"          → incompatible (newer than this host)
+pluginApi "1.0" … "1.2"  → compatible with host 1.2
+pluginApi "1.3"          → incompatible (newer than this host)
 pluginApi "2.0"          → incompatible (different major)
 ```
 
@@ -286,6 +287,7 @@ arrives instead:
 | `X-Ainsel-Forwarded-Prefix` | every proxied request | `/api/v1/plugins/<id>/<surface>` — the prefix your paths are mounted under |
 | `X-Ainsel-Credential` | `api` and `mcp` with a logged-in user; operator MCP tool calls (`POST /api/v1/plugin-tools/call`); every MCP call the hub makes for an agent | an `ainselp_` token standing for the caller — use it as `Authorization: Bearer …` when calling back into the hub |
 | `X-Ainsel-Context` | `api` and `mcp` with a logged-in user; operator MCP tool calls | base64url JSON: same shape as `GET /api/v1/plugin-context` (`pluginId`, `kind`, `sub`, `username`, `isAdmin`, `permissions`, `groups[]`, `invocationId`), with your approved permissions |
+| `X-Ainsel-Context-Token` | `api` and `mcp` with a logged-in user; operator MCP tool calls; every MCP call the hub makes for an agent | the caller context signed with your plugin's key — see [Signed caller context](#signed-caller-context) |
 | `X-Ainsel-Invocation-Id` | MCP calls the hub makes for an agent | the invocation the call belongs to, `^[A-Za-z0-9._:-]{1,128}$`; absent when the runtime sent none |
 
 Credential kinds, lifetimes and group semantics:
@@ -294,6 +296,51 @@ credential — the plugin acting as itself — is not pushed to the plugin; it i
 fetched with `POST /api/internal/plugins/<id>/credentials`, which answers only
 callers whose pod IP is a verified endpoint, and returns
 `{"token":"ainselp_…","expiresAt":"<RFC3339>"}`.
+
+### Signed caller context
+
+`X-Ainsel-Context` is unsigned: a plugin that trusts it is trusting the
+network, not the hub. Since `pluginApi "1.2"` the hub signs the same claims
+into `X-Ainsel-Context-Token` with a key unique to your plugin, and a 1.2
+plugin should treat the token — not the plain header — as the caller identity.
+(The agent MCP path never carried `X-Ainsel-Context`; there the token is the
+identity.)
+
+**The key.** The event-gateway operator provisions one Secret per plugin,
+`ainsel-plugin-<id>-key` in the plugin's namespace (`plugin.KeySecretName` in
+[`shared/api/plugin/keysecret.go`](../shared/api/plugin/keysecret.go)), the
+first time it reconciles the plugin.
+The key material is ≥ 32 random bytes, hex-encoded in the `current` data slot.
+Mount it into your pod yourself — the plugin chart declares an optional volume
+(`readOnly: true`); the hub reads it via the Kubernetes API and never places
+the hub-wide credential secret on a plugin. Rotation: set the annotation
+`ainsel.io/rotate-key: "true"` on the Secret; the operator moves `current` to
+`previous`, writes a fresh `current`, stamps `ainsel.io/rotated-at`, and drops
+`previous` after a 10-minute grace window.
+
+**The token.** A compact HS256 JWT with three segments (`header.payload.signature`,
+base64url, no padding), signed over the first two with the raw key material
+bytes (the hex decode of the `current` slot):
+
+| Claim | Meaning |
+|---|---|
+| `iss` | `ainsel-hub`, always |
+| `aud` | your plugin id |
+| `kid` | hex SHA-256 of the first 16 bytes of the key material — which key signed it |
+| `sub`, `username`, `kind`, `isAdmin`, `groups[]`, `permissions[]`, `invocationId` | the same claims as `X-Ainsel-Context` |
+| `exp` | mint time + 60 s (`pluginctx.TokenTTL`) |
+
+`kind` is `user`, `agent` or `plugin`; only `user` may carry `isAdmin: true`.
+Verify: reject unless `iss`, `aud` and `kid` match a key you hold (yours, and
+`previous` during rotation), `exp` is in the future (allow up to 5 s of clock
+skew), and the signature verifies. Tokens are minted per HTTP request, so a
+slow multi-request MCP call still gets a fresh one.
+
+**Rollout.** `X-Ainsel-Credential` and `X-Ainsel-Context` keep travelling for
+plugins below 1.2, and a 1.1 plugin keeps its plain headers when its key has
+not been provisioned yet (the hub logs a warning). A plugin declaring 1.2 whose
+key Secret is missing is **not routed to at all** — the hub answers 503 rather
+than forwarding an unauthenticated caller.
 
 Responses lose `Set-Cookie` and gain `X-Content-Type-Options: nosniff`.
 The `ui` surface is proxied without a login and accepts only `GET`/`HEAD` —
@@ -315,7 +362,7 @@ One `Ready` condition carries everything. The checks run in order and the
 | `NoVerifiedEndpoints` | No pod endpoint is running the verified image digest | Check the pods' image against `spec.image.digest`; the reconciler resolves endpoints from EndpointSlices and pods, and never falls back to DNS |
 | `Unreachable` | The service did not answer `GET /ainsel-plugin.json` within 5 s | Check the Deployment and that `spec.service.name` / `port` point at a listening plugin |
 | `InvalidManifest` | The served JSON does not parse, fails validation, or its `id` is not the plugin's name | Fix the manifest the plugin serves — the validation message names every field that is wrong; an `id` mismatch cannot be worked around from the AInsel side |
-| `Incompatible` | `pluginApi` is a different major, or a newer minor than the host's `1.1` | Ship a plugin build targeting this platform's minor, or move the platform forward |
+| `Incompatible` | `pluginApi` is a different major, or a newer minor than the host's `1.2` | Ship a plugin build targeting this platform's minor, or move the platform forward |
 | `PermissionsPending` | Manifest accepted; declared permissions await approval | Review the manifest, then approve the full declared set — a subset, superset, or extra name is rejected with `409` and the current declared set |
 
 The message of a non-Ready `Ready` condition is the operator's own sentence, and

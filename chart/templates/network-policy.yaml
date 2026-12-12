@@ -80,6 +80,11 @@ spec:
 # Plugin pods accept traffic only from the hub (the plugin proxy) and the
 # event-gateway operator (manifest fetch). Egress is left to each plugin's own
 # chart, which knows the external services the plugin talks to.
+#
+# This policy is defence in depth, not the hub→plugin trust boundary: the hub
+# signs the caller context of every request with the plugin's own key
+# (X-Ainsel-Context-Token, #416), so a plugin verifies its caller even where
+# this policy is not enforced or a compromised plugin is allowed through.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
