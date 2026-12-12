@@ -86,13 +86,26 @@ func (s *Server) userContextSigning(ctx context.Context, r *http.Request, u *oid
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.pluginContextToken(ctx, pluginID, claims); err != nil {
-		if errors.Is(err, pluginctx.ErrNoKey) {
-			return nil, errPluginContextKeyMissing
-		}
+	if err := s.requireContextKey(ctx, pluginID, claims); err != nil {
 		return nil, err
 	}
 	return s.pluginContextTokenFunc(pluginID, claims), nil
+}
+
+// requireContextKey reports whether the hub can sign a context token for the
+// plugin stating the given claims. It wraps pluginctx.ErrNoKey in
+// errPluginContextKeyMissing so a routing path can tell "no key" (a decision
+// to make: 503 for opted-in plugins, warning-only before) from a signing
+// failure. Routing paths that forward a caller the plugin verifies as the
+// token alone must call this before forwarding.
+func (s *Server) requireContextKey(ctx context.Context, pluginID string, claims pluginctx.Claims) error {
+	if _, err := s.pluginContextToken(ctx, pluginID, claims); err != nil {
+		if errors.Is(err, pluginctx.ErrNoKey) {
+			return errPluginContextKeyMissing
+		}
+		return err
+	}
+	return nil
 }
 
 // pluginContextTokenFunc returns the per-HTTP-request token supplier the
