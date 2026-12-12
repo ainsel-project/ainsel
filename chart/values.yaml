@@ -329,6 +329,18 @@ hub:
   authEvents:
     retentionDays: 90
     maxRows: 100000
+  # Token and log retention (issue #417). The hub rolls token usage and cost
+  # up into a daily token_rollups table before conversation rows age out, so
+  # token history outlives the raw rows; the raw retentions below default to
+  # the historical 7-day behaviour. tokenRollupDays: 0 keeps rollups forever;
+  # a 0 anywhere else falls back to the built-in default (never "delete
+  # everything"). Widening the conversation retention past the invocation
+  # retention only affects transcript drill-down links, never the aggregates.
+  retention:
+    tokenRollupDays: 400
+    conversationDays: 7
+    invocationDays: 7
+    taskLogDays: 7
   extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []

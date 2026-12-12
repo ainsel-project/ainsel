@@ -31,6 +31,16 @@ func init() {
 	utilruntime.Must(ainselv1alpha1.AddToScheme(scheme))
 }
 
+// retentionOrDefault turns a configured retention in days into a duration,
+// clamping a non-positive value back to def: for the raw stores a 0 must never
+// mean "delete everything now".
+func retentionOrDefault(days int, def time.Duration) time.Duration {
+	if days <= 0 {
+		return def
+	}
+	return time.Duration(days) * 24 * time.Hour
+}
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
@@ -56,9 +66,16 @@ func main() {
 		taskExpirySecs:         envIntOrDefault("TASK_EXPIRY_SECONDS", 86400),
 		authEventRetentionDays: envIntOrDefault("HUB_AUTH_EVENT_RETENTION_DAYS", 90),
 		authEventMaxRows:       envIntOrDefault("HUB_AUTH_EVENT_MAX_ROWS", 100000),
-		connectorCfg:           api.LoadConnectorConfig(),
-		hubAllowInsecureNoAuth: os.Getenv("HUB_ALLOW_INSECURE_NO_AUTH") == "true",
-		defaultAgentImage:      os.Getenv("HUB_DEFAULT_AGENT_IMAGE"),
+		// Retention overrides for the hourly prune loop (issue #417). Raw
+		// retentions default to today's 7-day behaviour; the rollup keeps
+		// ~13 months and 0 means "never prune rollups".
+		tokenRollupRetentionDays:  envRetentionDays("HUB_TOKEN_ROLLUP_RETENTION_DAYS", 400),
+		conversationRetentionDays: envRetentionDays("HUB_CONVERSATION_RETENTION_DAYS", 7),
+		invocationRetentionDays:   envRetentionDays("HUB_INVOCATION_RETENTION_DAYS", 7),
+		taskLogRetentionDays:      envRetentionDays("HUB_TASK_LOG_RETENTION_DAYS", 7),
+		connectorCfg:              api.LoadConnectorConfig(),
+		hubAllowInsecureNoAuth:    os.Getenv("HUB_ALLOW_INSECURE_NO_AUTH") == "true",
+		defaultAgentImage:         os.Getenv("HUB_DEFAULT_AGENT_IMAGE"),
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -162,8 +179,72 @@ func main() {
 		return runSkillsDelivery(ctx, c)
 	}))
 
-	// Periodic task log pruning (hourly, non-fatal).
+	// Periodic token rollup and pruning (hourly, non-fatal).
+	//
+	// The rollup step runs FIRST and conversation pruning only follows it:
+	// token_rollups must capture every complete UTC day before its
+	// conversation rows age out, and one goroutine keeps that ordering
+	// structural (issue #417). A failed rollup skips only the conversation
+	// prune for that tick — the raw rows stay until a later sweep rolls them
+	// up. Retentions come from the env (issue #417); raw retentions clamp a
+	// non-positive value back to their defaults so a bad value can never mean
+	// "delete everything", and a rollup retention of 0 means "keep forever".
 	g.Go(runUntilCanceled(ctx, func(ctx context.Context) error {
+		sweep := func(ctx context.Context) {
+			notBefore := time.Time{}
+			if cfg.tokenRollupRetentionDays > 0 {
+				notBefore = time.Now().AddDate(0, 0, -cfg.tokenRollupRetentionDays)
+			}
+			rn, err := c.taskLogStore.RollupCompletedDays(ctx, notBefore)
+			rollupOK := true
+			if err != nil {
+				rollupOK = false
+				slog.Error("token rollup failed", "error", err)
+			} else if rn > 0 {
+				slog.Info("rolled up token usage for completed days", "rows", rn)
+			}
+			if cfg.tokenRollupRetentionDays > 0 {
+				pn, err := c.taskLogStore.PruneTokenRollups(ctx, time.Duration(cfg.tokenRollupRetentionDays)*24*time.Hour)
+				if err != nil {
+					slog.Error("token rollup prune failed", "error", err)
+				} else if pn > 0 {
+					slog.Info("pruned old token rollups", "count", pn)
+				}
+			}
+			n, err := c.taskLogStore.Prune(ctx, retentionOrDefault(cfg.taskLogRetentionDays, tasklogs.DefaultRetention))
+			if err != nil {
+				slog.Error("task log prune failed", "error", err)
+			} else if n > 0 {
+				slog.Info("pruned old task log entries", "count", n)
+			}
+			if rollupOK {
+				cn, err := c.taskLogStore.PruneConversations(ctx, retentionOrDefault(cfg.conversationRetentionDays, tasklogs.ConversationRetention))
+				if err != nil {
+					slog.Error("conversation prune failed", "error", err)
+				} else if cn > 0 {
+					slog.Info("pruned old conversation messages", "count", cn)
+				}
+			} else {
+				slog.Warn("skipped conversation prune this sweep: token rollup failed")
+			}
+			inv, err := c.invStore.Prune(ctx, retentionOrDefault(cfg.invocationRetentionDays, invocations.Retention))
+			if err != nil {
+				slog.Error("invocation prune failed", "error", err)
+			} else if inv > 0 {
+				slog.Info("pruned old invocations", "count", inv)
+			}
+			si, err := c.signInStore.Prune(ctx, time.Now().Add(-signin.Retention))
+			if err != nil {
+				slog.Error("sign-in session prune failed", "error", err)
+			} else if si > 0 {
+				slog.Info("pruned old sign-in sessions", "count", si)
+			}
+		}
+		// One pass at startup: after an upgrade that adds the rollup table
+		// (migration 0038) the first sweep should not be an hour late — the
+		// complete days inside the retention window get folded immediately,
+		// and a restart mid-day is a no-op (ON CONFLICT DO NOTHING).
+		sweep(ctx)
 		ticker := time.NewTicker(1 * time.Hour)
 		defer ticker.Stop()
 		for {
@@ -171,30 +252,7 @@ func main() {
 			case <-ctx.Done():
 				return ctx.Err()
 			case <-ticker.C:
-				n, err := c.taskLogStore.Prune(ctx, tasklogs.DefaultRetention)
-				if err != nil {
-					slog.Error("task log prune failed", "error", err)
-				} else if n > 0 {
-					slog.Info("pruned old task log entries", "count", n)
-				}
-				cn, err := c.taskLogStore.PruneConversations(ctx, tasklogs.ConversationRetention)
-				if err != nil {
-					slog.Error("conversation prune failed", "error", err)
-				} else if cn > 0 {
-					slog.Info("pruned old conversation messages", "count", cn)
-				}
-				inv, err := c.invStore.Prune(ctx, invocations.Retention)
-				if err != nil {
-					slog.Error("invocation prune failed", "error", err)
-				} else if inv > 0 {
-					slog.Info("pruned old invocations", "count", inv)
-				}
-				si, err := c.signInStore.Prune(ctx, time.Now().Add(-signin.Retention))
-				if err != nil {
-					slog.Error("sign-in session prune failed", "error", err)
-				} else if si > 0 {
-					slog.Info("pruned old sign-in sessions", "count", si)
-				}
+				sweep(ctx)
 			}
 		}
 	}))

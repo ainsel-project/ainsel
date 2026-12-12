@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/ainsel-project/ainsel/services/hub/internal/invocations"
 	"github.com/ainsel-project/ainsel/services/hub/internal/prometheus"
@@ -334,12 +335,17 @@ func TestTokensTimeseries_RejectsUnsupportedRange(t *testing.T) {
 	defer srv.Close()
 	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/timeseries?range=7d", nil)
+	// 7d is part of the token range set since issue #417 (day-granularity
+	// buckets past 24h); a range outside the set is still a 400.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/timeseries?range=14d", nil)
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for 7d range, got %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("expected 400 for 14d range, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "1h, 6h, 24h, 7d, 30d, 90d") {
+		t.Errorf("expected the token range set in the error, got: %s", rec.Body.String())
 	}
 }
 
@@ -817,5 +823,237 @@ func TestAggregateTokensByEvent_SkipsInvocationWithNoEventID(t *testing.T) {
 	result := aggregateTokensByEvent(rows, store)
 	if len(result) != 0 {
 		t.Errorf("expected empty result (no valid event IDs), got %+v", result)
+	}
+}
+
+// --- issue #417: token range set, from/to windows, groupBy ---------------------
+
+func TestTokensSummary_AcceptsTokenRangeSet(t *testing.T) {
+	var sawOffset30d bool
+	srv := fakePromServer(t, func(path string, params url.Values) interface{} {
+		q := params.Get("query")
+		switch {
+		case strings.Contains(q, "offset 30d"):
+			sawOffset30d = true
+			return vectorResponse([]vectorSample{{Labels: map[string]string{}, Value: "10"}})
+		case strings.Contains(q, "[30d]"):
+			return vectorResponse([]vectorSample{
+				{Labels: map[string]string{"token_type": "input"}, Value: "100"},
+				{Labels: map[string]string{"token_type": "cache_read"}, Value: "900"},
+			})
+		}
+		t.Fatalf("unexpected query: %s", q)
+		return nil
+	})
+	defer srv.Close()
+	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/summary?range=30d", nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for range=30d, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var body TokensSummary
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.TotalTokens != 1000 || !sawOffset30d {
+		t.Errorf("totals/prior wrong: %+v (offset seen: %v)", body, sawOffset30d)
+	}
+
+	// A range outside the token set is still a 400, naming the new set.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/summary?range=999d", nil)
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for 999d, got %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "1h, 6h, 24h, 7d, 30d, 90d") {
+		t.Errorf("error should name the token range set: %s", rec.Body.String())
+	}
+}
+
+func TestTokensSummary_FromToWindow(t *testing.T) {
+	var sawSpanRange, sawSpanOffset bool
+	srv := fakePromServer(t, func(path string, params url.Values) interface{} {
+		q := params.Get("query")
+		// A 72h custom window must render its span as the exact duration
+		// (259200s), never as a step-rounded "1d" — a >=24h span collapsed to
+		// a day would silently under-report the window (review of #417).
+		if strings.Contains(q, "offset 259200s") {
+			sawSpanOffset = true
+			return vectorResponse([]vectorSample{{Labels: map[string]string{}, Value: "1"}})
+		}
+		if strings.Contains(q, "[259200s]") {
+			sawSpanRange = true
+			return vectorResponse([]vectorSample{
+				{Labels: map[string]string{"token_type": "input"}, Value: "5"},
+			})
+		}
+		if strings.Contains(q, "offset") {
+			return vectorResponse([]vectorSample{{Labels: map[string]string{}, Value: "1"}})
+		}
+		return vectorResponse([]vectorSample{
+			{Labels: map[string]string{"token_type": "input"}, Value: "5"},
+		})
+	})
+	defer srv.Close()
+	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
+
+	req := httptest.NewRequest(http.MethodGet,
+		"/api/v1/observability/metrics/tokens/summary?from=2026-11-01T00:00:00Z&to=2026-11-04T00:00:00Z", nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for from/to window, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !sawSpanRange || !sawSpanOffset {
+		t.Errorf("72h window must render as [259200s] with a 259200s offset; saw range=%v offset=%v",
+			sawSpanRange, sawSpanOffset)
+	}
+
+	// from after to, a lone bound, and a non-RFC 3339 value are all 400s.
+	for _, q := range []string{
+		"from=2026-11-04T00:00:00Z&to=2026-11-01T00:00:00Z",
+		"from=2026-11-01T00:00:00Z",
+		"to=2026-11-01T00:00:00Z",
+		"from=2026-11-01&to=2026-11-04T00:00:00Z",
+	} {
+		req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/summary?"+q, nil)
+		rec = httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for %q, got %d: %s", q, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestTokensBySubject_GroupByAndOrg(t *testing.T) {
+	srv := fakePromServer(t, func(path string, params url.Values) interface{} {
+		q := params.Get("query")
+		if strings.Contains(q, "agent_cost_usd_total") {
+			return vectorResponse([]vectorSample{
+				{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/web", "event_type": "e", "model": "m"}, Value: "0.5"},
+				{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/api", "event_type": "e", "model": "m"}, Value: "0.25"},
+				{Labels: map[string]string{"agent": "dev", "org": "other", "repo": "other/x", "event_type": "e", "model": "m"}, Value: "0.1"},
+			})
+		}
+		return vectorResponse([]vectorSample{
+			{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/web", "event_type": "e", "model": "m", "token_type": "input"}, Value: "100"},
+			{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/api", "event_type": "e", "model": "m", "token_type": "input"}, Value: "50"},
+			{Labels: map[string]string{"agent": "dev", "org": "other", "repo": "other/x", "event_type": "e", "model": "m", "token_type": "input"}, Value: "10"},
+		})
+	})
+	defer srv.Close()
+	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
+
+	// Default: per full subject, now carrying the org dimension.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject", nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var full TokensBySubject
+	if err := json.NewDecoder(rec.Body).Decode(&full); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(full.Rows) != 3 {
+		t.Fatalf("want 3 per-subject rows, got %d: %+v", len(full.Rows), full.Rows)
+	}
+	for _, row := range full.Rows {
+		if row.Org == "" {
+			t.Errorf("default rows must carry the org label: %+v", row)
+		}
+	}
+
+	// groupBy=org: rows collapse to one per (agent, org), summing tokens.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject?groupBy=org", nil)
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var grouped TokensBySubject
+	if err := json.NewDecoder(rec.Body).Decode(&grouped); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(grouped.Rows) != 2 {
+		t.Fatalf("want 2 org rows, got %d: %+v", len(grouped.Rows), grouped.Rows)
+	}
+	acmeTotal := 0.0
+	for _, row := range grouped.Rows {
+		if row.Org == "" || row.Repo != "" {
+			t.Errorf("org-grouped row must carry org and drop repo: %+v", row)
+		}
+		if row.Org == "acme" {
+			acmeTotal = row.TotalTokens
+		}
+	}
+	if acmeTotal != 150 {
+		t.Errorf("acme bucket must sum 100+50 input tokens, got %v", acmeTotal)
+	}
+
+	// An unknown groupBy is a 400.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject?groupBy=team", nil)
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected 400 for groupBy=team, got %d", rec.Code)
+	}
+
+	// The grouped answer must not be served under the per-subject cache key:
+	// a fresh server answers the plain call with all three rows again.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject", nil)
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	var plain TokensBySubject
+	if err := json.NewDecoder(rec.Body).Decode(&plain); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(plain.Rows) != 3 {
+		t.Errorf("plain call after grouped call must not hit the grouped cache entry: %d rows", len(plain.Rows))
+	}
+}
+
+func TestTokensTimeseries_LongRangeStepsByDay(t *testing.T) {
+	srv := fakePromServer(t, func(path string, params url.Values) interface{} {
+		return matrixResponse(nil)
+	})
+	defer srv.Close()
+	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/timeseries?range=30d", nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for range=30d, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var body TokensTimeseries
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Step != (24 * time.Hour).String() {
+		t.Errorf("response step = %q, want 24h", body.Step)
+	}
+	if body.Range != "30d" {
+		t.Errorf("response range = %q, want 30d", body.Range)
+	}
+
+	// The historical 24h shape is unchanged: 30-minute step.
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/timeseries", nil)
+	rec = httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for default range, got %d: %s", rec.Code, rec.Body.String())
+	}
+	body = TokensTimeseries{}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Step != (30 * time.Minute).String() {
+		t.Errorf("default step = %q, want 30m", body.Step)
 	}
 }

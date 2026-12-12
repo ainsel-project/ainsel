@@ -751,6 +751,31 @@ that the 0025 *down* migration restores the `NOT NULL DEFAULT 0` constraint by
 collapsing every NULL back to `0` — rolling the migration back is lossy for
 presence by design.
 
+### Retention: how long token history lives
+
+The raw conversation rows — the transcripts, and the detail the token tables
+group — are pruned after 7 days by default. Token *aggregates* outlive them: an
+hourly sweep folds complete UTC days into a daily `token_rollups` table (tokens,
+cost, invocation counts — never message content) before the raw rows age out,
+and the token endpoints answer windows reaching past the raw retention from
+those rollups. The knobs, all days (`0` where meaningful falls back to the
+built-in default; `HUB_TOKEN_ROLLUP_RETENTION_DAYS: 0` keeps rollups forever):
+
+```yaml
+hub:
+  retention:
+    tokenRollupDays: 400    # HUB_TOKEN_ROLLUP_RETENTION_DAYS
+    conversationDays: 7     # HUB_CONVERSATION_RETENTION_DAYS
+    invocationDays: 7       # HUB_INVOCATION_RETENTION_DAYS
+    taskLogDays: 7           # HUB_TASK_LOG_RETENTION_DAYS
+```
+
+So `tokens/by-subject?range=90d`, or `?from=…&to=…` up to the rollup horizon,
+answers from the hub's own records; `groupBy=org` (or `repo`) collapses the
+table to one row per agent-and-org(–repo). What stays bounded by the raw
+retention: transcript drill-down links and the per-event token table, both of
+which need per-invocation rows the rollups deliberately do not keep.
+
 ![The Token Detail page on a 24-hour window: total tokens (all time), 24-hour
 input and output, and a 24-hour cost tile above a by-agent table breaking usage
 down per repo/event, agent and model, with input, output, cache read, cache

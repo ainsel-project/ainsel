@@ -15,6 +15,7 @@ import (
 	"github.com/ainsel-project/ainsel/services/hub/internal/authz"
 	"github.com/ainsel-project/ainsel/services/hub/internal/localauth"
 	"github.com/ainsel-project/ainsel/services/hub/internal/plugincreds"
+	"github.com/ainsel-project/ainsel/services/hub/internal/tasklogs"
 	"github.com/ainsel-project/ainsel/shared/auth/oidc"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -327,6 +328,10 @@ func wireAPIServer(c *container, cfg containerConfig, plan authPlan) (*api.Serve
 
 		Prom:        c.promClient,
 		PluginCreds: plan.pluginCreds,
+
+		// How far back the raw token rows live: the token endpoints answer
+		// older windows from token_rollups (issue #417).
+		TokenRawRetention: retentionOrDefault(cfg.conversationRetentionDays, tasklogs.ConversationRetention),
 
 		TaskStartTimeout:       time.Duration(cfg.taskStartTimeoutSecs) * time.Second,
 		SkillsMCPToken:         skillsMCPToken,

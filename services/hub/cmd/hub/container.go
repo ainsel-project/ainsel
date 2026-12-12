@@ -124,6 +124,14 @@ type containerConfig struct {
 	// built-in "AInsel Standard (Pi)" AgentImage points at. The chart sets it
 	// to the release's own Pi runtime; empty disables seeding (issue #88).
 	defaultAgentImage string
+	// Retention overrides for the hourly prune loop (issue #417). Each is a
+	// number of days parsed from its env var, 0 meaning "unset — use the
+	// package default" (except the rollup, where 0 means "keep forever").
+	// See envRetentionDays in wire.go.
+	tokenRollupRetentionDays  int
+	conversationRetentionDays int
+	invocationRetentionDays   int
+	taskLogRetentionDays      int
 }
 
 // newContainer constructs all hub resources in dependency order.
