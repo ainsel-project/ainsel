@@ -2075,7 +2075,12 @@ on any install without one — since #411 it is the only endpoint that still req
 Prometheus. The token tiles and the tokens-by-subject table answer from the hub's
 own `task_conversations` rows by default — every token component pi reports, cache
 traffic included, and (since migration 0024) the subject each turn ran under, is
-persisted there. `502` means the backend was reachable and the query failed.
+persisted there. Since #417 the token endpoints also read `token_rollups`, the
+hourly daily rollup of complete UTC days: aggregate token and cost history outlives
+the raw retention (default 7 days, up to ~400 for the rollup), so a 30- or 90-day
+window answers long after the underlying conversation rows are pruned. No message
+content is ever rolled up — the rollup carries token counts, cost and the subject
+dimensions only. `502` means the backend was reachable and the query failed.
 
 ### GET /api/v1/observability/metrics/summary
 
@@ -2149,7 +2154,18 @@ for the cache components (see [token components](#token-components)).
 
 ### GET /api/v1/observability/metrics/tokens/summary
 
-24-hour token totals (fixed window, regardless of any dashboard range selector) with previous-period comparison.
+Token totals for the requested window with previous-period comparison.
+
+**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d`
+(default `24h`); or `from` + `to` (RFC 3339 timestamps, half-open `[from, to)`),
+which takes precedence over `range` and lets a client ask for an arbitrary
+window. `from` without `to` is a `400`; so is an unparseable timestamp or
+`from` at/after `to`. The token endpoints keep their own range set (wider than
+the event panels', which stay at `1h`–`7d`), and windows reaching back into
+complete UTC days are answered from `token_rollups` merged with the raw rows
+for today, so the totals survive the raw retention. `from`/`to` are rejected
+with `400` when the source is pinned to `prometheus` — the counters cannot
+serve an arbitrary window; `range` works on either backend.
 
 **Response:** `200 OK`
 ```json
@@ -2196,15 +2212,19 @@ to cost nothing (`costReported: true`, `costUsd: 0`).
 
 ### GET /api/v1/observability/metrics/tokens/timeseries
 
-24-hour token-usage sparkline stepped at 30-minute intervals. Points sum every
-token component, cache traffic included. Presence is reported on
-`tokens/summary` and the by-subject/by-event rows only: each point here is a
-single summed total with no cache or cost component to qualify, so the
-series carries no `cacheReported`/`costReported` flag — a bucket of
-unreported-cache traffic is indistinguishable from a bucket of genuine usage
-and is deliberately drawn as a real value.
+Token-usage sparkline. Points sum every token component, cache traffic
+included. Presence is reported on `tokens/summary` and the by-subject/by-event
+rows only: each point here is a single summed total with no cache or cost
+component to qualify, so the series carries no `cacheReported`/`costReported`
+flag — a bucket of unreported-cache traffic is indistinguishable from a bucket
+of genuine usage and is deliberately drawn as a real value.
 
-**Query parameters:** `range` — `24h` only (other values return `400`).
+**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d`
+(default `24h`), plus the `from`/`to` pair above. The step follows the window:
+`30m` up to `24h` (the historical sparkline shape), `24h` for `30d`/`90d` and
+anything wider, so a long window stays a readable daily chart instead of
+thousands of points. Buckets for complete UTC days come from `token_rollups`
+when the hub records path answers, so the chart covers the rollup retention.
 
 **Response:** `200 OK`
 ```json
@@ -2225,19 +2245,32 @@ pinned or the hub has no database, and the response reports which one answered i
 `source`. Rows written before migration 0024 carry no subject and group under the
 empty string.
 
-**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d` (default `24h`).
+**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d`
+(default `24h`), plus the `from`/`to` pair above. `groupBy` — `subject`
+(default, one row per `(agent, repo, eventType, model)` tuple), `org` (one
+row per organization), or `repo`. The hub sums the rows within each group and
+echoes the grouping in `groupBy`; the counters answer the same groupings
+(`by (org)` / `by (repo)` PromQL) when they are the backend.
 
 **Response:** `200 OK`
 ```json
 {
   "range": "24h",
+  "groupBy": "subject",
   "rows": [
-    {"agent": "a-3f9a2b", "agentId": "a-3f9a2b", "repo": "ainsel-project/ainsel", "eventType": "issue.opened", "model": "gpt-4", "inputTokens": 2400, "outputTokens": 900, "cacheReadTokens": 38000, "cacheWriteTokens": 1500, "totalTokens": 42800, "costUsd": 0.31, "cacheReported": true, "costReported": true}
+    {"agent": "a-3f9a2b", "agentId": "a-3f9a2b", "org": "ainsel-project", "repo": "ainsel-project/ainsel", "eventType": "issue.opened", "model": "gpt-4", "inputTokens": 2400, "outputTokens": 900, "cacheReadTokens": 38000, "cacheWriteTokens": 1500, "totalTokens": 42800, "costUsd": 0.31, "cacheReported": true, "costReported": true}
   ],
   "updatedAt": "2026-05-20T10:00:00Z",
   "source": "postgres"
 }
 ```
+
+`org` is the organization the subject ran under — a conversation column
+migration 0024 added alongside repo/event type, but not every runtime fills
+it. Rows with no org group under the empty string, carrying `org: ""`.
+Presence semantics survive the rollup end to end: a group whose rows never
+reported cost carries `costReported: false` with `costUsd` a placeholder zero,
+exactly as in the raw rows (issue #75).
 
 Each row carries `agentId` — the agent's API id (its resource name), the route
 key for `GET /api/v1/agents/{id}`. Rows always carry `agentId` when the agent

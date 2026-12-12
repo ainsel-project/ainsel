@@ -762,6 +762,18 @@ per-event-type spend, with the cache columns alongside input and output so the
 visible columns sum to the displayed total, and the I/O ratio that spots
 context-heavy agents at a glance. (Demo data.)*
 
+Cost history outlives the raw rows: an hourly sweep folds each complete UTC
+day's token usage and cost into a daily rollup (`token_rollups`) before it
+prunes `task_conversations`, so the token panels answer `30d`/`90d` windows
+long after the message-level rows are gone. The rollup stores counts and cost
+only — never message content — and keeps the per-subject dimensions (agent,
+org, repo, event type, model). Retention is an operator setting, not a code
+default you can rely on: tune `hub.retention.tokenRollupDays` and the raw
+`hub.retention.{conversationDays,invocationDays,taskLogDays}` levers in the
+chart values (`HUB_TOKEN_ROLLUP_RETENTION_DAYS` and friends outside the
+chart) if you need a different window. See the [configuration
+reference](../services/hub/docs/configuration.md) for the full table.
+
 What is **not yet** wired up:
 
 - **Per-agent / per-repo budget enforcement** — cost is now measured, but no

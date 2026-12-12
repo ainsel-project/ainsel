@@ -184,11 +184,17 @@ retained, while a counter that predates the pruning remembers all of them.
 unless you also pin the source. The token tiles, the token table by subject and
 the per-agent table answer from the hub's own rows whether or not Prometheus
 exists. Note the retention cliff on the records path: `task_conversations`,
-`invocations` and `task_logs` are pruned after 7 days, so the widest range the
-console offers (`7d`) is inside retention, but anything older — or an unbounded
-range — reports what is still retained, not lifetime. Pinning Prometheus is the way
-to read counters that predate the pruning. The hub reads both settings once at
-startup, so configure them and let `helm upgrade` roll the pods.
+`invocations` and `task_logs` are pruned after 7 days by default (each lever is
+configurable — `HUB_*_RETENTION_DAYS`, see the [configuration
+reference](../services/hub/docs/configuration.md)). The **token** endpoints
+soften that cliff: an hourly sweep folds each complete UTC day's token usage
+and cost into `token_rollups` (kept ~400 days by default) before the raw rows
+are pruned, so the token panels' `30d`/`90d` ranges answer long past the raw
+retention. The **event** panels have no rollup and keep their cliff: a `7d`
+range reads exactly the retained rows, and anything older reports what is
+still retained, not lifetime. Pinning Prometheus is the way to read counters
+that predate the pruning. The hub reads both settings once at startup, so
+configure them and let `helm upgrade` roll the pods.
 
 The two backends report in different units, and every metrics response carries a
 `source` field (`"prometheus"` or `"postgres"`) so a reader can tell which it is:

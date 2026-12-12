@@ -345,9 +345,11 @@ func runTokenRollupSweep(ctx context.Context, store *tasklogs.Store, retentionDa
 	today := utcMidnight(time.Now())
 	fromDay := time.Time{}
 	if retentionDays > 0 {
-		// Bound the scan to days the rollup still keeps: older days are
-		// either already rolled or long pruned.
-		fromDay = today.AddDate(0, 0, -(retentionDays - 1))
+		// Bound the scan to the days the rollup still keeps. PruneTokenRollups
+		// deletes day < today-retentionDays, so today-retentionDays is the
+		// oldest retained day — the same day the scan must start at. (Re-
+		// rolling an already-pruned day is harmless: there are no rows left.)
+		fromDay = today.AddDate(0, 0, -retentionDays)
 	}
 	n, err := store.RollupTokenDays(ctx, fromDay, today)
 	if err != nil {

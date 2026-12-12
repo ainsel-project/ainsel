@@ -12,6 +12,14 @@
 | `HUB_METRICS_SOURCE` | `postgres` | Which backend answers `/metrics/summary` and `/metrics/timeseries`: `postgres` reads the hub's own records, `prometheus` reads the scraped `hub_*_total` counters. Anything else falls back to `postgres` with a warning at startup. See [observability.md](../../../docs/observability.md). |
 | `HUB_AUTH_EVENT_RETENTION_DAYS` | `90` | Auth events (table `auth_events`) older than this many days are deleted by an hourly sweep. `0` disables the age-based deletion. |
 | `HUB_AUTH_EVENT_MAX_ROWS` | `100000` | After the age-based sweep, `auth_events` is trimmed to this many rows (newest kept). `0` disables the row cap. |
+| `HUB_TOKEN_ROLLUP_RETENTION_DAYS` | `400` | How long the daily token/cost rollup (table `token_rollups`, issue #417) is kept. Each hour the hub folds each complete UTC day's token usage and cost into a daily rollup **before** it prunes the conversation rows, so aggregate history outlives the raw retention — the token endpoints read the rollup for past days and only today's rows from `task_conversations`. No message content is stored. `0` keeps the rollup forever; negative or unparseable values fall back to the default. |
+| `HUB_CONVERSATION_RETENTION_DAYS` | `7` | How long conversation rows (`task_conversations`) are kept before the hourly sweep deletes them. This is the high-volume table — a row per agent turn, message content included; it was a hard-coded 7 days before #417. `0` prunes it on every sweep. |
+| `HUB_INVOCATION_RETENTION_DAYS` | `7` | How long invocation records are kept. Aligned with the conversation retention by default: a transcript is reached through its invocation record, so the two expire together. `0` prunes them on every sweep. |
+| `HUB_TASK_LOG_RETENTION_DAYS` | `7` | How long task log entries (`task_logs`) are kept. `0` prunes them on every sweep. |
+
+The chart exposes the four as `hub.retention.tokenRollupDays`,
+`hub.retention.conversationDays`, `hub.retention.invocationDays` and
+`hub.retention.taskLogDays`.
 | `HUB_DEFAULT_AGENT_IMAGE` | _(unset)_ | Container image of the built-in `AgentImage` `ainsel-standard-pi` ("AInsel Standard (Pi)"). Once the cache is in sync at startup the hub creates that image, or moves its `imageURL` to this value if the hub created it earlier (`spec.managedBy: ainsel`). An image of that name the hub does not manage is never touched. A newly created image is filed under group `legacy` and marked public. Unset disables the seeding; an existing image stays. The chart sets it from `hub.defaultAgentImage`. |
 
 ### Webhook connectors
