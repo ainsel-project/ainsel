@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/ainsel-project/ainsel/services/hub/internal/httpx"
 	"github.com/ainsel-project/ainsel/services/hub/internal/plugincreds"
+	"github.com/ainsel-project/ainsel/services/hub/internal/pluginctx"
+	"github.com/ainsel-project/ainsel/services/hub/internal/pluginmcp"
 	"github.com/ainsel-project/ainsel/services/hub/internal/pluginproxy"
 	pluginpkg "github.com/ainsel-project/ainsel/shared/api/plugin"
 	"github.com/ainsel-project/ainsel/shared/auth/oidc"
@@ -68,6 +71,7 @@ func (s *Server) servePluginProxy(w http.ResponseWriter, r *http.Request, plugin
 	// context up front so any failure stops the request instead of forwarding
 	// it without them. Without a user (dev mode, no auth) nothing is attached.
 	var credential, contextHeader string
+	var contextToken pluginmcp.TokenFunc
 	if surface != pluginproxy.SurfaceUI {
 		if u, ok := oidc.FromContext(ctx); ok && u != nil && u.Sub != "" {
 			cred, _, err := s.MintUserPluginCredential(ctx, pluginID, u)
@@ -86,6 +90,23 @@ func (s *Server) servePluginProxy(w http.ResponseWriter, r *http.Request, plugin
 			}
 			credential = cred
 			contextHeader = hdr
+
+			// The signed companion of the plain context: a plugin at or
+			// above pluginApi 1.2 treats it as authentication, so a plugin
+			// that opted in but has no signing key is not routed to at all.
+			// Anyone else keeps the legacy behaviour — plain headers only —
+			// with a warning, so a missing key never takes a 1.1 plugin down.
+			tokenFunc, err := s.userContextSigning(ctx, r, u, pluginID, plugin.Spec.ApprovedPermissions)
+			if err != nil {
+				if errors.Is(err, errPluginContextKeyMissing) && contextTokenRequired(&manifest) {
+					httpx.WriteError(w, http.StatusServiceUnavailable, "plugin signing key is not available")
+					return
+				}
+				slog.Warn("plugin context token unavailable, forwarding without it",
+					"plugin", pluginID, "error", err)
+			} else {
+				contextToken = tokenFunc
+			}
 		}
 	}
 
@@ -119,6 +140,11 @@ func (s *Server) servePluginProxy(w http.ResponseWriter, r *http.Request, plugin
 				pr.Out.Header.Set("X-Ainsel-Credential", credential)
 				pr.Out.Header.Set("X-Ainsel-Context", contextHeader)
 			}
+			if contextToken != nil {
+				if tok := contextToken(pr.In.Context()); tok != "" {
+					pr.Out.Header.Set(pluginctx.HeaderContextToken, tok)
+				}
+			}
 		},
 		ModifyResponse: func(res *http.Response) error {
 			// Remove Set-Cookie headers from upstream
@@ -140,27 +166,51 @@ func (s *Server) servePluginProxy(w http.ResponseWriter, r *http.Request, plugin
 }
 
 // pluginContextHeader builds the X-Ainsel-Context value for a user caller of
-// one plugin: the user context (userPluginContext) with the plugin id and the
-// plugin's approved permissions stamped on — nil permissions become an empty
-// list, matching the payload the plugins are tested against — JSON-marshalled
+// one plugin: the caller's context claims (pluginContextClaims) JSON-marshalled
 // and encoded with base64 raw-URL encoding. Every hub path that forwards a
 // user's identity to a plugin (the console proxy and the operator MCP tool
-// call) builds the header here, so the wire format has a single owner.
+// call) builds the header here, so the wire format has a single owner. The
+// header is unsigned legacy: it is a hint, not a proof of the caller — the
+// proof is X-Ainsel-Context-Token (see plugin_context_token.go).
 func (s *Server) pluginContextHeader(r *http.Request, u *oidc.User, pluginID string, permissions []string) (string, error) {
-	pc, err := s.userPluginContext(r, u)
+	claims, err := s.pluginContextClaims(r, u, pluginID, permissions)
 	if err != nil {
 		return "", err
 	}
-	pc.PluginID = pluginID
-	pc.Permissions = permissions
-	if pc.Permissions == nil {
-		pc.Permissions = []string{}
-	}
-	raw, err := json.Marshal(pc)
+	raw, err := json.Marshal(claims)
 	if err != nil {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// pluginContextClaims builds the caller's context claims for one plugin: the
+// user context (userPluginContext) with the plugin id and the plugin's
+// approved permissions stamped on — nil permissions become an empty list,
+// matching the payload the plugins are tested against. The signed token and
+// the plain header are both built from these claims, so the two can never
+// drift apart.
+func (s *Server) pluginContextClaims(r *http.Request, u *oidc.User, pluginID string, permissions []string) (pluginctx.Claims, error) {
+	pc, err := s.userPluginContext(r, u)
+	if err != nil {
+		return pluginctx.Claims{}, err
+	}
+	claims := pluginctx.Claims{
+		PluginID:     pluginID,
+		Kind:         pc.Kind,
+		Sub:          pc.Sub,
+		Username:     pc.Username,
+		IsAdmin:      pc.IsAdmin,
+		Permissions:  permissions,
+		InvocationID: pc.InvocationID,
+	}
+	if claims.Permissions == nil {
+		claims.Permissions = []string{}
+	}
+	for _, g := range pc.Groups {
+		claims.Groups = append(claims.Groups, pluginctx.Group{ID: g.ID, Name: g.Name, Role: g.Role})
+	}
+	return claims, nil
 }
 
 // userPluginContext builds a pluginContextResponse for a user.

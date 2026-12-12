@@ -103,7 +103,8 @@ func (s *Server) handlePluginAgentMCP(w http.ResponseWriter, r *http.Request, pl
 		writePluginMintError(w, err)
 		return
 	}
-	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential)
+	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential,
+		s.pluginContextTokenFunc(plugin.Name, backgroundContextClaims(plugin.Name)))
 	if err != nil {
 		slog.Warn("agent plugin mcp: plugin unreachable", "plugin", plugin.Name, "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")
@@ -143,9 +144,14 @@ func (s *Server) agentPluginToolHandler(pluginID, toolName string, target plugin
 		// id — and no authenticated user. The context header describes a user
 		// caller (kind "user"); stamping one onto an agent call would
 		// misrepresent the caller, so it stays empty (#414).
+		// The signed caller-context token: the hub's statement that it put
+		// this agent's identity on the wire. No plain X-Ainsel-Context is
+		// stamped on this path (see above), so the token is the caller
+		// identity the plugin verifies.
 		result, err := s.getPluginMCPClient().CallTool(ctx, target, pluginmcp.CallOptions{
 			Credential:   credential,
 			InvocationID: caller.invocationID,
+			ContextToken: s.pluginContextTokenFunc(pluginID, agentContextClaims(pluginID, caller.agentName, caller.invocationID)),
 		}, toolName, req.GetArguments())
 		if err != nil {
 			slog.Warn("agent plugin mcp: call failed", "plugin", pluginID, "tool", toolName, "error", err)
