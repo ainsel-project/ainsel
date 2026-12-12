@@ -61,7 +61,7 @@ func (r *PluginReconciler) ensurePluginKey(ctx context.Context, p *commonv1alpha
 	// plus the pod-reload slack, and the hub has stopped signing with it.
 	if _, hasPrev := key.Data[plugin.KeySlotPrevious]; hasPrev {
 		if rotatedAt, err := time.Parse(time.RFC3339, key.Annotations[plugin.KeyRotatedAtAnnotation]); err == nil &&
-			r.now().After(rotatedAt.Add(graceWindow)) {
+			r.now().After(rotatedAt.Add(plugin.KeyRotationGrace)) {
 			patch := client.MergeFrom(key.DeepCopy())
 			delete(key.Data, plugin.KeySlotPrevious)
 			delete(key.Annotations, plugin.KeyRotatedAtAnnotation)
@@ -72,13 +72,6 @@ func (r *PluginReconciler) ensurePluginKey(ctx context.Context, p *commonv1alpha
 	}
 	return nil
 }
-
-// graceWindow is how long a rotated-out key stays in the Secret and in the
-// hub's signing rotation. It must match the hub's pluginctx.RotationGrace:
-// the hub keeps signing with the previous key for exactly this long after a
-// rotation, so dropping it any sooner would 401 every request during the
-// pod-reload window.
-const graceWindow = 10 * time.Minute
 
 func (r *PluginReconciler) createPluginKey(ctx context.Context, p *commonv1alpha1.Plugin) error {
 	material, err := newKeyMaterial()
