@@ -161,7 +161,7 @@ func TestEnsurePluginKey_DropsPreviousAfterGrace(t *testing.T) {
 	}
 
 	// Just inside the grace window: previous stays.
-	now = now.Add(graceWindow - time.Minute)
+	now = now.Add(plugin.KeyRotationGrace - time.Minute)
 	if err := r.ensurePluginKey(ctx, p); err != nil {
 		t.Fatalf("ensure in grace: %v", err)
 	}

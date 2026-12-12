@@ -1,6 +1,9 @@
 package plugin
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // The caller-context signing key contract shared by the event-gateway
 // operator (which creates and rotates the key Secret) and the hub (which
@@ -38,6 +41,14 @@ const (
 	// MinKeyBytes is the minimum usable key size. The operator generates
 	// MinKeyBytes random bytes; consumers reject anything shorter.
 	MinKeyBytes = 32
+
+	// KeyRotationGrace is how long a rotated-out key stays in the Secret
+	// and in the hub's signing rotation: at least the token TTL plus the
+	// time a kubelet takes to sync a reloaded mounted Secret. The operator
+	// and the hub read this one value so the two can never disagree —
+	// dropping the rotated-out key any sooner would 401 every request
+	// during the pod-reload window.
+	KeyRotationGrace = 10 * time.Minute
 )
 
 // KeySecretName returns the deterministic name of a plugin's caller-context

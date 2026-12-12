@@ -23,6 +23,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/ainsel-project/ainsel/services/hub/internal/plugincreds"
+	pluginpkg "github.com/ainsel-project/ainsel/shared/api/plugin"
 )
 
 // Contract constants of the caller-context token.
@@ -42,9 +43,9 @@ const (
 	ClockSkew = 5 * time.Second
 
 	// RotationGrace is how long a rotated-out key stays the hub's signing
-	// key: at least the token TTL plus the time a kubelet takes to sync a
-	// reloaded mounted Secret. The operator and the hub must agree on it.
-	RotationGrace = 10 * time.Minute
+	// key. It is the shared contract constant so the hub and the operator
+	// literally use one value (plugin.KeyRotationGrace).
+	RotationGrace = pluginpkg.KeyRotationGrace
 )
 
 // Errors for the signing and verification path.
@@ -89,8 +90,8 @@ type Key struct {
 
 // NewKey validates key material and derives its kid.
 func NewKey(material []byte) (*Key, error) {
-	if len(material) < plugincreds.MinSecretLen {
-		return nil, fmt.Errorf("%w: key material is shorter than %d bytes", ErrNoKey, plugincreds.MinSecretLen)
+	if len(material) < pluginpkg.MinKeyBytes {
+		return nil, fmt.Errorf("%w: key material is shorter than %d bytes", ErrNoKey, pluginpkg.MinKeyBytes)
 	}
 	sum := sha256.Sum256(material)
 	return &Key{ID: hex.EncodeToString(sum[:16]), Secret: material}, nil
