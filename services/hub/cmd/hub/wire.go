@@ -409,6 +409,24 @@ func envOrDefault(key, defaultVal string) string {
 	return defaultVal
 }
 
+// envRetentionDays parses a retention-days env var for the prune loop
+// (issue #417). Empty or negative falls back to def; unlike envIntOrDefault a
+// 0 is a valid parsed value — the rollup retention reads 0 as "keep forever"
+// and the raw retentions clamp it back to their defaults in main.go, so the
+// distinction survives parsing.
+func envRetentionDays(key string, def int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		slog.Warn("invalid retention env var, using default", "key", key, "value", v, "default", def)
+		return def
+	}
+	return n
+}
+
 // envIntOrDefault returns the env var value as a positive int or a default.
 func envIntOrDefault(key string, defaultVal int) int {
 	v := os.Getenv(key)

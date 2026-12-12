@@ -156,8 +156,8 @@ over the same range as the figure above it — the very timeseries query the
 throughput chart runs, answered by the same backend, so a sparkline costs no
 extra request and can never disagree with its own card. The Errors and Tokens
 cards show none: the `routing_errors` timeseries is not the same quantity as the
-Errors figure on a Prometheus-pinned hub, and the token timeseries answers `24h`
-only while the card is labelled with the page range (issue #275).
+Errors figure on a Prometheus-pinned hub, while the token timeseries now
+follows the page range and steps past a day in whole UTC days (issue #417).
 
 The event panels read the hub's records rather than its counters because the hub
 wrote those records. `hub_events_consumed_total` and a row in `events` are two views
@@ -183,11 +183,16 @@ retained, while a counter that predates the pruning remembers all of them.
 `observability.prometheus.url` is what lights up raw PromQL, and nothing else,
 unless you also pin the source. The token tiles, the token table by subject and
 the per-agent table answer from the hub's own rows whether or not Prometheus
-exists. Note the retention cliff on the records path: `task_conversations`,
-`invocations` and `task_logs` are pruned after 7 days, so the widest range the
-console offers (`7d`) is inside retention, but anything older — or an unbounded
-range — reports what is still retained, not lifetime. Pinning Prometheus is the way
-to read counters that predate the pruning. The hub reads both settings once at
+exists. Token history is kept past the raw retention by the daily
+`token_rollups` fold (issue #417): `task_conversations`, `invocations` and
+`task_logs` are pruned after 7 days by default (`HUB_CONVERSATION_RETENTION_DAYS`
+and friends override it), but the token endpoints answer a `30d`/`90d` or
+`from`/`to` window from the rollups for completed days and the raw rows for the
+current day, so the tile keeps counting after the transcripts (and their
+content) are gone. What the rollups do not cover is per-invocation detail —
+transcript drill-down and the by-event table stay bounded by the raw retention.
+Pinning Prometheus is still the way to read counters that predate every form of
+pruning. The hub reads both settings once at
 startup, so configure them and let `helm upgrade` roll the pods.
 
 The two backends report in different units, and every metrics response carries a

@@ -132,6 +132,15 @@ spec:
               value: {{ dig "retentionDays" 90 $authEvents | quote }}
             - name: HUB_AUTH_EVENT_MAX_ROWS
               value: {{ dig "maxRows" 100000 $authEvents | quote }}
+            {{- $retention := .Values.hub.retention | default dict }}
+            - name: HUB_TOKEN_ROLLUP_RETENTION_DAYS
+              value: {{ dig "tokenRollupDays" 400 $retention | quote }}
+            - name: HUB_CONVERSATION_RETENTION_DAYS
+              value: {{ dig "conversationDays" 7 $retention | quote }}
+            - name: HUB_INVOCATION_RETENTION_DAYS
+              value: {{ dig "invocationDays" 7 $retention | quote }}
+            - name: HUB_TASK_LOG_RETENTION_DAYS
+              value: {{ dig "taskLogDays" 7 $retention | quote }}
             - name: HUB_DB_URL
               valueFrom:
                 secretKeyRef:
