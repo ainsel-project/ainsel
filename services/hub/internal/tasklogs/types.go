@@ -68,7 +68,12 @@ type ListOptions struct {
 // as a measured 0. A reported zero counts towards the flag, so a provider
 // that genuinely reports cached_tokens: 0 stays a real 0%.
 type TokenSubjectUsageRow struct {
-	AgentName        string
+	AgentName string
+	// Org is the opaque org segment of the subject the runner reported
+	// (migration 0024). "" means the subject carried no org — rows written
+	// before migration 0024 and subject-less events both land there — and
+	// groups like it everywhere, raw path and rollup path alike.
+	Org              string
 	Repo             string
 	EventType        string
 	Model            string

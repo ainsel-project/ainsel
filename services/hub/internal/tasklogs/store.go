@@ -433,7 +433,7 @@ func (s *Store) AgentTokenUsageSince(ctx context.Context, since, until time.Time
 // does not serve it (the query constrains none of its leading columns), which
 // is acceptable while the retention loop keeps the table at 7 days of rows.
 func (s *Store) TokenUsageBySubject(ctx context.Context, since, until time.Time) ([]TokenSubjectUsageRow, error) {
-	query := `SELECT agent_name, repo, event_type, model,
+	query := `SELECT agent_name, org, repo, event_type, model,
 			COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
 			COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 			COALESCE(SUM(cost_usd), 0),
@@ -454,7 +454,7 @@ func (s *Store) TokenUsageBySubject(ctx context.Context, since, until time.Time)
 
 	// Deterministic order so the API's stable sort has a stable input; the
 	// frontend re-sorts by total anyway.
-	query += " GROUP BY agent_name, repo, event_type, model ORDER BY agent_name, repo, event_type, model"
+	query += " GROUP BY agent_name, org, repo, event_type, model ORDER BY agent_name, org, repo, event_type, model"
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -465,7 +465,7 @@ func (s *Store) TokenUsageBySubject(ctx context.Context, since, until time.Time)
 	var out []TokenSubjectUsageRow
 	for rows.Next() {
 		var r TokenSubjectUsageRow
-		if err := rows.Scan(&r.AgentName, &r.Repo, &r.EventType, &r.Model,
+		if err := rows.Scan(&r.AgentName, &r.Org, &r.Repo, &r.EventType, &r.Model,
 			&r.InputTokens, &r.OutputTokens, &r.CacheReadTokens, &r.CacheWriteTokens,
 			&r.CostUSD, &r.CacheReported, &r.CostReported); err != nil {
 			return nil, fmt.Errorf("tasklogs.TokenUsageBySubject scan: %w", err)
@@ -590,6 +590,167 @@ func (s *Store) TokenUsageByIssue(ctx context.Context, f TokenUsageByIssueFilter
 			return nil, fmt.Errorf("tasklogs.TokenUsageByIssue scan: %w", err)
 		}
 		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// --- Token rollups (issue #417) -------------------------------------------------
+//
+// The conversation rows above are pruned after a short retention, which caps
+// every token/cost report at that window. token_rollups keeps the daily
+// aggregates long after the rows are gone. The sweep fills it with
+// RollupTokenDays *before* conversations are pruned, in the same goroutine, so
+// a day can never age out unrolled; readers answer windows that reach past
+// the raw horizon from these aggregates at day granularity.
+
+// RollupTokenDays folds task_conversations rows whose UTC day falls in
+// [fromDay, untilDay) into token_rollups, one row per (day, agent_name, org,
+// repo, event_type, model). fromDay and untilDay are UTC midnights; a zero
+// fromDay means "from the beginning of what the conversations table still
+// holds". untilDay is exclusive, so passing today's UTC midnight rolls up
+// exactly the complete days and never a partial one.
+//
+// The insert is ON CONFLICT DO NOTHING — first writer wins — so a restart, a
+// re-run, or two sweeps overlapping can never double count: once a day's key
+// exists the re-run inserts nothing. That is also why the callers must roll
+// up complete days only: a partial day would freeze an undercount under the
+// day's key. Returns the number of rows inserted.
+//
+// The cache/cost presence flags are computed here with the COUNT(col) > 0
+// rule the window queries use (issue #75), so a day whose rows all left cost
+// NULL rolls up to cost_reported = false — "not reported", never $0.
+func (s *Store) RollupTokenDays(ctx context.Context, fromDay, untilDay time.Time) (int64, error) {
+	if untilDay.IsZero() {
+		return 0, fmt.Errorf("tasklogs.RollupTokenDays: untilDay must be set")
+	}
+	query := `
+		INSERT INTO token_rollups
+			(day, agent_name, org, repo, event_type, model,
+			 input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+			 cost_usd, invocations, cache_reported, cost_reported)
+		SELECT (to_timestamp(floor(extract(epoch from created_at) / 86400) * 86400) AT TIME ZONE 'UTC')::date,
+			agent_name, org, repo, event_type, model,
+			SUM(input_tokens), SUM(output_tokens),
+			SUM(COALESCE(cache_read_tokens, 0)), SUM(COALESCE(cache_write_tokens, 0)),
+			COALESCE(SUM(cost_usd), 0),
+			COUNT(DISTINCT NULLIF(invocation_id, '')),
+			COUNT(cache_read_tokens) + COUNT(cache_write_tokens) > 0,
+			COUNT(cost_usd) > 0
+		FROM task_conversations
+		WHERE created_at < $1`
+	args := []any{untilDay.UTC()}
+	if !fromDay.IsZero() {
+		query += " AND created_at >= $2"
+		args = append(args, fromDay.UTC())
+	}
+	query += `
+		GROUP BY 1, agent_name, org, repo, event_type, model
+		ON CONFLICT DO NOTHING`
+	tag, err := s.pool.Exec(ctx, query, args...)
+	if err != nil {
+		return 0, fmt.Errorf("tasklogs.RollupTokenDays: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// PruneTokenRollups deletes rollup rows whose day is older than the given
+// number of days (UTC). days <= 0 keeps the table forever — the encoding
+// HUB_TOKEN_ROLLUP_RETENTION_DAYS=0 maps to — and deletes nothing. Returns
+// the number of deleted rows.
+func (s *Store) PruneTokenRollups(ctx context.Context, days int) (int64, error) {
+	if days <= 0 {
+		return 0, nil
+	}
+	// now() AT TIME ZONE 'UTC' keeps the cutoff on UTC days regardless of the
+	// session timezone, matching the day key RollupTokenDays computes.
+	tag, err := s.pool.Exec(ctx,
+		`DELETE FROM token_rollups WHERE day < (now() AT TIME ZONE 'UTC')::date - $1`, days)
+	if err != nil {
+		return 0, fmt.Errorf("tasklogs.PruneTokenRollups: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// TokenUsageRollups sums the rollup rows over [fromDay, untilDay) — UTC days,
+// untilDay exclusive — with the same shape and presence-flag semantics as
+// TokenUsageSince. Callers use it for the part of a query window that lies
+// before today, where the raw conversation rows may already be pruned.
+func (s *Store) TokenUsageRollups(ctx context.Context, fromDay, untilDay time.Time) (TokenUsageRow, error) {
+	query := `SELECT COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
+			COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
+			COALESCE(SUM(cost_usd), 0),
+			COALESCE(BOOL_OR(cache_reported), false), COALESCE(BOOL_OR(cost_reported), false)
+		FROM token_rollups WHERE day >= $1 AND day < $2`
+	var row TokenUsageRow
+	if err := s.pool.QueryRow(ctx, query, fromDay.UTC(), untilDay.UTC()).Scan(
+		&row.InputTokens, &row.OutputTokens, &row.CacheReadTokens, &row.CacheWriteTokens, &row.CostUSD,
+		&row.CacheReported, &row.CostReported,
+	); err != nil {
+		return TokenUsageRow{}, fmt.Errorf("tasklogs.TokenUsageRollups: %w", err)
+	}
+	return row, nil
+}
+
+// TokenUsageBySubjectRollups sums the rollup rows per
+// (agent_name, org, repo, event_type, model) group over [fromDay, untilDay),
+// the rollup-path counterpart of TokenUsageBySubject with the same window
+// semantics as TokenUsageRollups documents.
+func (s *Store) TokenUsageBySubjectRollups(ctx context.Context, fromDay, untilDay time.Time) ([]TokenSubjectUsageRow, error) {
+	query := `SELECT agent_name, org, repo, event_type, model,
+			COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
+			COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
+			COALESCE(SUM(cost_usd), 0),
+			COALESCE(BOOL_OR(cache_reported), false), COALESCE(BOOL_OR(cost_reported), false)
+		FROM token_rollups WHERE day >= $1 AND day < $2
+		GROUP BY agent_name, org, repo, event_type, model
+		ORDER BY agent_name, org, repo, event_type, model`
+	rows, err := s.pool.Query(ctx, query, fromDay.UTC(), untilDay.UTC())
+	if err != nil {
+		return nil, fmt.Errorf("tasklogs.TokenUsageBySubjectRollups: %w", err)
+	}
+	defer rows.Close()
+
+	var out []TokenSubjectUsageRow
+	for rows.Next() {
+		var r TokenSubjectUsageRow
+		if err := rows.Scan(&r.AgentName, &r.Org, &r.Repo, &r.EventType, &r.Model,
+			&r.InputTokens, &r.OutputTokens, &r.CacheReadTokens, &r.CacheWriteTokens,
+			&r.CostUSD, &r.CacheReported, &r.CostReported); err != nil {
+			return nil, fmt.Errorf("tasklogs.TokenUsageBySubjectRollups scan: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// DailyTokenBucket is one UTC day's total tokens from the rollup table.
+type DailyTokenBucket struct {
+	Day         time.Time
+	TotalTokens int64
+}
+
+// TokenUsageDailyRollups sums all four token components per UTC day over
+// [fromDay, untilDay) from token_rollups. It backs the day-granularity part
+// of the token timeseries for ranges beyond 24h; the store fills in the
+// current (partial) day from task_conversations itself.
+func (s *Store) TokenUsageDailyRollups(ctx context.Context, fromDay, untilDay time.Time) ([]DailyTokenBucket, error) {
+	query := `SELECT day,
+			COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens), 0)
+		FROM token_rollups WHERE day >= $1 AND day < $2
+		GROUP BY day ORDER BY day`
+	rows, err := s.pool.Query(ctx, query, fromDay.UTC(), untilDay.UTC())
+	if err != nil {
+		return nil, fmt.Errorf("tasklogs.TokenUsageDailyRollups: %w", err)
+	}
+	defer rows.Close()
+
+	var out []DailyTokenBucket
+	for rows.Next() {
+		var b DailyTokenBucket
+		if err := rows.Scan(&b.Day, &b.TotalTokens); err != nil {
+			return nil, fmt.Errorf("tasklogs.TokenUsageDailyRollups scan: %w", err)
+		}
+		out = append(out, b)
 	}
 	return out, rows.Err()
 }
