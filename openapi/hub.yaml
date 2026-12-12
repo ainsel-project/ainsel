@@ -2189,10 +2189,17 @@ paths:
     get:
       operationId: getTokenMetricsSummary
       x-mcp-not-exposed: "the MCP metrics tools use the generic /api/v1/observability/metrics/query endpoint"
-      summary: 24-hour token totals with previous-period comparison
+      summary: Token totals over the requested window with previous-period comparison
       description: >-
-        Fixed window, regardless of any dashboard range selector. See
-        `TokenComponents` for what `cacheReported`/`costReported` mean.
+        `previousTotalTokens` sums the equally-long window ending at
+        `from`/`since`. Windows reaching past the raw conversation retention
+        are answered from the daily `token_rollups` table for completed days
+        and raw rows for the rest. See `TokenComponents` for what
+        `cacheReported`/`costReported` mean.
+      parameters:
+        - $ref: '#/components/parameters/tokenRangeParam'
+        - $ref: '#/components/parameters/tokenFromParam'
+        - $ref: '#/components/parameters/tokenToParam'
       responses:
         '200':
           description: The token summary.
@@ -2206,16 +2213,17 @@ paths:
     get:
       operationId: getTokenMetricsTimeseries
       x-mcp-not-exposed: "the MCP metrics tools use the generic /api/v1/observability/metrics/query endpoint"
-      summary: 24-hour token-usage sparkline stepped at 30-minute intervals
+      summary: Token-usage sparkline, 30-minute step within a day, whole UTC days beyond
       description: >-
         Each point sums every token component, cache traffic included. The series
         carries no `cacheReported`/`costReported` flag — a bucket of
-        unreported-cache traffic is indistinguishable from genuine usage.
+        unreported-cache traffic is indistinguishable from genuine usage. Days
+        past the raw conversation retention come from `token_rollups`; the
+        current day always comes from the raw rows.
       parameters:
-        - name: range
-          in: query
-          description: Only `24h` is accepted; any other value is 400.
-          schema: { type: string, enum: [24h], default: 24h }
+        - $ref: '#/components/parameters/tokenRangeParam'
+        - $ref: '#/components/parameters/tokenFromParam'
+        - $ref: '#/components/parameters/tokenToParam'
       responses:
         '200':
           description: The series.
@@ -2263,12 +2271,22 @@ paths:
     get:
       operationId: getTokenMetricsBySubject
       x-mcp-not-exposed: "the MCP metrics tools use the generic /api/v1/observability/metrics/query endpoint"
-      summary: One row per (agent, repo, eventType, model) tuple with priced cost
+      summary: One row per (agent, org, repo, eventType, model) tuple with priced cost
       description: >-
         Rows written before migration 0024 carry no subject and group under the
-        empty string.
+        empty string. `groupBy` collapses the rows to one per (agent, org) or
+        (agent, repo), summing tokens and cost; the `cacheReported`/`costReported`
+        flags of a collapsed row are true when any contributing row reported the
+        figure. Completed days past the raw conversation retention come from
+        `token_rollups`.
       parameters:
-        - $ref: '#/components/parameters/rangeParam'
+        - $ref: '#/components/parameters/tokenRangeParam'
+        - $ref: '#/components/parameters/tokenFromParam'
+        - $ref: '#/components/parameters/tokenToParam'
+        - name: groupBy
+          in: query
+          description: Collapse dimension. Any other value is 400.
+          schema: { type: string, enum: ["", org, repo], default: "" }
       responses:
         '200':
           description: The rows.
@@ -3416,6 +3434,27 @@ components:
         Window to read. Omitted means everything still retained (Postgres) or the
         lifetime counter total (Prometheus).
       schema: { type: string, enum: [1h, 6h, 24h, 7d] }
+    tokenRangeParam:
+      name: range
+      in: query
+      description: >-
+        Window to read, from the token range set (issue #417). Ignored when
+        `from`/`to` are given.
+      schema: { type: string, enum: [1h, 6h, 24h, 7d, 30d, 90d], default: 24h }
+    tokenFromParam:
+      name: from
+      in: query
+      description: >-
+        Explicit window start (RFC 3339). With `to` it wins over `range`; giving
+        only one of the two is 400.
+      schema: { type: string, format: date-time }
+    tokenToParam:
+      name: to
+      in: query
+      description: >-
+        Explicit window end (RFC 3339), exclusive upper edge. With `from` it wins
+        over `range`.
+      schema: { type: string, format: date-time }
   responses:
     Error:
       description: Error (see `Error`; the status carries the class).
@@ -4720,6 +4759,7 @@ components:
         agent: { type: string }
         agentName: { type: string }
         agentId: { type: string }
+        org: { type: string }
         repo: { type: string }
         eventType: { type: string }
         model: { type: string }

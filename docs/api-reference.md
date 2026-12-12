@@ -2149,7 +2149,9 @@ for the cache components (see [token components](#token-components)).
 
 ### GET /api/v1/observability/metrics/tokens/summary
 
-24-hour token totals (fixed window, regardless of any dashboard range selector) with previous-period comparison.
+Token totals over the requested window with previous-period comparison (`previousTotalTokens` sums the equally-long window ending at `from`/`since`).
+
+**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d` (default `24h`), or an explicit window `from=<RFC 3339>&to=<RFC 3339>` (both required, `from` before `to`; wins over `range`). A window that reaches past the raw conversation retention (`task_conversations`, 7 days by default — see [issue #417](https://github.com/ainsel-project/ainsel/issues/417) and `HUB_TOKEN_ROLLUP_RETENTION_DAYS`) is answered from the daily `token_rollups` table for the completed days and the raw rows for the rest, so the tile still reports history the raw rows no longer hold.
 
 **Response:** `200 OK`
 ```json
@@ -2196,7 +2198,10 @@ to cost nothing (`costReported: true`, `costUsd: 0`).
 
 ### GET /api/v1/observability/metrics/tokens/timeseries
 
-24-hour token-usage sparkline stepped at 30-minute intervals. Points sum every
+Token-usage sparkline. Within a day the series is stepped at 30-minute
+intervals; a window wider than a day (`7d`, `30d`, `90d`, or a longer
+`from`/`to` window) is stepped in whole UTC days instead — one 24h bucket per
+day, so a long history stays readable at a fixed point count. Points sum every
 token component, cache traffic included. Presence is reported on
 `tokens/summary` and the by-subject/by-event rows only: each point here is a
 single summed total with no cache or cost component to qualify, so the
@@ -2204,7 +2209,7 @@ series carries no `cacheReported`/`costReported` flag — a bucket of
 unreported-cache traffic is indistinguishable from a bucket of genuine usage
 and is deliberately drawn as a real value.
 
-**Query parameters:** `range` — `24h` only (other values return `400`).
+**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d` (default `24h`), or an explicit window `from`/`to` as on `tokens/summary`. Days past the raw conversation retention come from the `token_rollups` table; the current day always comes from the raw rows.
 
 **Response:** `200 OK`
 ```json
@@ -2218,26 +2223,30 @@ and is deliberately drawn as a real value.
 
 ### GET /api/v1/observability/metrics/tokens/by-subject
 
-One row per `(agent, repo, eventType, model)` tuple over the requested range, with
-the priced cost. The hub's conversation rows answer by default, grouped by the
-subject columns migration 0024 added; the counters answer when the source is
-pinned or the hub has no database, and the response reports which one answered in
-`source`. Rows written before migration 0024 carry no subject and group under the
-empty string.
+One row per `(agent, org, repo, eventType, model)` tuple over the requested
+window, with the priced cost. The hub's conversation rows answer by default —
+plus the `token_rollups` daily rows for completed days past the raw retention —
+grouped by the subject columns migration 0024 added; the counters answer when
+the source is pinned or the hub has no database, and the response reports which
+one answered in `source`. Rows written before migration 0024 carry no subject
+and group under the empty string.
 
-**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d` (default `24h`).
+**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d` (default `24h`), or an explicit window `from`/`to` as on `tokens/summary`.
+`groupBy` — `org` or `repo`: collapse the rows to one per `(agent, org)` or `(agent, repo)`, summing tokens and cost across the collapsed dimensions (the empty default keeps every subject row). The `cacheReported`/`costReported` flags of a collapsed row are `true` when any contributing row reported the figure, so the issue #75 "not reported" semantics survive the grouping.
 
 **Response:** `200 OK`
 ```json
 {
   "range": "24h",
   "rows": [
-    {"agent": "a-3f9a2b", "agentId": "a-3f9a2b", "repo": "ainsel-project/ainsel", "eventType": "issue.opened", "model": "gpt-4", "inputTokens": 2400, "outputTokens": 900, "cacheReadTokens": 38000, "cacheWriteTokens": 1500, "totalTokens": 42800, "costUsd": 0.31, "cacheReported": true, "costReported": true}
+    {"agent": "a-3f9a2b", "agentId": "a-3f9a2b", "org": "ainsel-project", "repo": "ainsel-project/ainsel", "eventType": "issue.opened", "model": "gpt-4", "inputTokens": 2400, "outputTokens": 900, "cacheReadTokens": 38000, "cacheWriteTokens": 1500, "totalTokens": 42800, "costUsd": 0.31, "cacheReported": true, "costReported": true}
   ],
   "updatedAt": "2026-05-20T10:00:00Z",
   "source": "postgres"
 }
 ```
+
+Empty `org`/`repo` means unknown — the subject the runner did not report — and readers render it as such rather than dropping the row.
 
 Each row carries `agentId` — the agent's API id (its resource name), the route
 key for `GET /api/v1/agents/{id}`. Rows always carry `agentId` when the agent
