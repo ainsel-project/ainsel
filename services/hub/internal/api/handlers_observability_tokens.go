@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"time"
 
@@ -51,6 +52,258 @@ const (
 	tokenTypeCacheRead  = "cache_read"
 	tokenTypeCacheWrite = "cache_write"
 )
+
+// tokenRanges is the token-specific range set (issue #417). It deliberately
+// does not widen the shared supportedRanges: the event panels still offer only
+// the windows the raw event tables retain, while the token endpoints can reach
+// past the raw retention because token_rollups keeps the daily aggregates.
+var tokenRanges = map[string]time.Duration{
+	"1h":  1 * time.Hour,
+	"6h":  6 * time.Hour,
+	"24h": 24 * time.Hour,
+	"7d":  7 * 24 * time.Hour,
+	"30d": 30 * 24 * time.Hour,
+	"90d": 90 * 24 * time.Hour,
+}
+
+const tokenRangesHelp = "unsupported range; allowed values: 1h, 6h, 24h, 7d, 30d, 90d"
+
+// tokensWindow is the resolved query window of a token endpoint, from either
+// ?range= (ending now) or explicit ?from= / ?to= RFC 3339 bounds — the same
+// convention GET /api/v1/tokens uses. cacheKey is the source-independent part
+// of the observability cache key: two windows must never share a cached
+// response.
+type tokensWindow struct {
+	since    time.Time
+	until    time.Time
+	rangeKey string // the range token, or "custom" when from/to drove the window
+	cacheKey string
+}
+
+// parseTokensWindow resolves the window parameters, writing a 400 and
+// returning ok=false when they are invalid. Explicit from/to bounds win over
+// range; either bound alone is an error rather than an implicit "now"/"-inf".
+func (s *Server) parseTokensWindow(q url.Values, w http.ResponseWriter) (tokensWindow, bool) {
+	fromRaw, toRaw := q.Get("from"), q.Get("to")
+	if fromRaw != "" || toRaw != "" {
+		var since, until time.Time
+		if fromRaw != "" {
+			t, err := time.Parse(time.RFC3339, fromRaw)
+			if err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "from must be an RFC 3339 timestamp")
+				return tokensWindow{}, false
+			}
+			since = t.UTC()
+		}
+		if toRaw != "" {
+			t, err := time.Parse(time.RFC3339, toRaw)
+			if err != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "to must be an RFC 3339 timestamp")
+				return tokensWindow{}, false
+			}
+			until = t.UTC()
+		}
+		if fromRaw == "" || toRaw == "" {
+			httpx.WriteError(w, http.StatusBadRequest, "from and to must be given together")
+			return tokensWindow{}, false
+		}
+		if !since.Before(until) {
+			httpx.WriteError(w, http.StatusBadRequest, "from must be before to")
+			return tokensWindow{}, false
+		}
+		return tokensWindow{since: since, until: until, rangeKey: "custom",
+			cacheKey: "f:" + fromRaw + ",t:" + toRaw}, true
+	}
+	rangeKey := q.Get("range")
+	if rangeKey == "" {
+		rangeKey = defaultSummaryRange
+	}
+	dur, ok := tokenRanges[rangeKey]
+	if !ok {
+		httpx.WriteError(w, http.StatusBadRequest, tokenRangesHelp)
+		return tokensWindow{}, false
+	}
+	now := time.Now().UTC()
+	return tokensWindow{since: now.Add(-dur), until: now, rangeKey: rangeKey, cacheKey: rangeKey}, true
+}
+
+// tokenHorizonDay is the UTC-day floor of the raw-retention horizon: complete
+// days before it are answered from token_rollups, days at or after it from
+// task_conversations, whose rows still exist.
+func (s *Server) tokenHorizonDay(now time.Time) time.Time {
+	return now.Add(-s.tokenRawRetention).Truncate(24 * time.Hour)
+}
+
+// splitTokenWindow splits [since, until) into its two sources: the rollup day
+// range [rollupSince, rollupUntil) (UTC days, end exclusive) and the raw row
+// range [rawSince, rawUntil). RollupSince is the window's first day floored to
+// midnight — a rollup holds whole days, so a window starting mid-day includes
+// that whole day from the rollup; documented day-granularity approximation.
+// A part whose start is not before its end is skipped by the callers.
+func (s *Server) splitTokenWindow(since, until time.Time) (rollupSince, rollupUntil, rawSince, rawUntil time.Time) {
+	horizon := s.tokenHorizonDay(time.Now().UTC())
+	rollupSince = since.Truncate(24 * time.Hour)
+	rollupUntil = until.Truncate(24 * time.Hour)
+	if rollupUntil.After(horizon) {
+		rollupUntil = horizon
+	}
+	rawSince = since
+	if rawSince.Before(rollupUntil) {
+		rawSince = rollupUntil
+	}
+	rawUntil = until
+	return rollupSince, rollupUntil, rawSince, rawUntil
+}
+
+// addTokenUsage folds r into total, ORing the presence flags: a window is
+// "reported" when any of its parts reported (the same rule
+// aggregateTokensByEvent applies across invocations, issue #75).
+func addTokenUsage(total *tasklogs.TokenUsageRow, r tasklogs.TokenUsageRow) {
+	total.InputTokens += r.InputTokens
+	total.OutputTokens += r.OutputTokens
+	total.CacheReadTokens += r.CacheReadTokens
+	total.CacheWriteTokens += r.CacheWriteTokens
+	total.CostUSD += r.CostUSD
+	total.CacheReported = total.CacheReported || r.CacheReported
+	total.CostReported = total.CostReported || r.CostReported
+}
+
+// tokenUsageWindow sums [since, until): complete days before the raw horizon
+// from token_rollups, the rest from task_conversations. This is the records
+// path's answer for any window length — the acceptance property of issue
+// #417 is that a day's totals are identical after its conversation rows are
+// pruned, which holds by construction because the rollup is summed from the
+// same rows before they age out.
+func (s *Server) tokenUsageWindow(ctx context.Context, since, until time.Time) (tasklogs.TokenUsageRow, error) {
+	var total tasklogs.TokenUsageRow
+	rollupSince, rollupUntil, rawSince, rawUntil := s.splitTokenWindow(since, until)
+	if rollupSince.Before(rollupUntil) {
+		r, err := s.taskLogs.TokenUsageRollupSince(ctx, rollupSince, rollupUntil)
+		if err != nil {
+			return total, fmt.Errorf("failed to query token records: %s", err)
+		}
+		addTokenUsage(&total, r)
+	}
+	if rawSince.Before(rawUntil) {
+		w, err := s.taskLogs.TokenUsageSince(ctx, rawSince, rawUntil)
+		if err != nil {
+			return total, fmt.Errorf("failed to query token records: %s", err)
+		}
+		addTokenUsage(&total, w)
+	}
+	return total, nil
+}
+
+// tokenSubjectUsageWindow merges the rollup and raw halves of [since, until)
+// into one list of (agent, org, repo, event_type, model) groups — the same
+// grain TokenUsageBySubject produces — with the presence flags ORed.
+func (s *Server) tokenSubjectUsageWindow(ctx context.Context, since, until time.Time) ([]tasklogs.TokenSubjectUsageRow, error) {
+	type key struct{ agent, org, repo, eventType, model string }
+	merged := map[key]*tasklogs.TokenSubjectUsageRow{}
+	order := make([]key, 0, 16)
+	add := func(rows []tasklogs.TokenSubjectUsageRow) {
+		for _, r := range rows {
+			k := key{r.AgentName, r.Org, r.Repo, r.EventType, r.Model}
+			row, ok := merged[k]
+			if !ok {
+				row = &tasklogs.TokenSubjectUsageRow{
+					AgentName: r.AgentName, Org: r.Org, Repo: r.Repo,
+					EventType: r.EventType, Model: r.Model,
+				}
+				merged[k] = row
+				order = append(order, k)
+			}
+			row.InputTokens += r.InputTokens
+			row.OutputTokens += r.OutputTokens
+			row.CacheReadTokens += r.CacheReadTokens
+			row.CacheWriteTokens += r.CacheWriteTokens
+			row.CostUSD += r.CostUSD
+			row.CacheReported = row.CacheReported || r.CacheReported
+			row.CostReported = row.CostReported || r.CostReported
+		}
+	}
+	rollupSince, rollupUntil, rawSince, rawUntil := s.splitTokenWindow(since, until)
+	if rollupSince.Before(rollupUntil) {
+		rows, err := s.taskLogs.TokenUsageBySubjectRollup(ctx, rollupSince, rollupUntil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to query token records: %s", err)
+		}
+		add(rows)
+	}
+	if rawSince.Before(rawUntil) {
+		rows, err := s.taskLogs.TokenUsageBySubject(ctx, rawSince, rawUntil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to query token records: %s", err)
+		}
+		add(rows)
+	}
+	out := make([]tasklogs.TokenSubjectUsageRow, 0, len(order))
+	for _, k := range order {
+		out = append(out, *merged[k])
+	}
+	return out, nil
+}
+
+// collapseTokenSubjectRows folds by-subject rows onto one dimension
+// (?groupBy=org|repo, issue #417): each group keeps its agent, the summed
+// tokens and cost, and the grouped dimension's value; the other subject
+// dimensions collapse to "". An empty groupBy is the default — rows stay per
+// full subject and the response is untouched.
+func collapseTokenSubjectRows(rows []TokenSubjectRow, groupBy string) []TokenSubjectRow {
+	if groupBy == "" {
+		return rows
+	}
+	type key struct{ agent, value string }
+	merged := map[key]*TokenSubjectRow{}
+	for i := range rows {
+		row := rows[i]
+		k := key{row.Agent, row.Org}
+		if groupBy == "repo" {
+			k.value = row.Repo
+		}
+		out, ok := merged[k]
+		if !ok {
+			out = &TokenSubjectRow{
+				Agent: row.Agent, AgentName: row.AgentName, AgentID: row.AgentID,
+				CacheReported: row.CacheReported, CostReported: row.CostReported,
+			}
+			if groupBy == "repo" {
+				out.Repo = k.value
+			} else {
+				out.Org = k.value
+			}
+			merged[k] = out
+		}
+		out.InputTokens += row.InputTokens
+		out.OutputTokens += row.OutputTokens
+		out.CacheReadTokens += row.CacheReadTokens
+		out.CacheWriteTokens += row.CacheWriteTokens
+		out.TotalTokens += row.TotalTokens
+		out.CostUSD += row.CostUSD
+		out.CacheReported = out.CacheReported || row.CacheReported
+		out.CostReported = out.CostReported || row.CostReported
+	}
+	out := make([]TokenSubjectRow, 0, len(merged))
+	for _, row := range merged {
+		out = append(out, *row)
+	}
+	sortTokenSubjectRows(out)
+	return out
+}
+
+// validGroupBy reports whether groupBy is the empty default or one of the
+// two supported dimensions.
+func validGroupBy(groupBy string) bool {
+	return groupBy == "" || groupBy == "org" || groupBy == "repo"
+}
+
+// promStepString renders a step duration as a Prometheus range string.
+func promStepString(step time.Duration) string {
+	if step >= 24*time.Hour {
+		return "1d"
+	}
+	return fmt.Sprintf("%dm", int64(step/time.Minute))
+}
 
 // tokenTotal sums every token component the runtime publishes. This is the one
 // place the accounting rule lives — callers must not re-derive it, because
@@ -128,7 +381,12 @@ type TokenSubjectRow struct {
 	// AgentID is the agent's API id (its resource name) — the route key the
 	// console links a row onto. Both backends fill it from the agent label /
 	// reported agent name; empty means the row cannot be linked.
-	AgentID          string  `json:"agentId,omitempty"`
+	AgentID string `json:"agentId,omitempty"`
+	// Org is the organisation segment of the subject the runner reported
+	// (issue #417). Records fill it from the conversation column; Prometheus
+	// fills it from the org label. Empty means unknown — rows written before
+	// migration 0024 — and readers render it as such, never dropping the row.
+	Org              string  `json:"org"`
 	Repo             string  `json:"repo"`
 	EventType        string  `json:"eventType"`
 	Model            string  `json:"model"`
@@ -189,15 +447,12 @@ func (s *Server) tokensBackend() (source, reason string) {
 }
 
 // getTokensSummary aggregates token totals over a configurable window.
-// Accepts an optional ?range= query parameter (1h|6h|24h|7d); defaults to 24h
-// when omitted for backward compatibility.
+// Accepts ?range= (1h|6h|24h|7d|30d|90d) or explicit ?from= / ?to= RFC 3339
+// bounds; defaults to 24h when omitted for backward compatibility. Windows
+// older than the raw retention are answered from token_rollups (issue #417).
 func (s *Server) getTokensSummary(w http.ResponseWriter, r *http.Request) {
-	rangeKey := r.URL.Query().Get("range")
-	if rangeKey == "" {
-		rangeKey = defaultSummaryRange
-	}
-	if _, ok := supportedRanges[rangeKey]; !ok {
-		httpx.WriteError(w, http.StatusBadRequest, "unsupported range; allowed values: 1h, 6h, 24h, 7d")
+	win, ok := s.parseTokensWindow(r.URL.Query(), w)
+	if !ok {
 		return
 	}
 
@@ -209,8 +464,9 @@ func (s *Server) getTokensSummary(w http.ResponseWriter, r *http.Request) {
 
 	// Keyed by source, as the event summary does: a hub that gains (or loses)
 	// a backend cannot serve the other backend's figures under this one's name
-	// for the length of the TTL.
-	cacheKey := "tokens-summary:" + source + ":" + rangeKey
+	// for the length of the TTL. The window is part of the key: 30d and 7d
+	// answers must never collide.
+	cacheKey := "tokens-summary:" + source + ":" + win.cacheKey
 	if cached, ok := s.observabilityCache.get(cacheKey); ok {
 		httpx.WriteJSON(w, http.StatusOK, cached)
 		return
@@ -218,20 +474,20 @@ func (s *Server) getTokensSummary(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	// Records path: sum the four components straight from the conversation
-	// rows. The window is [now-range, now) and the prior one the range before
-	// it — the same shape the increase(...)/offset queries give on Prometheus.
+	// Records path: sum the four components over the window — rollup days
+	// plus raw rows, splitTokenWindow decides the boundary. The window is
+	// [now-range, now) and the prior one the range before it — the same shape
+	// the increase(...)/offset queries give on Prometheus.
 	if source == metricsSourcePostgres {
-		rng := supportedRanges[rangeKey]
-		now := time.Now().UTC()
-		cur, err := s.taskLogs.TokenUsageSince(ctx, now.Add(-rng.Duration), now)
+		cur, err := s.tokenUsageWindow(ctx, win.since, win.until)
 		if err != nil {
-			httpx.WriteError(w, http.StatusBadGateway, "failed to query token records: "+err.Error())
+			httpx.WriteError(w, http.StatusBadGateway, err.Error())
 			return
 		}
-		prior, err := s.taskLogs.TokenUsageSince(ctx, now.Add(-2*rng.Duration), now.Add(-rng.Duration))
+		span := win.until.Sub(win.since)
+		prior, err := s.tokenUsageWindow(ctx, win.since.Add(-span), win.since)
 		if err != nil {
-			httpx.WriteError(w, http.StatusBadGateway, "failed to query token records: "+err.Error())
+			httpx.WriteError(w, http.StatusBadGateway, err.Error())
 			return
 		}
 		resp := TokensSummary{
@@ -252,14 +508,20 @@ func (s *Server) getTokensSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	totals, err := tokenTotalsByType(ctx, s.prom, rangeKey)
+	// The PromQL range string is the range token; a custom from/to window has
+	// none, so its span is rendered as a duration instead.
+	promRange := win.rangeKey
+	if win.rangeKey == "custom" {
+		promRange = promStepString(win.until.Sub(win.since))
+	}
+	totals, err := tokenTotalsByType(ctx, s.prom, promRange)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadGateway, "failed to query token metrics: "+err.Error())
 		return
 	}
 	// The prior window is compared as a single total, so it needs no breakdown.
 	prior, err := singleScalar(ctx, s.prom,
-		fmt.Sprintf(`sum(increase(%s[%s] offset %s))`, metricTokensUsed, rangeKey, rangeKey))
+		fmt.Sprintf(`sum(increase(%s[%s] offset %s))`, metricTokensUsed, promRange, promRange))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadGateway, "failed to query token metrics: "+err.Error())
 		return
@@ -282,7 +544,7 @@ func (s *Server) getTokensSummary(w http.ResponseWriter, r *http.Request) {
 	// that is "not reported", not a measured $0 (issue #75), so the query
 	// reports vector emptiness instead of coercing it to zero.
 	cost, costReported, err := singleScalarReported(ctx, s.prom,
-		fmt.Sprintf(`sum(increase(%s[%s]))`, metricCostUsed, rangeKey))
+		fmt.Sprintf(`sum(increase(%s[%s]))`, metricCostUsed, promRange))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadGateway, "failed to query cost metrics: "+err.Error())
 		return
@@ -305,18 +567,14 @@ func (s *Server) getTokensSummary(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
-// getTokensTimeseries returns a 24h sparkline of total tokens consumed,
-// stepped at 30-minute intervals.
+// getTokensTimeseries returns a sparkline of total tokens consumed. Ranges
+// within a day step at 30-minute intervals (the tile's historical shape);
+// ranges past 24h — and custom windows wider than a day — step at one-day
+// intervals, answered from token_rollups for the days the raw retention has
+// already pruned (issue #417).
 func (s *Server) getTokensTimeseries(w http.ResponseWriter, r *http.Request) {
-	rangeKey := r.URL.Query().Get("range")
-	if rangeKey == "" {
-		rangeKey = defaultSummaryRange
-	}
-	// Only 24h is supported initially — the tile is hardcoded to 24h on the UI side.
-	// Accepting a parameter keeps the endpoint shape consistent with the rest of
-	// /metrics/* and leaves room for 7d later without an API break.
-	if rangeKey != defaultSummaryRange {
-		httpx.WriteError(w, http.StatusBadRequest, "unsupported range; only 24h is supported")
+	win, ok := s.parseTokensWindow(r.URL.Query(), w)
+	if !ok {
 		return
 	}
 
@@ -326,38 +584,35 @@ func (s *Server) getTokensTimeseries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cacheKey := "tokens-timeseries-" + source + "-" + rangeKey
+	cacheKey := "tokens-timeseries-" + source + "-" + win.cacheKey
 	if cached, ok := s.observabilityCache.get(cacheKey); ok {
 		httpx.WriteJSON(w, http.StatusOK, cached)
 		return
 	}
 
-	end := time.Now().UTC()
-	start := end.Add(-summaryWindow)
+	step := timeseriesStep
+	if win.until.Sub(win.since) > 24*time.Hour {
+		step = 24 * time.Hour
+	}
 
 	if source == metricsSourcePostgres {
-		buckets, err := s.taskLogs.TokenUsageBuckets(r.Context(), start, end, timeseriesStep)
+		byBucket, err := s.tokenBucketTotals(r.Context(), win.since, win.until, step)
 		if err != nil {
-			httpx.WriteError(w, http.StatusBadGateway, "failed to query token records: "+err.Error())
+			httpx.WriteError(w, http.StatusBadGateway, err.Error())
 			return
 		}
 		// Dense output, same contract as the event timeseries: the sparkline
 		// places points by index, so a sparse response would stretch a few
-		// populated buckets across the whole day. Buckets are aligned to the
-		// step on the UTC epoch, matching the store's floor().
-		byBucket := make(map[int64]float64, len(buckets))
-		for _, b := range buckets {
-			byBucket[b.Bucket.Unix()] = float64(b.TotalTokens)
-		}
-		gridStart := start.Truncate(timeseriesStep)
+		// populated buckets across the whole window. Buckets are aligned to
+		// the step on the UTC epoch, matching the store's floor().
 		points := make([]TimeseriesPoint, 0)
-		for ts := gridStart; ts.Before(end); ts = ts.Add(timeseriesStep) {
+		for ts := win.since.Truncate(step); ts.Before(win.until); ts = ts.Add(step) {
 			points = append(points, TimeseriesPoint{Timestamp: ts, Value: byBucket[ts.Unix()]})
 		}
 		resp := TokensTimeseries{
 			Source: source,
-			Range:  rangeKey,
-			Step:   timeseriesStep.String(),
+			Range:  win.rangeKey,
+			Step:   step.String(),
 			Points: points,
 		}
 		s.observabilityCache.set(cacheKey, resp)
@@ -365,13 +620,18 @@ func (s *Server) getTokensTimeseries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := fmt.Sprintf(`sum(increase(%s[%s]))`, metricTokensUsed, "30m")
+	promRange := win.rangeKey
+	if win.rangeKey == "custom" {
+		promRange = promStepString(win.until.Sub(win.since))
+	}
+	query := fmt.Sprintf(`sum(increase(%s[%s]))`, metricTokensUsed, promStepString(step))
 
-	result, err := s.prom.QueryRange(r.Context(), query, start, end, timeseriesStep)
+	result, err := s.prom.QueryRange(r.Context(), query, win.since, win.until, step)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadGateway, "failed to query token timeseries: "+err.Error())
 		return
 	}
+	_ = promRange
 
 	points := make([]TimeseriesPoint, 0)
 	if len(result.Series) > 0 {
@@ -385,12 +645,51 @@ func (s *Server) getTokensTimeseries(w http.ResponseWriter, r *http.Request) {
 
 	resp := TokensTimeseries{
 		Source: source,
-		Range:  rangeKey,
-		Step:   timeseriesStep.String(),
+		Range:  win.rangeKey,
+		Step:   step.String(),
 		Points: points,
 	}
 	s.observabilityCache.set(cacheKey, resp)
 	httpx.WriteJSON(w, http.StatusOK, resp)
+}
+
+// tokenBucketTotals sums the token components into fixed-width buckets of
+// step over [since, until), from the rollup for complete days before the raw
+// horizon and from task_conversations inside it. Sub-day steps read raw rows
+// only — the rollup has no intraday grain, and a sub-day step over a pruned
+// window is the caller asking for more detail the hub no longer has.
+func (s *Server) tokenBucketTotals(ctx context.Context, since, until time.Time, step time.Duration) (map[int64]float64, error) {
+	byBucket := map[int64]float64{}
+	if step < 24*time.Hour {
+		buckets, err := s.taskLogs.TokenUsageBuckets(ctx, since, until, step)
+		if err != nil {
+			return nil, fmt.Errorf("failed to query token records: %s", err)
+		}
+		for _, b := range buckets {
+			byBucket[b.Bucket.Unix()] = float64(b.TotalTokens)
+		}
+		return byBucket, nil
+	}
+	rollupSince, rollupUntil, rawSince, rawUntil := s.splitTokenWindow(since, until)
+	if rollupSince.Before(rollupUntil) {
+		buckets, err := s.taskLogs.TokenUsageRollupDayBuckets(ctx, rollupSince, rollupUntil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to query token records: %s", err)
+		}
+		for _, b := range buckets {
+			byBucket[b.Bucket.Truncate(24*time.Hour).Unix()] = float64(b.TotalTokens)
+		}
+	}
+	if rawSince.Before(rawUntil) {
+		buckets, err := s.taskLogs.TokenUsageBuckets(ctx, rawSince, rawUntil, 24*time.Hour)
+		if err != nil {
+			return nil, fmt.Errorf("failed to query token records: %s", err)
+		}
+		for _, b := range buckets {
+			byBucket[b.Bucket.Unix()] = float64(b.TotalTokens)
+		}
+	}
+	return byBucket, nil
 }
 
 // getTokensBySubject returns one row per (agent, repo, event_type, model) with
@@ -399,12 +698,14 @@ func (s *Server) getTokensTimeseries(w http.ResponseWriter, r *http.Request) {
 // subject columns migration 0024 landed); the PromQL path answers when the
 // counters are pinned or the hub has no database — see tokensBackend.
 func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
-	rangeKey := r.URL.Query().Get("range")
-	if rangeKey == "" {
-		rangeKey = defaultSummaryRange
+	q := r.URL.Query()
+	win, ok := s.parseTokensWindow(q, w)
+	if !ok {
+		return
 	}
-	if _, ok := supportedRanges[rangeKey]; !ok {
-		httpx.WriteError(w, http.StatusBadRequest, "unsupported range; allowed values: 1h, 6h, 24h, 7d")
+	groupBy := q.Get("groupBy")
+	if !validGroupBy(groupBy) {
+		httpx.WriteError(w, http.StatusBadRequest, "unsupported groupBy; allowed values: org, repo")
 		return
 	}
 
@@ -416,8 +717,9 @@ func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
 
 	// Keyed by source, as the summary and timeseries do: a hub that gains (or
 	// loses) a backend within the TTL cannot serve the other backend's figures
-	// under this one's name.
-	cacheKey := "tokens-by-subject:" + source + ":" + rangeKey
+	// under this one's name. Window and grouping are part of the key too, so a
+	// groupBy=org answer can never be served under a per-subject cache key.
+	cacheKey := "tokens-by-subject:" + source + ":" + win.cacheKey + ":g:" + groupBy
 	if cached, ok := s.observabilityCache.get(cacheKey); ok {
 		httpx.WriteJSON(w, http.StatusOK, cached)
 		return
@@ -428,29 +730,33 @@ func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
 	var rows []TokenSubjectRow
 	var err error
 	if source == metricsSourcePostgres {
-		rows, err = s.tokensBySubjectFromRecords(ctx, rangeKey)
+		rows, err = s.tokensBySubjectFromRecords(ctx, win.since, win.until)
 	} else {
-		rows, err = s.tokensBySubjectFromPrometheus(ctx, rangeKey)
+		promRange := win.rangeKey
+		if win.rangeKey == "custom" {
+			promRange = promStepString(win.until.Sub(win.since))
+		}
+		rows, err = s.tokensBySubjectFromPrometheus(ctx, promRange)
 	}
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	s.writeTokensBySubject(w, cacheKey, rangeKey, source, rows)
+	rows = collapseTokenSubjectRows(rows, groupBy)
+	s.writeTokensBySubject(w, cacheKey, win.rangeKey, source, rows)
 }
 
 // tokensBySubjectFromRecords builds the by-subject rows from the Postgres
 // records path: group the conversation rows by the subject the runner reported
-// with each turn. The window is [now-range, now) — the same one the summary
-// tile sums — so the table's total equals the tile's for the same range. Rows
-// with no agent name stay out, as on the PromQL path: they would render as a
-// blank row. AgentName comes from the store row itself.
-func (s *Server) tokensBySubjectFromRecords(ctx context.Context, rangeKey string) ([]TokenSubjectRow, error) {
-	rng := supportedRanges[rangeKey]
-	now := time.Now().UTC()
-	storeRows, err := s.taskLogs.TokenUsageBySubject(ctx, now.Add(-rng.Duration), now)
+// with each turn over [since, until) — rollup days plus raw rows, split by
+// tokenSubjectUsageWindow — so the table's total equals the summary tile's
+// for the same window whatever its length. Rows with no agent name stay out,
+// as on the PromQL path: they would render as a blank row. AgentName comes
+// from the store row itself.
+func (s *Server) tokensBySubjectFromRecords(ctx context.Context, since, until time.Time) ([]TokenSubjectRow, error) {
+	storeRows, err := s.tokenSubjectUsageWindow(ctx, since, until)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query token records: %s", err)
+		return nil, err
 	}
 	out := make([]TokenSubjectRow, 0, len(storeRows))
 	for _, row := range storeRows {
@@ -461,6 +767,7 @@ func (s *Server) tokensBySubjectFromRecords(ctx context.Context, rangeKey string
 			Agent:            row.AgentName,
 			AgentName:        row.AgentName,
 			AgentID:          row.AgentName,
+			Org:              row.Org,
 			Repo:             row.Repo,
 			EventType:        row.EventType,
 			Model:            row.Model,
@@ -485,7 +792,7 @@ func (s *Server) tokensBySubjectFromRecords(ctx context.Context, rangeKey string
 // carries the exact user-facing message ("failed to query token metrics: " /
 // "failed to query cost metrics: "); the frontend surfaces it.
 func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey string) ([]TokenSubjectRow, error) {
-	tokensQ := fmt.Sprintf(`sum by (agent, repo, event_type, model, token_type) (increase(%s[%s]))`, metricTokensUsed, rangeKey)
+	tokensQ := fmt.Sprintf(`sum by (agent, org, repo, event_type, model, token_type) (increase(%s[%s]))`, metricTokensUsed, rangeKey)
 	tokensResult, err := s.prom.Query(ctx, tokensQ)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query token metrics: %s", err)
@@ -495,7 +802,7 @@ func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey str
 	// series (no token_type). Presence of the series is the report (issue
 	// #75): agents on unpriced models raise no series and their rows read
 	// costReported false — "not reported", not a measured $0.
-	costQ := fmt.Sprintf(`sum by (agent, repo, event_type, model) (increase(%s[%s]))`, metricCostUsed, rangeKey)
+	costQ := fmt.Sprintf(`sum by (agent, org, repo, event_type, model) (increase(%s[%s]))`, metricCostUsed, rangeKey)
 	costResult, err := s.prom.Query(ctx, costQ)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query cost metrics: %s", err)
@@ -511,7 +818,7 @@ func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey str
 		}
 		row, ok := rows[key]
 		if !ok {
-			row = &TokenSubjectRow{Agent: key.Agent, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
+			row = &TokenSubjectRow{Agent: key.Agent, Org: key.Org, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
 			rows[key] = row
 		}
 		switch m.Labels["token_type"] {
@@ -534,7 +841,7 @@ func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey str
 		}
 		row, ok := rows[key]
 		if !ok {
-			row = &TokenSubjectRow{Agent: key.Agent, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
+			row = &TokenSubjectRow{Agent: key.Agent, Org: key.Org, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
 			rows[key] = row
 		}
 		row.CostUSD += m.Value
@@ -590,6 +897,7 @@ func sortTokenSubjectRows(out []TokenSubjectRow) {
 // subjectKey identifies a row in the by-subject response.
 type subjectKey struct {
 	Agent     string
+	Org       string
 	Repo      string
 	EventType string
 	Model     string
@@ -601,6 +909,7 @@ type subjectKey struct {
 func subjectKeyFromLabels(labels map[string]string) subjectKey {
 	return subjectKey{
 		Agent:     labels["agent"],
+		Org:       labels["org"],
 		Repo:      labels["repo"],
 		EventType: labels["event_type"],
 		Model:     labels["model"],
