@@ -178,7 +178,7 @@ func TestListTools_SendsHeadersAndCaches(t *testing.T) {
 	c.now = clock.now
 
 	ctx := context.Background()
-	tools, err := c.ListTools(ctx, f.target(), "ainselp_secret")
+	tools, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil)
 	if err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
@@ -230,7 +230,7 @@ func TestListTools_SendsHeadersAndCaches(t *testing.T) {
 	}
 
 	// Second call within the 30 s TTL must come from the cache.
-	tools, err = c.ListTools(ctx, f.target(), "ainselp_secret")
+	tools, err = c.ListTools(ctx, f.target(), "ainselp_secret", nil)
 	if err != nil {
 		t.Fatalf("ListTools (cached): %v", err)
 	}
@@ -243,7 +243,7 @@ func TestListTools_SendsHeadersAndCaches(t *testing.T) {
 
 	// After the TTL has passed the next call must hit the server again.
 	clock.advance(31 * time.Second)
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err != nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err != nil {
 		t.Fatalf("ListTools (expired): %v", err)
 	}
 	if n := f.count("tools/list"); n != 2 {
@@ -258,7 +258,7 @@ func TestListTools_ErrorNotCached(t *testing.T) {
 	c.now = clock.now
 
 	ctx := context.Background()
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err != nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
 	if n := f.count("tools/list"); n != 1 {
@@ -268,7 +268,7 @@ func TestListTools_ErrorNotCached(t *testing.T) {
 	// Expire the cache and make the server fail the next list.
 	clock.advance(31 * time.Second)
 	f.setFailList(true)
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err == nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err == nil {
 		t.Fatal("ListTools with failing server: got nil error, want error")
 	}
 
@@ -279,7 +279,7 @@ func TestListTools_ErrorNotCached(t *testing.T) {
 		t.Fatalf("tools/list requests after failed call: got %d, want 2", n)
 	}
 	f.setFailList(false)
-	tools, err := c.ListTools(ctx, f.target(), "ainselp_secret")
+	tools, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil)
 	if err != nil {
 		t.Fatalf("ListTools after recovery: %v", err)
 	}
@@ -399,10 +399,10 @@ func TestInvalidate_DropsCachedTools(t *testing.T) {
 	c.now = clock.now
 
 	ctx := context.Background()
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err != nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err != nil {
 		t.Fatalf("ListTools: %v", err)
 	}
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err != nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err != nil {
 		t.Fatalf("ListTools (cached): %v", err)
 	}
 	if n := f.count("tools/list"); n != 1 {
@@ -410,7 +410,7 @@ func TestInvalidate_DropsCachedTools(t *testing.T) {
 	}
 
 	c.Invalidate("mem0")
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err != nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err != nil {
 		t.Fatalf("ListTools after invalidate: %v", err)
 	}
 	if n := f.count("tools/list"); n != 2 {
@@ -418,14 +418,87 @@ func TestInvalidate_DropsCachedTools(t *testing.T) {
 	}
 
 	// An unrelated plugin id must not drop this entry.
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err != nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err != nil {
 		t.Fatalf("ListTools (cached): %v", err)
 	}
 	c.Invalidate("other")
-	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret"); err != nil {
+	if _, err := c.ListTools(ctx, f.target(), "ainselp_secret", nil); err != nil {
 		t.Fatalf("ListTools after unrelated invalidate: %v", err)
 	}
 	if n := f.count("tools/list"); n != 2 {
 		t.Fatalf("tools/list requests after unrelated invalidate: got %d, want 2", n)
+	}
+}
+
+// TestCallTool_SignsContextTokenPerRequest pins the constraint that the
+// context token is minted inside the per-request header function, not once
+// per MCP session: one tool call spans several HTTP requests (start,
+// initialize, tools/call), and a token minted at connect time could expire
+// before a slow call finishes.
+func TestCallTool_SignsContextTokenPerRequest(t *testing.T) {
+	f := newFixture(t)
+	c := New(nil)
+
+	var seq int
+	var mu sync.Mutex
+	token := TokenFunc(func(ctx context.Context) string {
+		mu.Lock()
+		defer mu.Unlock()
+		seq++
+		return "tok-" + string(rune('0'+seq))
+	})
+
+	res, err := c.CallTool(context.Background(), f.target(), CallOptions{
+		Credential:   "ainselp_secret",
+		ContextToken: token,
+	}, "search", map[string]any{"query": "q"})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("tool result is an error")
+	}
+
+	if seq < 2 {
+		t.Fatalf("token function called %d times, want at least 2 (one per HTTP request)", seq)
+	}
+	// Every AInsel-stamped request carried the token that was fresh for it
+	// (the transport's own session teardown may omit headers entirely).
+	for _, r := range f.byMethod("") {
+		if r.header.Get("X-Ainsel-Plugin-Id") == "" {
+			continue
+		}
+		if r.header.Get("X-Ainsel-Context-Token") == "" {
+			t.Fatalf("a request reached the plugin without a context token: %+v", r)
+		}
+	}
+	calls := f.byMethod("tools/call")
+	if len(calls) != 1 {
+		t.Fatalf("tools/call requests: got %d, want 1", len(calls))
+	}
+	tok := calls[0].header.Get("X-Ainsel-Context-Token")
+	if tok == "" || !strings.HasPrefix(tok, "tok-") {
+		t.Fatalf("tools/call token = %q, want a per-request token", tok)
+	}
+	// The tools/call token is not the one minted for the first request: the
+	// closure signed again per request.
+	first := f.byMethod("")[0].header.Get("X-Ainsel-Context-Token")
+	if tok == first {
+		t.Fatalf("token was not re-signed per request: both %q", tok)
+	}
+}
+
+// TestCallTool_NilTokenFuncSendsNoHeader keeps the background behaviour: no
+// token supplier means no header, not an empty one.
+func TestCallTool_NilTokenFuncSendsNoHeader(t *testing.T) {
+	f := newFixture(t)
+	c := New(nil)
+	if _, err := c.CallTool(context.Background(), f.target(), CallOptions{Credential: "ainselp_secret"}, "search", map[string]any{"query": "q"}); err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	for _, r := range f.requests {
+		if h := r.header.Get("X-Ainsel-Context-Token"); h != "" {
+			t.Fatalf("request carried %q without a token supplier", h)
+		}
 	}
 }

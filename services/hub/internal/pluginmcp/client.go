@@ -16,6 +16,8 @@ import (
 	mcpclient "github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/client/transport"
 	"github.com/mark3labs/mcp-go/mcp"
+
+	"github.com/ainsel-project/ainsel/services/hub/internal/pluginctx"
 )
 
 // toolsCacheTTL is how long a successful tools/list result stays fresh.
@@ -35,15 +37,23 @@ type Target struct {
 	ManifestVersion string
 }
 
+// TokenFunc mints a fresh X-Ainsel-Context-Token for one HTTP request. The
+// client calls it inside the per-request header function, never once per MCP
+// session: a session can outlive a 60-second token, and a slow tool call
+// makes several requests. An empty return omits the header.
+type TokenFunc func(ctx context.Context) string
+
 // CallOptions carries the per-call credentials for a plugin tool call.
 // Context is the already-encoded X-Ainsel-Context value (base64 raw-URL JSON,
 // the wire format the console proxy stamps); it is set on calls made on
 // behalf of an authenticated user and left empty on background calls, which
-// must not carry a caller context.
+// must not carry a caller context. ContextToken, when set, is the signed
+// companion stamped on every HTTP request.
 type CallOptions struct {
 	Credential   string
 	InvocationID string
 	Context      string
+	ContextToken TokenFunc
 }
 
 // cacheEntry is one cached tools/list result.
@@ -77,7 +87,7 @@ func New(httpClient *http.Client) *Client {
 // ListTools returns the plugin's tools, from cache when fresh. The result is
 // cached for toolsCacheTTL keyed by plugin id + manifest version; a failed
 // list is not cached.
-func (c *Client) ListTools(ctx context.Context, t Target, credential string) ([]mcp.Tool, error) {
+func (c *Client) ListTools(ctx context.Context, t Target, credential string, token TokenFunc) ([]mcp.Tool, error) {
 	key := t.PluginID + "|" + t.ManifestVersion
 
 	c.mu.Lock()
@@ -87,7 +97,7 @@ func (c *Client) ListTools(ctx context.Context, t Target, credential string) ([]
 		return entry.tools, nil
 	}
 
-	cl, err := c.connect(ctx, t, credential, "", "")
+	cl, err := c.connect(ctx, t, credential, "", "", token)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +117,7 @@ func (c *Client) ListTools(ctx context.Context, t Target, credential string) ([]
 // CallTool invokes a tool on the plugin. A tool-level error comes back inside
 // the result with IsError set, not as an error.
 func (c *Client) CallTool(ctx context.Context, t Target, opts CallOptions, name string, args map[string]any) (*mcp.CallToolResult, error) {
-	cl, err := c.connect(ctx, t, opts.Credential, opts.InvocationID, opts.Context)
+	cl, err := c.connect(ctx, t, opts.Credential, opts.InvocationID, opts.Context, opts.ContextToken)
 	if err != nil {
 		return nil, err
 	}
@@ -137,10 +147,10 @@ func (c *Client) Invalidate(pluginID string) {
 // connect opens a fresh MCP session against the plugin endpoint: start the
 // transport and perform the initialize handshake. On success the caller owns
 // the returned client and must Close it.
-func (c *Client) connect(ctx context.Context, t Target, credential, invocationID, callerContext string) (*mcpclient.Client, error) {
+func (c *Client) connect(ctx context.Context, t Target, credential, invocationID, callerContext string, token TokenFunc) (*mcpclient.Client, error) {
 	url := "http://" + t.Endpoint + t.Path
 
-	headers := func(context.Context) map[string]string {
+	headers := func(ctx context.Context) map[string]string {
 		h := map[string]string{
 			"X-Ainsel-Plugin-Id":  t.PluginID,
 			"X-Ainsel-Credential": credential,
@@ -150,6 +160,14 @@ func (c *Client) connect(ctx context.Context, t Target, credential, invocationID
 		}
 		if callerContext != "" {
 			h["X-Ainsel-Context"] = callerContext
+		}
+		if token != nil {
+			// Signed per HTTP request: one MCP operation can span several
+			// requests, and a token minted at connect time could expire
+			// mid-call.
+			if tok := token(ctx); tok != "" {
+				h[pluginctx.HeaderContextToken] = tok
+			}
 		}
 		return h
 	}
