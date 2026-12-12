@@ -191,6 +191,9 @@ type Server struct {
 	// handlers_observability.go, which decides between the two sources.
 	telemetry *telemetry.Store
 
+	// tokenRawRetention is how far back task_conversations rows still exist;
+	// token windows older than it are answered from token_rollups (#417).
+	tokenRawRetention time.Duration
 	// metricsSource pins which backend answers the event metric panels, from
 	// HUB_METRICS_SOURCE. Empty means the default: the hub's own records, with
 	// Prometheus behind them. See SetMetricsSource.
@@ -307,6 +310,11 @@ type Deps struct {
 	// MetricsSource pins which backend answers the event metric panels, from
 	// HUB_METRICS_SOURCE. Empty means the default (the hub's own records).
 	MetricsSource string
+	// TokenRawRetention is how far back task_conversations rows still exist
+	// (the configured conversation retention, issue #417). The token endpoints
+	// answer windows older than it from token_rollups and windows inside it
+	// from the raw rows. Zero applies tasklogs.ConversationRetention.
+	TokenRawRetention time.Duration
 	// RateLimitRPS / RateLimitBurst configure the per-IP limiter. RPS <= 0
 	// disables it.
 	RateLimitRPS   float64
@@ -493,6 +501,7 @@ func New(deps Deps) (*Server, error) {
 		agentMCPEnabled:        deps.AgentMCPEnabled,
 		wsAllowedOrigins:       deps.WSAllowedOrigins,
 		metricsSource:          deps.MetricsSource,
+		tokenRawRetention:      deps.TokenRawRetention,
 		userInfoURL:            deps.UserInfoURL,
 		passwordPolicy:         deps.PasswordPolicy,
 		defaultGroupID:         deps.DefaultGroupID,
@@ -504,6 +513,10 @@ func New(deps Deps) (*Server, error) {
 	s.taskStartTimeout = deps.TaskStartTimeout
 	if s.taskStartTimeout == 0 {
 		s.taskStartTimeout = DefaultTaskStartTimeout
+	}
+	s.tokenRawRetention = deps.TokenRawRetention
+	if s.tokenRawRetention <= 0 {
+		s.tokenRawRetention = tasklogs.ConversationRetention
 	}
 	s.llmCheckTimeout = llmCheckDefaultTimeout
 	if len(deps.LocalAuthSecret) > 0 {
