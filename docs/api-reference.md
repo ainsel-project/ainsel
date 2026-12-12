@@ -2153,6 +2153,8 @@ Token totals over the requested window with previous-period comparison (`previou
 
 **Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d` (default `24h`), or an explicit window `from=<RFC 3339>&to=<RFC 3339>` (both required, `from` before `to`; wins over `range`). A window that reaches past the raw conversation retention (`task_conversations`, 7 days by default — see [issue #417](https://github.com/ainsel-project/ainsel/issues/417) and `HUB_TOKEN_ROLLUP_RETENTION_DAYS`) is answered from the daily `token_rollups` table for the completed days and the raw rows for the rest, so the tile still reports history the raw rows no longer hold.
 
+**Window granularity on the records path.** Days fully before the raw retention are answered from the daily `token_rollups` table, which has whole-UTC-day grain. A `from` that falls mid-day on such a day is therefore floored to midnight: the rollup half can include hours before `from`, so a `from`/`to` window overlapping pruned territory is approximate at its start edge by up to one day. Windows entirely inside the raw retention are exact.
+
 **Response:** `200 OK`
 ```json
 {
@@ -2209,7 +2211,7 @@ series carries no `cacheReported`/`costReported` flag — a bucket of
 unreported-cache traffic is indistinguishable from a bucket of genuine usage
 and is deliberately drawn as a real value.
 
-**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d` (default `24h`), or an explicit window `from`/`to` as on `tokens/summary`. Days past the raw conversation retention come from the `token_rollups` table; the current day always comes from the raw rows.
+**Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d` (default `24h`), or an explicit window `from`/`to` as on `tokens/summary`. Days past the raw conversation retention come from the `token_rollups` table; the current day always comes from the raw rows. Sub-24h stepping (the 30-minute buckets) reads raw rows only, so it is available only inside the raw retention; a sub-day step over a pruned window answers dense zeros. Day-granularity buckets also carry the start-edge day-flooring described on `tokens/summary`.
 
 **Response:** `200 OK`
 ```json

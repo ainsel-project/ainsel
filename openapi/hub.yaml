@@ -3446,7 +3446,10 @@ components:
       in: query
       description: >-
         Explicit window start (RFC 3339). With `to` it wins over `range`; giving
-        only one of the two is 400.
+        only one of the two is 400. On the records path, days fully before the
+        raw retention are answered from whole-day rollups: a `from` mid-day on
+        such a day is floored to midnight, so the window can include hours
+        before `from`. Windows inside the raw retention are exact.
       schema: { type: string, format: date-time }
     tokenToParam:
       name: to
