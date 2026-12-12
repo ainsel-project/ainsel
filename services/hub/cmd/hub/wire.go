@@ -409,6 +409,24 @@ func envOrDefault(key, defaultVal string) string {
 	return defaultVal
 }
 
+// envIntNonNegative returns the env var value as an int >= 0 or the default.
+// Unlike envIntOrDefault, 0 is a valid value: the retention levers encode
+// "keep forever" / "prune everything" as 0 (issue #417), so rejecting it
+// would make the documented semantics unreachable. Negative values and
+// unparseable input still fall back to the default.
+func envIntNonNegative(key string, defaultVal int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return defaultVal
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		slog.Warn("invalid non-negative integer env var, using default", "key", key, "value", v, "default", defaultVal)
+		return defaultVal
+	}
+	return n
+}
+
 // envIntOrDefault returns the env var value as a positive int or a default.
 func envIntOrDefault(key string, defaultVal int) int {
 	v := os.Getenv(key)

@@ -59,6 +59,14 @@ func main() {
 		connectorCfg:           api.LoadConnectorConfig(),
 		hubAllowInsecureNoAuth: os.Getenv("HUB_ALLOW_INSECURE_NO_AUTH") == "true",
 		defaultAgentImage:      os.Getenv("HUB_DEFAULT_AGENT_IMAGE"),
+		// Retention levers (issue #417). The raw retentions default to the
+		// package constants they replace — today's 7-day behaviour — so the
+		// defaults stay in one place; 0 is a valid explicit value for all
+		// four (rollup 0 = keep forever), hence envIntNonNegative.
+		tokenRollupRetentionDays:  envIntNonNegative("HUB_TOKEN_ROLLUP_RETENTION_DAYS", 400),
+		conversationRetentionDays: envIntNonNegative("HUB_CONVERSATION_RETENTION_DAYS", int(tasklogs.ConversationRetention.Hours()/24)),
+		invocationRetentionDays:   envIntNonNegative("HUB_INVOCATION_RETENTION_DAYS", int(invocations.Retention.Hours()/24)),
+		taskLogRetentionDays:      envIntNonNegative("HUB_TASK_LOG_RETENTION_DAYS", int(tasklogs.DefaultRetention.Hours()/24)),
 	}
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -162,39 +170,65 @@ func main() {
 		return runSkillsDelivery(ctx, c)
 	}))
 
-	// Periodic task log pruning (hourly, non-fatal).
+	// Periodic task log pruning (hourly, non-fatal). The token rollup runs
+	// first and conversation pruning waits on it (issue #417): the rollup is
+	// what keeps a day's token totals alive after its conversation rows are
+	// deleted, so a sweep that fails to roll up must not prune — the next
+	// hour's sweep retries, and the raw retention's slack absorbs the miss.
+	// The rollup step also runs once at startup so an upgrade does not leave
+	// the completed days before the first tick unrolled.
 	g.Go(runUntilCanceled(ctx, func(ctx context.Context) error {
+		taskRetention := time.Duration(cfg.taskLogRetentionDays) * 24 * time.Hour
+		conversationRetention := time.Duration(cfg.conversationRetentionDays) * 24 * time.Hour
+		invocationRetention := time.Duration(cfg.invocationRetentionDays) * 24 * time.Hour
 		ticker := time.NewTicker(1 * time.Hour)
 		defer ticker.Stop()
 		for {
-			select {
-			case <-ctx.Done():
+			if err := runTokenRollupSweep(ctx, c.taskLogStore, cfg.tokenRollupRetentionDays); err != nil {
+				slog.Error("token rollup failed", "error", err)
+				// Ordering invariant (issue #417): conversations may only be
+				// pruned after the completed days are rolled up, or a day
+				// can age out unrolled. Skip this round's prune; the next
+				// sweep retries.
+				if !waitOrDone(ctx, ticker.C) {
+					return ctx.Err()
+				}
+				continue
+			}
+			n, err := c.taskLogStore.Prune(ctx, taskRetention)
+			if err != nil {
+				slog.Error("task log prune failed", "error", err)
+			} else if n > 0 {
+				slog.Info("pruned old task log entries", "count", n)
+			}
+			cn, err := c.taskLogStore.PruneConversations(ctx, conversationRetention)
+			if err != nil {
+				slog.Error("conversation prune failed", "error", err)
+			} else if cn > 0 {
+				slog.Info("pruned old conversation messages", "count", cn)
+			}
+			if cfg.tokenRollupRetentionDays > 0 {
+				rn, err := c.taskLogStore.PruneTokenRollups(ctx, cfg.tokenRollupRetentionDays)
+				if err != nil {
+					slog.Error("token rollup prune failed", "error", err)
+				} else if rn > 0 {
+					slog.Info("pruned old token rollups", "count", rn)
+				}
+			}
+			inv, err := c.invStore.Prune(ctx, invocationRetention)
+			if err != nil {
+				slog.Error("invocation prune failed", "error", err)
+			} else if inv > 0 {
+				slog.Info("pruned old invocations", "count", inv)
+			}
+			si, err := c.signInStore.Prune(ctx, time.Now().Add(-signin.Retention))
+			if err != nil {
+				slog.Error("sign-in session prune failed", "error", err)
+			} else if si > 0 {
+				slog.Info("pruned old sign-in sessions", "count", si)
+			}
+			if !waitOrDone(ctx, ticker.C) {
 				return ctx.Err()
-			case <-ticker.C:
-				n, err := c.taskLogStore.Prune(ctx, tasklogs.DefaultRetention)
-				if err != nil {
-					slog.Error("task log prune failed", "error", err)
-				} else if n > 0 {
-					slog.Info("pruned old task log entries", "count", n)
-				}
-				cn, err := c.taskLogStore.PruneConversations(ctx, tasklogs.ConversationRetention)
-				if err != nil {
-					slog.Error("conversation prune failed", "error", err)
-				} else if cn > 0 {
-					slog.Info("pruned old conversation messages", "count", cn)
-				}
-				inv, err := c.invStore.Prune(ctx, invocations.Retention)
-				if err != nil {
-					slog.Error("invocation prune failed", "error", err)
-				} else if inv > 0 {
-					slog.Info("pruned old invocations", "count", inv)
-				}
-				si, err := c.signInStore.Prune(ctx, time.Now().Add(-signin.Retention))
-				if err != nil {
-					slog.Error("sign-in session prune failed", "error", err)
-				} else if si > 0 {
-					slog.Info("pruned old sign-in sessions", "count", si)
-				}
 			}
 		}
 	}))
@@ -300,4 +334,43 @@ func main() {
 		os.Exit(1)
 	}
 	slog.Info("hub stopped")
+}
+
+// runTokenRollupSweep folds every complete UTC day still within the rollup
+// retention into token_rollups (idempotent per day — see
+// tasklogs.Store.RollupTokenDays). retentionDays <= 0 rolls up the whole
+// retained history, which pairs with the prune step skipping its delete at
+// 0: the aggregate table then keeps everything forever.
+func runTokenRollupSweep(ctx context.Context, store *tasklogs.Store, retentionDays int) error {
+	today := utcMidnight(time.Now())
+	fromDay := time.Time{}
+	if retentionDays > 0 {
+		// Bound the scan to days the rollup still keeps: older days are
+		// either already rolled or long pruned.
+		fromDay = today.AddDate(0, 0, -(retentionDays - 1))
+	}
+	n, err := store.RollupTokenDays(ctx, fromDay, today)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		slog.Info("rolled up token usage", "rows", n)
+	}
+	return nil
+}
+
+// utcMidnight truncates t to UTC midnight.
+func utcMidnight(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// waitOrDone blocks until the ticker fires or the context is done, returning
+// false when the context won.
+func waitOrDone(ctx context.Context, tickerC <-chan time.Time) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-tickerC:
+		return true
+	}
 }

@@ -249,3 +249,44 @@ func TestWireAuthPlanDefaultGroupID(t *testing.T) {
 		}
 	})
 }
+
+// TestEnvIntNonNegative covers the retention-lever parsing (issue #417): 0
+// is a valid explicit value (the rollup reads it as "keep forever"), while
+// negatives and unparseable input fall back to the default — the behaviour
+// envIntOrDefault has, minus the rejection of 0.
+func TestEnvIntNonNegative(t *testing.T) {
+	const key = "HUB_TEST_RETENTION_DAYS"
+
+	t.Run("default when unset or empty", func(t *testing.T) {
+		if got := envIntNonNegative(key, 7); got != 7 {
+			t.Errorf("unset: got %d, want 7", got)
+		}
+		t.Setenv(key, "")
+		if got := envIntNonNegative(key, 7); got != 7 {
+			t.Errorf("empty: got %d, want 7", got)
+		}
+	})
+
+	t.Run("zero is a valid value", func(t *testing.T) {
+		t.Setenv(key, "0")
+		if got := envIntNonNegative(key, 7); got != 0 {
+			t.Errorf("got %d, want 0", got)
+		}
+	})
+
+	t.Run("positive value", func(t *testing.T) {
+		t.Setenv(key, "400")
+		if got := envIntNonNegative(key, 7); got != 400 {
+			t.Errorf("got %d, want 400", got)
+		}
+	})
+
+	t.Run("negative and unparseable fall back to the default", func(t *testing.T) {
+		for _, v := range []string{"-1", "abc", "7.5"} {
+			t.Setenv(key, v)
+			if got := envIntNonNegative(key, 7); got != 7 {
+				t.Errorf("%q: got %d, want 7", v, got)
+			}
+		}
+	})
+}

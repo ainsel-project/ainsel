@@ -9,16 +9,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// DefaultRetention is how long log entries are kept before pruning.
+// DefaultRetention is how long log entries are kept before pruning — the
+// default for HUB_TASK_LOG_RETENTION_DAYS (issue #417 made the retention
+// configurable; the constant is the default, not the only value).
 const DefaultRetention = 7 * 24 * time.Hour
 
-// ConversationRetention is how long conversation messages are kept. It matches
-// task_logs' DefaultRetention and invocations.Retention: the records path backs
-// the observability ranges the console offers (up to 7d), and a transcript is
-// reached through its invocation record, so the three expire together or a range
-// the UI offers silently reports a partial window. Conversations are the
-// high-volume table, so this is the one that costs the most to widen — the prune
-// loop is unchanged and just deletes a wider window.
+// ConversationRetention is how long conversation messages are kept — the
+// default for HUB_CONVERSATION_RETENTION_DAYS (issue #417). It matches
+// task_logs' DefaultRetention and invocations.Retention: a transcript is
+// reached through its invocation record, so the three expire together or a
+// range the UI offers silently reports a partial window. Conversations are
+// the high-volume table, so this is the one that costs the most to widen —
+// and the reason the token rollup (token_rollups) exists: aggregate token
+// and cost history survives the raw rows at a fraction of the storage.
 const ConversationRetention = 7 * 24 * time.Hour
 
 // Store is the task_logs database layer.

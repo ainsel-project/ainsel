@@ -345,3 +345,218 @@ func TestAgentTokenUsageSince(t *testing.T) {
 		}
 	}
 }
+
+// --- token rollups (issue #417) -------------------------------------------------
+
+// seedConversation inserts a conversation row and stamps its created_at so
+// the rollup sweep can be exercised on a chosen UTC day.
+func seedConversation(t *testing.T, s *Store, m *ConversationMessage, at time.Time) {
+	t.Helper()
+	if err := s.InsertConversation(context.Background(), m); err != nil {
+		t.Fatalf("insert conversation: %v", err)
+	}
+	if _, err := s.pool.Exec(context.Background(),
+		`UPDATE task_conversations SET created_at = $1 WHERE id = $2`, at, m.ID); err != nil {
+		t.Fatalf("stamp created_at: %v", err)
+	}
+}
+
+func utcDayOf(daysFromToday int) time.Time {
+	now := time.Now().UTC()
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, daysFromToday)
+}
+
+// TestRollupTokenDays covers the acceptance criterion of issue #417: the
+// day's token and cost totals stay identical after that day's conversation
+// rows are pruned, the sweep is idempotent per day, and the #75 presence
+// semantics survive the rollup (all-NULL cost reads cost_reported false,
+// never a measured $0).
+func TestRollupTokenDays(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	suffix := time.Now().UnixNano()
+	agent := fmt.Sprintf("rollup-agent-%d", suffix)
+	day := utcDayOf(-3)
+	dayEnd := day.AddDate(0, 0, 1)
+
+	// A reported day: cache and cost present on the first row, absent on
+	// the second — the group must still read reported, like the raw queries.
+	seedConversation(t, s, &ConversationMessage{
+		AgentName: agent, InvocationID: "inv-r1", Role: "assistant", Content: "a", Model: "kimi",
+		Org: "acme", Repo: "acme/web", EventType: "pull_request.opened",
+		InputTokens: 100, OutputTokens: 10, CacheReadTokens: iptr(500), CacheWriteTokens: iptr(50), CostUSD: fptr(0.1),
+	}, day.Add(2*time.Hour))
+	seedConversation(t, s, &ConversationMessage{
+		AgentName: agent, InvocationID: "inv-r1", Role: "assistant", Content: "b", Model: "kimi",
+		Org: "acme", Repo: "acme/web", EventType: "pull_request.opened",
+		InputTokens: 20, OutputTokens: 5,
+	}, day.Add(5*time.Hour))
+
+	// An unreported day: every cost/cache figure NULL. Rolls up to
+	// cost_reported=false / cache_reported=false — not measured zeros.
+	unrep := fmt.Sprintf("rollup-unrep-%d", suffix)
+	seedConversation(t, s, &ConversationMessage{
+		AgentName: unrep, InvocationID: "inv-r2", Role: "assistant", Content: "c", Model: "gpt",
+		Org: "other", Repo: "other/api",
+		InputTokens: 7, OutputTokens: 3,
+	}, day.Add(9*time.Hour))
+
+	raw, err := s.TokenUsageSince(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("raw totals: %v", err)
+	}
+
+	n, err := s.RollupTokenDays(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("rollup: %v", err)
+	}
+	if n < 2 {
+		t.Fatalf("expected at least 2 rollup rows, got %d", n)
+	}
+	rolled, err := s.TokenUsageRollups(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("rollup totals: %v", err)
+	}
+	if rolled.InputTokens != raw.InputTokens || rolled.OutputTokens != raw.OutputTokens ||
+		rolled.CacheReadTokens != raw.CacheReadTokens || rolled.CacheWriteTokens != raw.CacheWriteTokens ||
+		rolled.CostUSD != raw.CostUSD || rolled.CacheReported != raw.CacheReported ||
+		rolled.CostReported != raw.CostReported {
+		t.Errorf("rollup totals diverge from raw:\n raw=%+v\nrolled=%+v", raw, rolled)
+	}
+	if !rolled.CacheReported || !rolled.CostReported {
+		t.Errorf("expected the reported day's presence to survive, got %+v", rolled)
+	}
+
+	// Idempotency: a re-run (restart, overlapping sweep) inserts nothing and
+	// changes nothing.
+	n2, err := s.RollupTokenDays(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("rollup re-run: %v", err)
+	}
+	if n2 != 0 {
+		t.Errorf("re-run must insert nothing, got %d rows", n2)
+	}
+	rolled2, err := s.TokenUsageRollups(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("rollup totals after re-run: %v", err)
+	}
+	if rolled2 != rolled {
+		t.Errorf("re-run changed the rollup:\n before=%+v\n after=%+v", rolled, rolled2)
+	}
+
+	// The per-subject rollup carries org and the invocation count.
+	subjects, err := s.TokenUsageBySubjectRollups(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("rollup by subject: %v", err)
+	}
+	var acme, other *TokenSubjectUsageRow
+	for i := range subjects {
+		if subjects[i].AgentName == agent {
+			acme = &subjects[i]
+		}
+		if subjects[i].AgentName == unrep {
+			other = &subjects[i]
+		}
+	}
+	if acme == nil || acme.Org != "acme" || acme.CostReported || acme.CacheReported {
+		t.Errorf("unexpected acme subject row: %+v (cost/cache must be unreported)", acme)
+	}
+	if other == nil || other.Org != "other" || other.CostReported || other.CacheReported {
+		t.Errorf("unexpected other subject row: %+v", other)
+	}
+	if other != nil && other.CostUSD != 0 {
+		t.Errorf("unreported cost must roll up to 0 with the flag false, got %v", other.CostUSD)
+	}
+	var invCount int64
+	if err := s.pool.QueryRow(ctx,
+		`SELECT invocations FROM token_rollups WHERE agent_name = $1 AND day = $2`, agent, day).
+		Scan(&invCount); err != nil {
+		t.Fatalf("read invocations count: %v", err)
+	}
+	if invCount != 1 {
+		t.Errorf("expected 1 distinct invocation for the agent day, got %d", invCount)
+	}
+
+	// The acceptance criterion: prune the day's conversation rows, the
+	// rollup-backed totals must be identical.
+	if _, err := s.pool.Exec(ctx, `DELETE FROM task_conversations WHERE agent_name = ANY($1)`, []string{agent, unrep}); err != nil {
+		t.Fatalf("prune conversations: %v", err)
+	}
+	after, err := s.TokenUsageSince(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("raw totals after prune: %v", err)
+	}
+	if after != (TokenUsageRow{}) {
+		t.Errorf("expected pruned raw window to be empty, got %+v", after)
+	}
+	afterRolled, err := s.TokenUsageRollups(ctx, day, dayEnd)
+	if err != nil {
+		t.Fatalf("rollup totals after prune: %v", err)
+	}
+	if afterRolled != rolled {
+		t.Errorf("rollup totals changed after prune:\n before=%+v\n after=%+v", rolled, afterRolled)
+	}
+}
+
+func TestRollupTokenDaysDailyBuckets(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	suffix := time.Now().UnixNano()
+	agent := fmt.Sprintf("rollup-bucket-%d", suffix)
+	day := utcDayOf(-2)
+
+	seedConversation(t, s, &ConversationMessage{
+		AgentName: agent, Role: "assistant", Content: "a", Model: "kimi",
+		InputTokens: 10, OutputTokens: 5, CacheReadTokens: iptr(100),
+	}, day.Add(time.Hour))
+
+	if _, err := s.RollupTokenDays(ctx, day, day.AddDate(0, 0, 1)); err != nil {
+		t.Fatalf("rollup: %v", err)
+	}
+	buckets, err := s.TokenUsageDailyRollups(ctx, day, day.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatalf("daily rollups: %v", err)
+	}
+	if len(buckets) != 1 || buckets[0].TotalTokens != 115 {
+		t.Fatalf("expected one bucket of 115 tokens, got %+v", buckets)
+	}
+	if !buckets[0].Day.Equal(day) {
+		t.Errorf("expected bucket day %v, got %v", day, buckets[0].Day)
+	}
+}
+
+func TestPruneTokenRollups(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	suffix := time.Now().UnixNano()
+	agent := fmt.Sprintf("rollup-prune-%d", suffix)
+	day := utcDayOf(-30)
+
+	seedConversation(t, s, &ConversationMessage{
+		AgentName: agent, Role: "assistant", Content: "a", Model: "kimi",
+		InputTokens: 1, OutputTokens: 1,
+	}, day.Add(time.Hour))
+	if _, err := s.RollupTokenDays(ctx, day, day.AddDate(0, 0, 1)); err != nil {
+		t.Fatalf("rollup: %v", err)
+	}
+
+	// 0 = keep forever: deletes nothing.
+	if n, err := s.PruneTokenRollups(ctx, 0); err != nil || n != 0 {
+		t.Fatalf("PruneTokenRollups(0) = %d, %v; want 0, nil", n, err)
+	}
+	// A retention that still covers the day deletes nothing.
+	if n, err := s.PruneTokenRollups(ctx, 60); err != nil || n != 0 {
+		t.Fatalf("PruneTokenRollups(60) = %d, %v; want 0, nil", n, err)
+	}
+	// A retention shorter than the day's age deletes it.
+	if n, err := s.PruneTokenRollups(ctx, 7); err != nil || n < 1 {
+		t.Fatalf("PruneTokenRollups(7) = %d, %v; want >= 1, nil", n, err)
+	}
+	rows, err := s.TokenUsageRollups(ctx, day, day.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatalf("rollup totals after prune: %v", err)
+	}
+	if rows != (TokenUsageRow{}) {
+		t.Errorf("expected the pruned day to be gone, got %+v", rows)
+	}
+}

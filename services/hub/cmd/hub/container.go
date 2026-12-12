@@ -124,6 +124,15 @@ type containerConfig struct {
 	// built-in "AInsel Standard (Pi)" AgentImage points at. The chart sets it
 	// to the release's own Pi runtime; empty disables seeding (issue #88).
 	defaultAgentImage string
+	// Token/cost retention levers (issue #417), in days. The raw retentions
+	// default to today's 7-day behaviour; tokenRollupRetentionDays defaults
+	// to 400 and 0 means the rollup table is never pruned. All four accept
+	// 0 as an explicit value, so they parse with envIntNonNegative, not
+	// envIntOrDefault.
+	tokenRollupRetentionDays  int
+	conversationRetentionDays int
+	invocationRetentionDays   int
+	taskLogRetentionDays      int
 }
 
 // newContainer constructs all hub resources in dependency order.

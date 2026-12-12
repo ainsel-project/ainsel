@@ -329,6 +329,18 @@ hub:
   authEvents:
     retentionDays: 90
     maxRows: 100000
+  # Token/cost history retention (issue #417). The hub folds each complete
+  # UTC day's token usage and cost into a daily rollup before it prunes the
+  # conversation rows, so cost history outlives the high-volume raw table.
+  # The raw retentions default to the hub's previous 7-day behaviour; widen
+  # them only deliberately — task_conversations is one row per message and
+  # carries message content. tokenRollupDays: 0 keeps the rollup forever;
+  # a raw retention of 0 prunes that table on every sweep.
+  retention:
+    tokenRollupDays: 400
+    conversationDays: 7
+    invocationDays: 7
+    taskLogDays: 7
   extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []

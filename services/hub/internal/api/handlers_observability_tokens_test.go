@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/ainsel-project/ainsel/services/hub/internal/invocations"
 	"github.com/ainsel-project/ainsel/services/hub/internal/prometheus"
@@ -334,12 +335,35 @@ func TestTokensTimeseries_RejectsUnsupportedRange(t *testing.T) {
 	defer srv.Close()
 	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/timeseries?range=7d", nil)
+	// 7d is accepted since the rollup landed (issue #417); a range outside
+	// the token range set is still a 400.
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/timeseries?range=14d", nil)
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 for 7d range, got %d: %s", rec.Code, rec.Body.String())
+		t.Fatalf("expected 400 for 14d range, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestTokensTimeseries_LongRangesStepByDay(t *testing.T) {
+	srv := fakePromServer(t, func(string, url.Values) interface{} { return matrixResponse(nil) })
+	defer srv.Close()
+	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/timeseries?range=30d", nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var body TokensTimeseries
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Step != (24 * time.Hour).String() {
+		t.Errorf("expected 24h step for a 30d range, got %q", body.Step)
 	}
 }
 

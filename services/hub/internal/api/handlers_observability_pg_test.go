@@ -1007,3 +1007,89 @@ func TestObservability_AgentsCacheIsSourceScoped(t *testing.T) {
 		t.Errorf("expected the Prometheus figures, got %+v", pinned.Agents)
 	}
 }
+
+// --- token rollup: long windows and groupBy (issue #417) -----------------------
+
+// TestTokensBySubject_RollupBackedThirtyDayWindowGroupByOrg is the issue's
+// literal acceptance case: on an install with the default raw retention,
+// tokens/by-subject?from=…&to=…&groupBy=org answers a 30-day window per
+// first subject segment (org) — after the underlying conversation rows for
+// the window's days have been pruned, the totals come from token_rollups.
+func TestTokensBySubject_RollupBackedThirtyDayWindowGroupByOrg(t *testing.T) {
+	s, pool := obsDBServer(t, "/api/v1/observability/metrics/tokens/by-subject")
+	ctx := context.Background()
+
+	now := time.Now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	day := today.AddDate(0, 0, -20)
+
+	seed := func(agent, org, repo string, input int, cache *int, cost *float64) {
+		m := &tasklogs.ConversationMessage{
+			AgentName: agent, InvocationID: "inv-" + agent, Role: "assistant", Content: "x",
+			Model: "m", Org: org, Repo: repo, EventType: "pr",
+			InputTokens: input, CacheReadTokens: cache, CostUSD: cost,
+		}
+		if err := s.taskLogs.InsertConversation(ctx, m); err != nil {
+			t.Fatalf("insert conversation: %v", err)
+		}
+		if _, err := pool.Exec(ctx, `UPDATE task_conversations SET created_at = $1 WHERE id = $2`,
+			day.Add(3*time.Hour), m.ID); err != nil {
+			t.Fatalf("stamp created_at: %v", err)
+		}
+	}
+	cost := 0.25
+	cache := 1000
+	seed("agent-a", "acme", "acme/web", 100, &cache, &cost)
+	seed("agent-b", "acme", "acme/api", 50, nil, nil)
+	seed("agent-c", "other", "other/x", 10, nil, nil)
+
+	// The sweep rolls the day up; then the raw rows age out, exactly as the
+	// retention loop would.
+	if _, err := s.taskLogs.RollupTokenDays(ctx, day, day.AddDate(0, 0, 1)); err != nil {
+		t.Fatalf("rollup: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM task_conversations`); err != nil {
+		t.Fatalf("prune conversations: %v", err)
+	}
+
+	q := url.Values{
+		"from":    []string{today.AddDate(0, 0, -30).Format(time.RFC3339)},
+		"to":      []string{now.Format(time.RFC3339)},
+		"groupBy": []string{"org"},
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject?"+q.Encode(), nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var body TokensBySubject
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Source != metricsSourcePostgres {
+		t.Errorf("expected the records path, got %q", body.Source)
+	}
+	totals := map[string]float64{}
+	costReported := map[string]bool{}
+	for _, row := range body.Rows {
+		totals[row.Org] = row.TotalTokens
+		costReported[row.Org] = costReported[row.Org] || row.CostReported
+	}
+	if len(body.Rows) != 2 {
+		t.Fatalf("expected 2 org buckets, got %+v", body.Rows)
+	}
+	// 100 input + 1000 cache reads for acme's first agent, 50 for the second.
+	if totals["acme"] != 1150 {
+		t.Errorf("acme bucket = %v, want 1150", totals["acme"])
+	}
+	if totals["other"] != 10 {
+		t.Errorf("other bucket = %v, want 10", totals["other"])
+	}
+	// Issue #75 end to end: only the agent that reported cost makes its
+	// bucket cost-reported; the other bucket stays "not reported".
+	if !costReported["acme"] {
+		t.Error("acme must read cost-reported")
+	}
+}

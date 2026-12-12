@@ -16,12 +16,14 @@ import (
 // invocation history endpoint exposes a capacity field.
 const DefaultCapacity = 1000
 
-// Retention is how long invocation records are kept before pruning. It is
+// Retention is how long invocation records are kept before pruning — the
+// default for HUB_INVOCATION_RETENTION_DAYS (issue #417). It is
 // deliberately aligned with tasklogs.ConversationRetention so an invocation
 // and its conversation transcript expire together: the UI reaches a
 // transcript only through its invocation record, so a conversation that
 // outlives its invocation would be unreachable — widening one without the
-// other would buy nothing.
+// other would buy nothing. Widening one alone only affects drill-down
+// links, never the token aggregates: those live in token_rollups.
 const Retention = 7 * 24 * time.Hour
 
 // Store is the persistence contract for invocation history.
