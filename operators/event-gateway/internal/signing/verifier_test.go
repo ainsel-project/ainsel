@@ -17,12 +17,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/types"
 	"github.com/sigstore/cosign/v3/pkg/cosign"
 	"github.com/sigstore/cosign/v3/pkg/cosign/bundle"
 	"github.com/sigstore/cosign/v3/pkg/oci"
+	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore/pkg/cryptoutils"
 )
 
@@ -176,7 +178,7 @@ func TestVerifierTwoKeysSecondMatches(t *testing.T) {
 		Keys:             []string{key1, key2},
 	}
 
-	verifier, err := NewCosignVerifier(p)
+	verifier, err := NewCosignVerifier(p, nil)
 	if err != nil {
 		t.Fatalf("NewCosignVerifier: %v", err)
 	}
@@ -229,7 +231,7 @@ func TestVerifierKeylessWithRegExp(t *testing.T) {
 		}},
 	}
 
-	verifier, err := NewCosignVerifier(p)
+	verifier, err := NewCosignVerifier(p, nil)
 	if err != nil {
 		t.Fatalf("NewCosignVerifier: %v", err)
 	}
@@ -292,7 +294,7 @@ func TestVerifierNoMatchingSignaturesError(t *testing.T) {
 		}},
 	}
 
-	verifier, err := NewCosignVerifier(p)
+	verifier, err := NewCosignVerifier(p, nil)
 	if err != nil {
 		t.Fatalf("NewCosignVerifier: %v", err)
 	}
@@ -325,7 +327,7 @@ func TestVerifierNetworkError(t *testing.T) {
 		Keys:             []string{key},
 	}
 
-	verifier, err := NewCosignVerifier(p)
+	verifier, err := NewCosignVerifier(p, nil)
 	if err != nil {
 		t.Fatalf("NewCosignVerifier: %v", err)
 	}
@@ -353,7 +355,7 @@ func TestVerifierEmptyPolicy(t *testing.T) {
 	// Empty policy should never call verifyImage.
 	p := &Policy{}
 
-	verifier, err := NewCosignVerifier(p)
+	verifier, err := NewCosignVerifier(p, nil)
 	if err != nil {
 		t.Fatalf("NewCosignVerifier: %v", err)
 	}
@@ -399,7 +401,7 @@ func TestVerifierKeylessMultipleIdentities(t *testing.T) {
 		},
 	}
 
-	verifier, err := NewCosignVerifier(p)
+	verifier, err := NewCosignVerifier(p, nil)
 	if err != nil {
 		t.Fatalf("NewCosignVerifier: %v", err)
 	}
@@ -467,8 +469,94 @@ func TestNewCosignVerifierTrustedRootFileMissing(t *testing.T) {
 		TrustedRootFile:  "/nonexistent/trusted-root.json",
 	}
 
-	_, err := NewCosignVerifier(p)
+	_, err := NewCosignVerifier(p, nil)
 	if err == nil {
 		t.Fatal("NewCosignVerifier error = nil, want error for missing file")
 	}
+}
+
+func TestNewCosignVerifierRegistryKeychain(t *testing.T) {
+	p := &Policy{
+		RequireSignature: true,
+		Keys:             []string{},
+	}
+
+	// Without a keychain the verifier keeps the anonymous registry options.
+	v, err := NewCosignVerifier(p, nil)
+	if err != nil {
+		t.Fatalf("NewCosignVerifier: %v", err)
+	}
+	cv := v.(*cosignVerifier)
+	if cv.registryOpts != nil {
+		t.Error("registryOpts set without a keychain; want nil (anonymous)")
+	}
+
+	// With a keychain the registry options are populated so private registries
+	// can be read during verification.
+	kc := authn.NewKeychainFromHelper(testHelper{})
+	v, err = NewCosignVerifier(p, kc)
+	if err != nil {
+		t.Fatalf("NewCosignVerifier: %v", err)
+	}
+	cv = v.(*cosignVerifier)
+	if len(cv.registryOpts) == 0 {
+		t.Fatal("registryOpts empty with a keychain; want populated registry client options")
+	}
+
+	// The options must reach CheckOpts in both the key and keyless paths.
+	called := false
+	keyed := &Policy{RequireSignature: true, Keys: []string{testPublicKeyPEM(t)}}
+	cv2 := mustVerifier(t, keyed, kc)
+	cv2.verifyImage = func(ctx context.Context, ref name.Reference, co *cosign.CheckOpts) ([]oci.Signature, bool, error) {
+		if len(co.RegistryClientOpts) == 0 {
+			t.Error("CheckOpts.RegistryClientOpts empty; want the keychain-backed options")
+		}
+		called = true
+		return nil, false, fmt.Errorf("no matching signatures: test")
+	}
+	if _, err := cv2.Verify(context.Background(), "registry.example.com/plugin:tag"); err != nil && !isNoSignaturesError(err) {
+		t.Fatalf("Verify: %v", err)
+	}
+	if !called {
+		t.Error("verifyImage never called for key-based path")
+	}
+
+	called = false
+	keyless := &Policy{RequireSignature: true, Keyless: []KeylessIdentity{{Issuer: "https://issuer.example", Subject: "me@example.com"}}}
+	cv3 := mustVerifier(t, keyless, kc)
+	// Stub the trusted root so the keyless path does not fetch public good TUF.
+	cv3.trustedRoot = &root.BaseTrustedMaterial{}
+	cv3.verifyImage = func(ctx context.Context, ref name.Reference, co *cosign.CheckOpts) ([]oci.Signature, bool, error) {
+		if len(co.RegistryClientOpts) == 0 {
+			t.Error("CheckOpts.RegistryClientOpts empty on keyless path; want the keychain-backed options")
+		}
+		called = true
+		return nil, false, fmt.Errorf("no matching signatures: test")
+	}
+	if _, err := cv3.Verify(context.Background(), "registry.example.com/plugin:tag"); err != nil && !isNoSignaturesError(err) {
+		t.Fatalf("Verify: %v", err)
+	}
+	if !called {
+		t.Error("verifyImage never called for keyless path")
+	}
+}
+
+func mustVerifier(t *testing.T, p *Policy, kc authn.Keychain) *cosignVerifier {
+	t.Helper()
+	v, err := NewCosignVerifier(p, kc)
+	if err != nil {
+		t.Fatalf("NewCosignVerifier: %v", err)
+	}
+	cv, ok := v.(*cosignVerifier)
+	if !ok {
+		t.Fatalf("verifier is not *cosignVerifier: %T", v)
+	}
+	return cv
+}
+
+// testHelper is a docker-credential-helper stub for authn.NewKeychainFromHelper.
+type testHelper struct{}
+
+func (testHelper) Get(serverURL string) (string, string, error) {
+	return "user", "pass", nil
 }

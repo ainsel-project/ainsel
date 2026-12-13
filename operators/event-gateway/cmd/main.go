@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -13,6 +15,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
+	"k8s.io/client-go/kubernetes"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
@@ -21,6 +24,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
+
+	"github.com/google/go-containerregistry/pkg/authn"
+	"github.com/google/go-containerregistry/pkg/authn/k8schain"
+	k8sauth "github.com/google/go-containerregistry/pkg/authn/kubernetes"
 
 	"github.com/ainsel-project/ainsel/operators/event-gateway/internal/controller"
 	"github.com/ainsel-project/ainsel/operators/event-gateway/internal/signing"
@@ -101,11 +108,35 @@ func main() {
 			"hash", signingPolicy.Hash())
 	}
 
+	// Registry auth for signature verification (PLUGIN_REGISTRY_AUTH_SECRETS,
+	// rendered from plugins.signing.registryAuthSecrets): the named
+	// docker-server Secrets in the operator's namespace become a k8s keychain
+	// so signatures of images in private registries can be verified. Empty
+	// keeps verification anonymous, as before.
+	podNamespace := os.Getenv("POD_NAMESPACE")
+	var registryKeychain authn.Keychain
+	if secretNames := envList("PLUGIN_REGISTRY_AUTH_SECRETS"); len(secretNames) > 0 {
+		if podNamespace == "" {
+			setupLog.Error(fmt.Errorf("POD_NAMESPACE is not set"),
+				"PLUGIN_REGISTRY_AUTH_SECRETS is set but the operator cannot resolve it without a namespace; verifying anonymously")
+		} else {
+			kc, kcErr := buildRegistryKeychain(podNamespace, secretNames)
+			if kcErr != nil {
+				setupLog.Error(kcErr, "Failed to build registry auth keychain; verifying anonymously",
+					"secrets", strings.Join(secretNames, ","))
+			} else {
+				registryKeychain = kc
+				setupLog.Info("Registry auth keychain enabled for signature verification",
+					"namespace", podNamespace, "secrets", strings.Join(secretNames, ","))
+			}
+		}
+	}
+
 	// Create the verifier from the signing policy
 	var verifier signing.Verifier
 	var verifierErr error
 	if signingPolicy != nil {
-		verifier, verifierErr = signing.NewCosignVerifier(signingPolicy)
+		verifier, verifierErr = signing.NewCosignVerifier(signingPolicy, registryKeychain)
 		if verifierErr != nil {
 			setupLog.Error(verifierErr, "Failed to create cosign verifier; failing closed",
 				"path", pluginSigningPolicyPath)
@@ -181,7 +212,6 @@ func main() {
 	// POD_NAMESPACE is set (injected via the downward API in the Helm chart).
 	// Without this, the manager creates cluster-scoped informers which fail
 	// when the operator only has a namespaced Role (the default in the chart).
-	podNamespace := os.Getenv("POD_NAMESPACE")
 	if podNamespace == "" {
 		setupLog.Info("POD_NAMESPACE not set; operator will run cluster-wide. Set POD_NAMESPACE to restrict to a single namespace.")
 	}
@@ -280,4 +310,44 @@ func connectorImagePullPolicy() corev1.PullPolicy {
 		setupLog.Info("invalid CONNECTOR_IMAGE_PULL_POLICY, defaulting to IfNotPresent", "value", v)
 		return corev1.PullIfNotPresent
 	}
+}
+
+// envList splits a comma-separated environment variable into trimmed,
+// non-empty entries. Unset or empty yields nil.
+func envList(key string) []string {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return nil
+	}
+	var out []string
+	for _, part := range strings.Split(v, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// buildRegistryKeychain builds a go-containerregistry keychain from the named
+// docker-server Secrets (scoped to namespace) so registry reads during plugin
+// signature verification can authenticate. The operator's own ServiceAccount
+// is deliberately not consulted: the chart names the pull Secrets to use.
+func buildRegistryKeychain(namespace string, secretNames []string) (authn.Keychain, error) {
+	restConfig, err := ctrl.GetConfig()
+	if err != nil {
+		return nil, fmt.Errorf("load kubernetes config: %w", err)
+	}
+	clientset, err := kubernetes.NewForConfig(restConfig)
+	if err != nil {
+		return nil, fmt.Errorf("create kubernetes client: %w", err)
+	}
+	kc, err := k8schain.New(context.Background(), clientset, k8schain.Options{
+		Namespace:          namespace,
+		ImagePullSecrets:   secretNames,
+		ServiceAccountName: k8sauth.NoServiceAccount,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("build k8s keychain: %w", err)
+	}
+	return kc, nil
 }
