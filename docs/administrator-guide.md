@@ -464,6 +464,39 @@ spec:
 ]
 ```
 
+**Mention handle spellings.** An agent can be identified in a comment
+by more than one handle spelling: its internal handle
+(`@docs-helper`, what the filters above key on) and whatever login or
+alias the source platform shows or other authors tend to write (bot
+logins, display names, aliases). Trigger filters do no normalization
+between spellings — a mention written with a different spelling does
+not contain `@docs-helper`, so it sits `unmatched` and the agent never
+wakes (see [`troubleshooting.md`](troubleshooting.md#agent-not-triggering)).
+To accept every known form, replace each `contains` filter on the
+handle with a single `regex` that covers every spelling:
+
+```json
+{"field": "comment.body", "op": "regex", "value": "@(docs-helper|helper-bot)"}
+```
+
+Things to get right in that value:
+
+- **Escape regex metacharacters.** Logins and aliases can contain
+  them (`[`, `.`, …); an unescaped `[bot]`, for example, is a regex
+  character class and silently over- or under-matches. Escape them as
+  literal characters.
+- **Case sensitivity:** `regex` uses Go's RE2 engine, unanchored
+  (substring semantics, like `contains`) and case-sensitive. Add a
+  `(?i)` prefix if the source platform matches mentions
+  case-insensitively. An invalid pattern simply never matches — it
+  fails silently, so verify the filter against a real comment before
+  relying on it.
+- **Loop guard:** keep the sender allowlist on the trigger — an agent
+  quoting its own handle in a comment must not wake itself.
+- **Every trigger that keys on the handle:** apply the regex to each
+  relevant trigger (e.g. the comment *and* the review-comment
+  trigger), same as the `contains` version above.
+
 **What end users see:** When they write `@docs-helper how do I run
 the integration tests?`, a focused reply appears under the comment
 within a minute or two. Comments without the handle are ignored.
@@ -472,6 +505,9 @@ within a minute or two. Comments without the handle are ignored.
 
 - Replies when not mentioned → double-check the `contains` filter
   (case sensitive) and the handle string.
+- Silent on a mention → the comment spells the handle differently than
+  the filter matches; look for the `unmatched` activity line in the
+  hub logs and use the `regex` recipe above.
 - Answers off-topic → add a "stay on topic" line and list refusal
   topics.
 - Hallucinates doc links → require verification via the forgejo tool

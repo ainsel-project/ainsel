@@ -444,6 +444,10 @@ unknown operators are rejected with `400` on create/update, as is an empty
 that check — an unknown operator there simply never matches, silently
 disabling the filter.
 
+`regex` matches with Go's RE2 engine: unanchored (substring semantics, like
+`contains`) and case-sensitive. An invalid pattern never matches — it fails
+silently, with no validation error.
+
 Filters are combined with AND logic — all filters must match for the trigger to fire.
 
 ### Status
