@@ -26,7 +26,7 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list", "watch"]
-  # secrets: plugin credentials and the Signing Verifier's registry auth
+  # secrets: plugin credentials and the signing verifier's registry auth
   # keychain (plugins.signing.registryAuthSecrets -> PLUGIN_REGISTRY_AUTH_SECRETS,
   # read namespace-scoped via a k8s keychain).
   - apiGroups: [""]
