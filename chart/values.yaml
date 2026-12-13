@@ -224,6 +224,12 @@ plugins:
     keys: []
     keyless: []
     trustedRootFile: ""
+    # Names of docker-server Secrets in the release namespace that the event
+    # gateway operator reads registry credentials from when it verifies plugin
+    # signatures — e.g. the ghcr-pull secret a plugin image is pulled through.
+    # Without this the operator verifies anonymously and cannot see images in
+    # private registries. Empty keeps the anonymous behavior.
+    registryAuthSecrets: []
   # Secret name for plugin credentials (HUB_PLUGIN_CREDENTIAL_SECRET).
   # When empty, a Secret named "ainsel-plugin-credentials" is auto-generated.
   # Set this to use an existing Secret from your deployment environment.

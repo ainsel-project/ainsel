@@ -85,6 +85,10 @@ spec:
             {{- end }}
             - name: CONNECTOR_IMAGE_PULL_POLICY
               value: {{ .Values.eventGatewayOperator.connectorImagePullPolicy | default "IfNotPresent" | quote }}
+            {{- if .Values.plugins.signing.registryAuthSecrets }}
+            - name: PLUGIN_REGISTRY_AUTH_SECRETS
+              value: {{ join "," .Values.plugins.signing.registryAuthSecrets | quote }}
+            {{- end }}
             {{- with .Values.eventGatewayOperator.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
