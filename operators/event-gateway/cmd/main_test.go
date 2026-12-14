@@ -21,7 +21,9 @@ func TestEnvList(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			os.Unsetenv("PLUGIN_REGISTRY_AUTH_SECRETS")
+			if err := os.Unsetenv("PLUGIN_REGISTRY_AUTH_SECRETS"); err != nil {
+				t.Fatalf("unset env: %v", err)
+			}
 			if tt.set {
 				t.Setenv("PLUGIN_REGISTRY_AUTH_SECRETS", tt.value)
 			}
