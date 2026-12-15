@@ -395,3 +395,39 @@ func TestMCPServerTools_StaysAnonymousWhenTheRowAndImageSnapshotDisagree(t *test
 		t.Errorf("expected no Authorization header, got %q", got)
 	}
 }
+
+// The console preview of a registry row decodes the same tools/list answer the
+// refresh path does: a server advertising union-typed JSON Schema types must
+// list its tools rather than fail with 502. (#425)
+func TestMCPServerTools_ListsUnionTypedSchemas(t *testing.T) {
+	s := mcpTestServer(t)
+	ctx := t.Context()
+	url := unionSchemaMCPServer(t)
+
+	if err := s.mcp.Create(ctx, &mcpservers.MCPServer{
+		Name:        "union",
+		DisplayName: "Union",
+		URL:         url,
+	}); err != nil {
+		t.Fatalf("create row: %v", err)
+	}
+
+	status, body := do(t, s, http.MethodGet, "/api/v1/mcp-servers/union/tools", nil)
+
+	if status != http.StatusOK {
+		t.Fatalf("status: %d body: %s", status, string(body))
+	}
+	var out []struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatalf("decode: %v (%s)", err, string(body))
+	}
+	if len(out) != 1 || out[0].Name != "create_release" {
+		t.Fatalf("expected the union-typed tool, got %+v", out)
+	}
+	if out[0].Description != "Create a release" {
+		t.Errorf("description lost: %+v", out[0])
+	}
+}
