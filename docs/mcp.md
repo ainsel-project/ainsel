@@ -310,7 +310,7 @@ Env entries are `{name, value, secret?}`. The API never returns secret values (t
 | `get_mcp_server` | read | One MCP server entry: URL, transport, tool names, non-secret auth config. |
 | `create_mcp_server` | write | Register an MCP endpoint (`name`, `url`; optional `display_name`, `description`, `token_from_env`, `groupId`). Metadata only — it never deploys anything. |
 | `update_mcp_server` | write | Update a registry row (`display_name`, `description`, `url`, `token_from_env`). Omitted arguments are unchanged: the hub's update replaces the whole row, so the tool reads the row first and resends what you did not pass. `url` cannot be cleared; `description`/`token_from_env` clear on `""`. The row name cannot be renamed. |
-| `delete_mcp_server` | write | Delete a registry row by name. Final. Refused with 409 while an AgentImage still attaches the row (the 409 names the images) or while the row is externally managed. |
+| `delete_mcp_server` | write | Delete a registry row by name. Final. Refused with 409 while an AgentImage still attaches the row (the 409 names the images) or while the row is externally managed. Optional `force=true`: an admin caller may delete a plugin-owned row despite its stamp (hub-enforced, audited); other managers keep the 409. |
 
 A registry row is not inert metadata: agent pods dial the `url` directly, so it
 must be reachable from inside the cluster — a public-only or ingress-blocked URL
