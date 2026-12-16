@@ -1,10 +1,15 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"testing"
+	"time"
 
+	"github.com/ainsel-project/ainsel/services/hub/internal/auditevents"
+	"github.com/ainsel-project/ainsel/services/hub/internal/authz"
 	"github.com/ainsel-project/ainsel/services/hub/internal/dbtest"
 	"github.com/ainsel-project/ainsel/services/hub/internal/mcpservers"
 	agentv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
@@ -393,5 +398,198 @@ func TestMCPServerTools_StaysAnonymousWhenTheRowAndImageSnapshotDisagree(t *test
 	}
 	if got := seenAuth(); got != "" {
 		t.Errorf("expected no Authorization header, got %q", got)
+	}
+}
+
+// nonAdminCheckerStore answers as a console user who is not an admin. The MCP
+// row is mapped to a group the caller writes, so requireWrite passes and the
+// managed-row guard — not the access guard — is what the request must hit.
+type nonAdminCheckerStore struct{}
+
+func (nonAdminCheckerStore) GetUser(_ context.Context, id string) (*authz.User, error) {
+	return &authz.User{ID: id, IsAdmin: false}, nil
+}
+
+func (nonAdminCheckerStore) GetResourceGroup(_ context.Context, resourceType, resourceName string) (*authz.ResourceGroup, error) {
+	if resourceType != "mcp-server" {
+		return nil, authz.ErrNotFound
+	}
+	return &authz.ResourceGroup{
+		ResourceType: resourceType,
+		ResourceName: resourceName,
+		GroupID:      "g1",
+	}, nil
+}
+
+// asNonAdmin replaces the permissive checker with one whose caller is not an
+// admin but may write mcp-server rows through group g1.
+func asNonAdmin(t *testing.T, s *Server) {
+	t.Helper()
+	s.authzChecker = authz.NewChecker(nonAdminCheckerStore{}, authz.NewGroupCache(
+		func(string) (map[string]authz.GroupRole, error) {
+			return map[string]authz.GroupRole{"g1": authz.RoleWriter}, nil
+		}, time.Minute))
+}
+
+func forceDeleteAuditEvents(s *Server) []auditevents.Event {
+	rec, ok := s.authEvents.(*recordingAuditStore)
+	if !ok {
+		return nil
+	}
+	var out []auditevents.Event
+	for _, e := range rec.events {
+		if e.EventType == auditevents.TypeMCPServerForceDeleted {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// TestDeleteMCPServer_ForceAdminDeletesPluginRow is the issue #427 case: an
+// admin force-deletes a plugin-managed row whose plugin stopped managing it.
+// The delete succeeds and the audit trail names the actor and the row.
+func TestDeleteMCPServer_ForceAdminDeletesPluginRow(t *testing.T) {
+	s := mcpTestServer(t)
+	ctx := t.Context()
+	pluginManagedRow(t, s)
+
+	status, body := do(t, s, http.MethodDelete, "/api/v1/mcp-servers/plugin-mem0?force=true", nil)
+	if status != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d body=%s", status, string(body))
+	}
+	if got, err := s.mcp.Get(ctx, "plugin-mem0"); err != nil && !errors.Is(err, mcpservers.ErrNotFound) {
+		t.Fatalf("get after delete: %v", err)
+	} else if got != nil {
+		t.Errorf("row must be gone, still found managedBy=%q", got.ManagedBy)
+	}
+	events := forceDeleteAuditEvents(s)
+	if len(events) != 1 {
+		t.Fatalf("expected one force-delete audit event, got %d", len(events))
+	}
+	if events[0].Target != "plugin-mem0" {
+		t.Errorf("audit target: %q", events[0].Target)
+	}
+	if events[0].ActorSub != "test-admin" {
+		t.Errorf("audit actor: %q", events[0].ActorSub)
+	}
+	if events[0].Outcome != auditevents.OutcomeSuccess {
+		t.Errorf("audit outcome: %q", events[0].Outcome)
+	}
+}
+
+// TestDeleteMCPServer_ForceAdminDeletesStampedPluginRow covers the "plugin-<id>"
+// stamp (issue #190) alongside the bare legacy "plugin" marker: both are the
+// plugin-ownership guard force lifts.
+func TestDeleteMCPServer_ForceAdminDeletesStampedPluginRow(t *testing.T) {
+	s := mcpTestServer(t)
+	ctx := t.Context()
+	if err := s.mcp.Upsert(ctx, &mcpservers.MCPServer{
+		Name:      "forgejo-mcp-ai",
+		URL:       "http://forgejo/mcp",
+		ManagedBy: "plugin-forgejo",
+	}); err != nil {
+		t.Fatalf("seed stamped row: %v", err)
+	}
+
+	status, body := do(t, s, http.MethodDelete, "/api/v1/mcp-servers/forgejo-mcp-ai?force=true", nil)
+	if status != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d body=%s", status, string(body))
+	}
+	if got, err := s.mcp.Get(ctx, "forgejo-mcp-ai"); err != nil && !errors.Is(err, mcpservers.ErrNotFound) {
+		t.Fatalf("get after delete: %v", err)
+	} else if got != nil {
+		t.Error("row must be gone")
+	}
+	if events := forceDeleteAuditEvents(s); len(events) != 1 {
+		t.Errorf("expected one audit event, got %d", len(events))
+	}
+}
+
+// TestDeleteMCPServer_ForceNonAdmin409 pins that force is admin-only: a
+// non-admin caller gets the exact 409 the plain delete answers, and nothing is
+// recorded.
+func TestDeleteMCPServer_ForceNonAdmin409(t *testing.T) {
+	s := mcpTestServer(t)
+	asNonAdmin(t, s)
+	ctx := t.Context()
+	pluginManagedRow(t, s)
+
+	status, body := do(t, s, http.MethodDelete, "/api/v1/mcp-servers/plugin-mem0?force=true", nil)
+	if status != http.StatusConflict {
+		t.Fatalf("expected 409, got %d body=%s", status, string(body))
+	}
+	out := decodeSingleError(t, body)
+	if out["error"] != "managed by plugin mem0" {
+		t.Errorf("error must be the unchanged refusal wording, got %v", out["error"])
+	}
+	if got, err := s.mcp.Get(ctx, "plugin-mem0"); err != nil || got == nil {
+		t.Errorf("row must survive the refused delete: %v", err)
+	}
+	if events := forceDeleteAuditEvents(s); len(events) != 0 {
+		t.Errorf("no audit event on a refused force, got %d", len(events))
+	}
+}
+
+// TestDeleteMCPServer_ForceHelmRowStillRefused: force lifts only the
+// plugin-ownership guard. A helm-managed row keeps its refusal even for an
+// admin, and no audit event is recorded.
+func TestDeleteMCPServer_ForceHelmRowStillRefused(t *testing.T) {
+	s := mcpTestServer(t)
+	ctx := t.Context()
+	if err := s.mcp.Upsert(ctx, &mcpservers.MCPServer{
+		Name:      "seeded",
+		URL:       "http://seeded/mcp",
+		ManagedBy: mcpservers.ManagedByHelm,
+	}); err != nil {
+		t.Fatalf("seed helm row: %v", err)
+	}
+
+	status, body := do(t, s, http.MethodDelete, "/api/v1/mcp-servers/seeded?force=true", nil)
+	if status != http.StatusConflict {
+		t.Fatalf("expected 409, got %d body=%s", status, string(body))
+	}
+	out := decodeSingleError(t, body)
+	if out["error"] != "mcp server is managed by helm" {
+		t.Errorf("error: %v", out["error"])
+	}
+	if got, err := s.mcp.Get(ctx, "seeded"); err != nil || got == nil {
+		t.Errorf("row must survive the refused delete: %v", err)
+	}
+	if events := forceDeleteAuditEvents(s); len(events) != 0 {
+		t.Errorf("no audit event on a refused force, got %d", len(events))
+	}
+}
+
+// TestDeleteMCPServer_ForceKeepsAgentImageRefusal: force must not delete a row
+// an AgentImage still points at — the attachment refusal fires under force too.
+func TestDeleteMCPServer_ForceKeepsAgentImageRefusal(t *testing.T) {
+	s := mcpTestServer(t)
+	ctx := t.Context()
+	pluginManagedRow(t, s)
+	img := &agentv1alpha1.AgentImage{
+		ObjectMeta: metav1.ObjectMeta{Name: "img-force01", Namespace: "test-ns"},
+		Spec: agentv1alpha1.AgentImageSpec{
+			DisplayName: "Test Image",
+			ImageURL:    "ghcr.io/test/image:latest",
+			MCPServers:  []agentv1alpha1.AgentImageMCPServer{{Name: "plugin-mem0", URL: "http://hub"}},
+		},
+	}
+	if err := s.client.Create(ctx, img); err != nil {
+		t.Fatalf("create agent image: %v", err)
+	}
+
+	status, body := do(t, s, http.MethodDelete, "/api/v1/mcp-servers/plugin-mem0?force=true", nil)
+	if status != http.StatusConflict {
+		t.Fatalf("expected 409, got %d body=%s", status, string(body))
+	}
+	out := decodeSingleError(t, body)
+	if out["error"] != "mcp server referenced by agent image(s)" {
+		t.Errorf("error: %v", out["error"])
+	}
+	if got, err := s.mcp.Get(ctx, "plugin-mem0"); err != nil || got == nil {
+		t.Errorf("row must survive the refused delete: %v", err)
+	}
+	if events := forceDeleteAuditEvents(s); len(events) != 0 {
+		t.Errorf("no audit event on a refused force, got %d", len(events))
 	}
 }

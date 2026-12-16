@@ -49,8 +49,9 @@ export function updateMCPServer(name: string, body: MCPServerUpdateRequest) {
   })
 }
 
-export function deleteMCPServer(name: string) {
-  return request<void>(`/mcp-servers/${encodeURIComponent(name)}`, { method: 'DELETE' })
+export function deleteMCPServer(name: string, force = false) {
+  const query = force ? '?force=true' : ''
+  return request<void>(`/mcp-servers/${encodeURIComponent(name)}${query}`, { method: 'DELETE' })
 }
 
 export function useMCPServers() {
@@ -88,7 +89,8 @@ export function useUpdateMCPServer() {
 export function useDeleteMCPServer() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: deleteMCPServer,
+    mutationFn: ({ name, force }: { name: string; force?: boolean }) =>
+      deleteMCPServer(name, force),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['mcp-servers'] }),
   })
 }
