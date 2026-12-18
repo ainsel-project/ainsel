@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -43,7 +44,8 @@ type Verifier interface {
 //
 // keychain supplies registry credentials (e.g. a k8s keychain built from
 // docker-server Secrets) so signatures can be verified against images in
-// private registries. A nil keychain keeps verification anonymous.
+// private registries. A nil keychain (including a typed nil pointer) keeps
+// verification anonymous.
 func NewCosignVerifier(p *Policy, keychain authn.Keychain) (Verifier, error) {
 	var trustedRoot root.TrustedMaterial
 
@@ -61,7 +63,7 @@ func NewCosignVerifier(p *Policy, keychain authn.Keychain) (Verifier, error) {
 		trustedRoot: trustedRoot,
 		verifyImage: cosign.VerifyImageSignatures,
 	}
-	if keychain != nil {
+	if !isNilKeychain(keychain) {
 		// Give cosign's registry client the keychain so private registries
 		// (e.g. ghcr.io behind a pull secret) can be read during verification.
 		cv.registryOpts = []ociremote.Option{
@@ -69,6 +71,21 @@ func NewCosignVerifier(p *Policy, keychain authn.Keychain) (Verifier, error) {
 		}
 	}
 	return cv, nil
+}
+
+// isNilKeychain also recognizes an interface containing a nil pointer. Passing
+// such a value to cosign would panic when its keychain is resolved.
+func isNilKeychain(keychain authn.Keychain) bool {
+	if keychain == nil {
+		return true
+	}
+	v := reflect.ValueOf(keychain)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	default:
+		return false
+	}
 }
 
 type cosignVerifier struct {

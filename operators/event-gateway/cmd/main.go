@@ -13,6 +13,7 @@ import (
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/client-go/kubernetes"
@@ -26,7 +27,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	"github.com/google/go-containerregistry/pkg/authn"
-	"github.com/google/go-containerregistry/pkg/authn/k8schain"
 	k8sauth "github.com/google/go-containerregistry/pkg/authn/kubernetes"
 
 	"github.com/ainsel-project/ainsel/operators/event-gateway/internal/controller"
@@ -108,34 +108,38 @@ func main() {
 			"hash", signingPolicy.Hash())
 	}
 
-	// Registry auth for signature verification (PLUGIN_REGISTRY_AUTH_SECRETS,
-	// rendered from plugins.signing.registryAuthSecrets): the named
-	// docker-server Secrets in the operator's namespace become a k8s keychain
-	// so signatures of images in private registries can be verified. Empty
-	// keeps verification anonymous, as before.
 	podNamespace := os.Getenv("POD_NAMESPACE")
 	var registryKeychain authn.Keychain
-	if secretNames := envList("PLUGIN_REGISTRY_AUTH_SECRETS"); len(secretNames) > 0 {
-		if podNamespace == "" {
-			setupLog.Error(fmt.Errorf("POD_NAMESPACE is not set"),
-				"PLUGIN_REGISTRY_AUTH_SECRETS is set but the operator cannot resolve it without a namespace; verifying anonymously")
-		} else {
-			kc, kcErr := buildRegistryKeychain(podNamespace, secretNames)
-			if kcErr != nil {
-				setupLog.Error(kcErr, "Failed to build registry auth keychain; verifying anonymously",
-					"secrets", strings.Join(secretNames, ","))
-			} else {
-				registryKeychain = kc
-				setupLog.Info("Registry auth keychain enabled for signature verification",
-					"namespace", podNamespace, "secrets", strings.Join(secretNames, ","))
-			}
-		}
-	}
 
-	// Create the verifier from the signing policy
+	// Create the verifier from the signing policy. Registry credentials are
+	// only needed when a policy can actually verify a signature.
 	var verifier signing.Verifier
 	var verifierErr error
 	if signingPolicy != nil {
+		// Registry auth for signature verification
+		// (PLUGIN_REGISTRY_AUTH_SECRETS, rendered from
+		// plugins.signing.registryAuthSecrets): the named docker-server Secrets
+		// in the operator's namespace become a keychain so signatures of images
+		// in private registries can be verified. Empty keeps verification
+		// anonymous, as before. The keychain reads and parses the Secrets once
+		// at startup; restart the operator after rotating or replacing one.
+		if secretNames := envList(os.Getenv("PLUGIN_REGISTRY_AUTH_SECRETS")); len(secretNames) > 0 {
+			if podNamespace == "" {
+				setupLog.Error(fmt.Errorf("POD_NAMESPACE is not set"),
+					"PLUGIN_REGISTRY_AUTH_SECRETS requires POD_NAMESPACE; refusing to start")
+				os.Exit(1)
+			}
+			kc, kcErr := buildRegistryKeychain(podNamespace, secretNames)
+			if kcErr != nil {
+				setupLog.Error(kcErr, "Failed to load registry auth Secrets; refusing to start",
+					"secrets", strings.Join(secretNames, ","))
+				os.Exit(1)
+			}
+			registryKeychain = kc
+			setupLog.Info("Registry auth keychain enabled for signature verification",
+				"namespace", podNamespace, "secrets", strings.Join(secretNames, ","))
+		}
+
 		verifier, verifierErr = signing.NewCosignVerifier(signingPolicy, registryKeychain)
 		if verifierErr != nil {
 			setupLog.Error(verifierErr, "Failed to create cosign verifier; failing closed",
@@ -312,10 +316,10 @@ func connectorImagePullPolicy() corev1.PullPolicy {
 	}
 }
 
-// envList splits a comma-separated environment variable into trimmed,
-// non-empty entries. Unset or empty yields nil.
-func envList(key string) []string {
-	v := strings.TrimSpace(os.Getenv(key))
+// envList splits a comma-separated environment variable value into trimmed,
+// non-empty entries. An empty value yields nil.
+func envList(value string) []string {
+	v := strings.TrimSpace(value)
 	if v == "" {
 		return nil
 	}
@@ -341,13 +345,38 @@ func buildRegistryKeychain(namespace string, secretNames []string) (authn.Keycha
 	if err != nil {
 		return nil, fmt.Errorf("create kubernetes client: %w", err)
 	}
-	kc, err := k8schain.New(context.Background(), clientset, k8schain.Options{
-		Namespace:          namespace,
-		ImagePullSecrets:   secretNames,
-		ServiceAccountName: k8sauth.NoServiceAccount,
-	})
+	kc, err := registryKeychainFromClient(context.Background(), clientset, namespace, secretNames)
 	if err != nil {
-		return nil, fmt.Errorf("build k8s keychain: %w", err)
+		return nil, err
+	}
+	return kc, nil
+}
+
+// registryKeychainFromClient loads the named docker-server Secrets and builds
+// a keychain from them. Looking up each Secret explicitly is important:
+// authn/kubernetes.New ignores missing Secrets, which would silently turn an
+// explicitly configured private-registry verification into anonymous access.
+func registryKeychainFromClient(ctx context.Context, clientset kubernetes.Interface, namespace string, secretNames []string) (authn.Keychain, error) {
+	secrets := make([]corev1.Secret, 0, len(secretNames))
+	for _, name := range secretNames {
+		secret, err := clientset.CoreV1().Secrets(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("get registry auth secret %s/%s: %w", namespace, name, err)
+		}
+		configKey := corev1.DockerConfigJsonKey
+		if secret.Type == corev1.SecretTypeDockercfg {
+			configKey = corev1.DockerConfigKey
+		} else if secret.Type != corev1.SecretTypeDockerConfigJson {
+			return nil, fmt.Errorf("registry auth secret %s/%s has type %q; want %q or %q", namespace, name, secret.Type, corev1.SecretTypeDockerConfigJson, corev1.SecretTypeDockercfg)
+		}
+		if len(secret.Data[configKey]) == 0 {
+			return nil, fmt.Errorf("registry auth secret %s/%s has no %q data", namespace, name, configKey)
+		}
+		secrets = append(secrets, *secret)
+	}
+	kc, err := k8sauth.NewFromPullSecrets(ctx, secrets)
+	if err != nil {
+		return nil, fmt.Errorf("build registry auth keychain: %w", err)
 	}
 	return kc, nil
 }

@@ -367,37 +367,14 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Go modules (services, operators, shared)
 
-219 packages.
+192 packages.
 
 | Package | Version | License | License texts |
 | --- | --- | --- | --- |
 | `cel.dev/expr` | v0.25.2 | Apache-2.0 | [LICENSE](LICENSES/cel.dev+expr@v0.25.2/LICENSE) |
-| `cloud.google.com/go/compute/metadata` | v0.9.0 | Apache-2.0 | [LICENSE](LICENSES/cloud.google.com+go+compute+metadata@v0.9.0/LICENSE) |
 | `dario.cat/mergo` | v1.0.2 | BSD-3-Clause | [LICENSE](LICENSES/dario.cat+mergo@v1.0.2/LICENSE) |
 | `github.com/antlr4-go/antlr/v4` | v4.13.1 | BSD-2-Clause | [LICENSE](LICENSES/github.com+antlr4-go+antlr+v4@v4.13.1/LICENSE) |
 | `github.com/asaskevich/govalidator` | v0.0.0-20230301143203-a9d515a09cc2 | MIT | [LICENSE](LICENSES/github.com+asaskevich+govalidator@v0.0.0-20230301143203-a9d515a09cc2/LICENSE) |
-| `github.com/aws/aws-sdk-go-v2` | v1.42.0 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2@v1.42.0/LICENSE.txt), [NOTICE.txt](LICENSES/github.com+aws+aws-sdk-go-v2@v1.42.0/NOTICE.txt) |
-| `github.com/aws/aws-sdk-go-v2/config` | v1.32.25 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+config@v1.32.25/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/credentials` | v1.19.24 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+credentials@v1.19.24/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/feature/ec2/imds` | v1.18.29 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+feature+ec2+imds@v1.18.29/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/internal/configsources` | v1.4.29 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+internal+configsources@v1.4.29/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/internal/endpoints/v2` | v2.7.29 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+internal+endpoints+v2@v2.7.29/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/internal/v4a` | v1.4.30 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+internal+v4a@v1.4.30/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/ecr` | v1.55.3 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+ecr@v1.55.3/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/ecrpublic` | v1.38.10 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+ecrpublic@v1.38.10/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding` | v1.13.12 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+internal+accept-encoding@v1.13.12/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/internal/presigned-url` | v1.13.29 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+internal+presigned-url@v1.13.29/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/signin` | v1.2.0 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+signin@v1.2.0/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/sso` | v1.31.3 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+sso@v1.31.3/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/ssooidc` | v1.36.6 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+ssooidc@v1.36.6/LICENSE.txt) |
-| `github.com/aws/aws-sdk-go-v2/service/sts` | v1.43.3 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+aws+aws-sdk-go-v2+service+sts@v1.43.3/LICENSE.txt) |
-| `github.com/aws/smithy-go` | v1.27.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+aws+smithy-go@v1.27.2/LICENSE), [NOTICE](LICENSES/github.com+aws+smithy-go@v1.27.2/NOTICE) |
-| `github.com/awslabs/amazon-ecr-credential-helper/ecr-login` | v0.12.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+awslabs+amazon-ecr-credential-helper+ecr-login@v0.12.0/LICENSE) |
-| `github.com/Azure/azure-sdk-for-go/sdk/azcore` | v1.22.0 | MIT | [LICENSE.txt](LICENSES/github.com+Azure+azure-sdk-for-go+sdk+azcore@v1.22.0/LICENSE.txt) |
-| `github.com/Azure/azure-sdk-for-go/sdk/azidentity` | v1.14.0 | MIT | [LICENSE.txt](LICENSES/github.com+Azure+azure-sdk-for-go+sdk+azidentity@v1.14.0/LICENSE.txt) |
-| `github.com/Azure/azure-sdk-for-go/sdk/containers/azcontainerregistry` | v0.2.3 | MIT | [LICENSE.txt](LICENSES/github.com+Azure+azure-sdk-for-go+sdk+containers+azcontainerregistry@v0.2.3/LICENSE.txt) |
-| `github.com/Azure/azure-sdk-for-go/sdk/internal` | v1.12.0 | MIT | [LICENSE.txt](LICENSES/github.com+Azure+azure-sdk-for-go+sdk+internal@v1.12.0/LICENSE.txt) |
-| `github.com/AzureAD/microsoft-authentication-library-for-go` | v1.7.2 | MIT | [LICENSE](LICENSES/github.com+AzureAD+microsoft-authentication-library-for-go@v1.7.2/LICENSE) |
 | `github.com/beorn7/perks` | v1.0.1 | MIT | [LICENSE](LICENSES/github.com+beorn7+perks@v1.0.1/LICENSE) |
 | `github.com/blang/semver` | v3.5.1+incompatible | MIT | [LICENSE](LICENSES/github.com+blang+semver@v3.5.1+incompatible/LICENSE) |
 | `github.com/blang/semver/v4` | v4.0.0 | MIT | [LICENSE](LICENSES/github.com+blang+semver+v4@v4.0.0/LICENSE) |
@@ -425,7 +402,6 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/felixge/httpsnoop` | v1.0.4 | MIT | [LICENSE.txt](LICENSES/github.com+felixge+httpsnoop@v1.0.4/LICENSE.txt) |
 | `github.com/fsnotify/fsnotify` | v1.10.1 | BSD-3-Clause | [LICENSE](LICENSES/github.com+fsnotify+fsnotify@v1.10.1/LICENSE) |
 | `github.com/fxamacker/cbor/v2` | v2.9.1 | MIT | [LICENSE](LICENSES/github.com+fxamacker+cbor+v2@v2.9.1/LICENSE) |
-| `github.com/gaganhr94/docker-credential-acr` | v1.0.3 | Apache-2.0 | [LICENSE](LICENSES/github.com+gaganhr94+docker-credential-acr@v1.0.3/LICENSE) |
 | `github.com/go-chi/chi/v5` | v5.3.0 | MIT | [LICENSE](LICENSES/github.com+go-chi+chi+v5@v5.3.0/LICENSE) |
 | `github.com/go-jose/go-jose/v4` | v4.1.4 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-jose+go-jose+v4@v4.1.4/LICENSE) |
 | `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-logr+logr@v1.4.4/LICENSE) |
@@ -462,7 +438,6 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/google/certificate-transparency-go` | v1.3.3 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+certificate-transparency-go@v1.3.3/LICENSE) |
 | `github.com/google/gnostic-models` | v0.7.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+gnostic-models@v0.7.0/LICENSE) |
 | `github.com/google/go-containerregistry` | v0.21.7 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry@v0.21.7/LICENSE) |
-| `github.com/google/go-containerregistry/pkg/authn/k8schain` | v0.0.0-20261202162352-859c4c5e3ab3 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry+pkg+authn+k8schain@v0.0.0-20261202162352-859c4c5e3ab3/LICENSE) |
 | `github.com/google/go-containerregistry/pkg/authn/kubernetes` | v0.0.0-20250225234217-098045d5e61f | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry+pkg+authn+kubernetes@v0.0.0-20250225234217-098045d5e61f/LICENSE) |
 | `github.com/google/jsonschema-go` | v0.4.2 | MIT | [LICENSE](LICENSES/github.com+google+jsonschema-go@v0.4.2/LICENSE) |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | [LICENSE](LICENSES/github.com+google+uuid@v1.6.0/LICENSE) |
@@ -480,14 +455,12 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/jedisct1/go-minisign` | v0.0.0-20230811132847-661be99b8267 | MIT | [LICENSE](LICENSES/github.com+jedisct1+go-minisign@v0.0.0-20230811132847-661be99b8267/LICENSE) |
 | `github.com/json-iterator/go` | v1.1.12 | MIT | [LICENSE](LICENSES/github.com+json-iterator+go@v1.1.12/LICENSE) |
 | `github.com/klauspost/compress` | v1.20.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+klauspost+compress@v1.20.1/LICENSE) |
-| `github.com/kylelemons/godebug` | v1.1.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+kylelemons+godebug@v1.1.0/LICENSE) |
 | `github.com/letsencrypt/boulder` | v0.20260309.0 | MPL-2.0 | [LICENSE.txt](LICENSES/github.com+letsencrypt+boulder@v0.20260309.0/LICENSE.txt) |
 | `github.com/magiconair/properties` | v1.8.10 | BSD-2-Clause | [LICENSE.md](LICENSES/github.com+magiconair+properties@v1.8.10/LICENSE.md) |
 | `github.com/mark3labs/mcp-go` | v1.9.0 | MIT | [LICENSE](LICENSES/github.com+mark3labs+mcp-go@v1.9.0/LICENSE) |
 | `github.com/Masterminds/semver/v3` | v3.4.0 | MIT | [LICENSE.txt](LICENSES/github.com+Masterminds+semver+v3@v3.4.0/LICENSE.txt) |
 | `github.com/MicahParks/jwkset` | v0.11.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+jwkset@v0.11.0/LICENSE) |
 | `github.com/MicahParks/keyfunc/v3` | v3.8.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+keyfunc+v3@v3.8.0/LICENSE) |
-| `github.com/mitchellh/go-homedir` | v1.1.0 | MIT | [LICENSE](LICENSES/github.com+mitchellh+go-homedir@v1.1.0/LICENSE) |
 | `github.com/moby/docker-image-spec` | v1.3.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+docker-image-spec@v1.3.1/LICENSE) |
 | `github.com/moby/go-archive` | v0.3.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+go-archive@v0.3.0/LICENSE) |
 | `github.com/moby/moby/api` | v1.54.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+moby+api@v1.54.2/LICENSE) |

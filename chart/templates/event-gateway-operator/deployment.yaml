@@ -1,3 +1,9 @@
+{{- $plugins := .Values.plugins | default dict }}
+{{- $signing := $plugins.signing | default dict }}
+{{- $registryAuthSecrets := $signing.registryAuthSecrets }}
+{{- if and (not (kindIs "invalid" $registryAuthSecrets)) (not (kindIs "slice" $registryAuthSecrets)) }}
+{{- fail "plugins.signing.registryAuthSecrets must be a list of Secret names" }}
+{{- end }}
 {{- if .Values.eventGatewayOperator.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -85,9 +91,9 @@ spec:
             {{- end }}
             - name: CONNECTOR_IMAGE_PULL_POLICY
               value: {{ .Values.eventGatewayOperator.connectorImagePullPolicy | default "IfNotPresent" | quote }}
-            {{- if and .Values.plugins.signing .Values.plugins.signing.registryAuthSecrets }}
+            {{- if $registryAuthSecrets }}
             - name: PLUGIN_REGISTRY_AUTH_SECRETS
-              value: {{ join "," .Values.plugins.signing.registryAuthSecrets | quote }}
+              value: {{ join "," $registryAuthSecrets | quote }}
             {{- end }}
             {{- with .Values.eventGatewayOperator.extraEnv }}
             {{- toYaml . | nindent 12 }}

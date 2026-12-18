@@ -28,7 +28,7 @@ rules:
     verbs: ["get", "list", "watch"]
   # secrets: plugin credentials and the signing verifier's registry auth
   # keychain (plugins.signing.registryAuthSecrets -> PLUGIN_REGISTRY_AUTH_SECRETS,
-  # read namespace-scoped via a k8s keychain).
+  # read namespace-scoped once at startup).
   - apiGroups: [""]
     resources: ["services", "configmaps", "secrets", "serviceaccounts"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]

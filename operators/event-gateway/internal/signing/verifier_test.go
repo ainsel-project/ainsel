@@ -491,6 +491,18 @@ func TestNewCosignVerifierRegistryKeychain(t *testing.T) {
 		t.Error("registryOpts set without a keychain; want nil (anonymous)")
 	}
 
+	// An interface containing a nil *keyring is still nil for our purposes;
+	// passing it through to cosign would panic during registry resolution.
+	var typedNil *typedNilKeychain
+	v, err = NewCosignVerifier(p, typedNil)
+	if err != nil {
+		t.Fatalf("NewCosignVerifier with typed nil keychain: %v", err)
+	}
+	cv = v.(*cosignVerifier)
+	if cv.registryOpts != nil {
+		t.Error("registryOpts set with a typed nil keychain; want nil (anonymous)")
+	}
+
 	// With a keychain the registry options are populated so private registries
 	// can be read during verification.
 	kc := authn.NewKeychainFromHelper(testHelper{})
@@ -558,5 +570,12 @@ func mustVerifier(t *testing.T, p *Policy, kc authn.Keychain) *cosignVerifier {
 type testHelper struct{}
 
 func (testHelper) Get(serverURL string) (string, string, error) {
+	_ = serverURL
 	return "user", "pass", nil
+}
+
+type typedNilKeychain struct{}
+
+func (*typedNilKeychain) Resolve(authn.Resource) (authn.Authenticator, error) {
+	return nil, nil
 }
