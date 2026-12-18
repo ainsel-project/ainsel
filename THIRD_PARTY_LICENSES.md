@@ -483,7 +483,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/kylelemons/godebug` | v1.1.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+kylelemons+godebug@v1.1.0/LICENSE) |
 | `github.com/letsencrypt/boulder` | v0.20260309.0 | MPL-2.0 | [LICENSE.txt](LICENSES/github.com+letsencrypt+boulder@v0.20260309.0/LICENSE.txt) |
 | `github.com/magiconair/properties` | v1.8.10 | BSD-2-Clause | [LICENSE.md](LICENSES/github.com+magiconair+properties@v1.8.10/LICENSE.md) |
-| `github.com/mark3labs/mcp-go` | v1.2.1 | MIT | [LICENSE](LICENSES/github.com+mark3labs+mcp-go@v1.2.1/LICENSE) |
+| `github.com/mark3labs/mcp-go` | v1.9.0 | MIT | [LICENSE](LICENSES/github.com+mark3labs+mcp-go@v1.9.0/LICENSE) |
 | `github.com/Masterminds/semver/v3` | v3.4.0 | MIT | [LICENSE.txt](LICENSES/github.com+Masterminds+semver+v3@v3.4.0/LICENSE.txt) |
 | `github.com/MicahParks/jwkset` | v0.11.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+jwkset@v0.11.0/LICENSE) |
 | `github.com/MicahParks/keyfunc/v3` | v3.8.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+keyfunc+v3@v3.8.0/LICENSE) |
