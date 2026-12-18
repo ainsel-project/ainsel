@@ -367,7 +367,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Go modules (services, operators, shared)
 
-191 packages.
+192 packages.
 
 | Package | Version | License | License texts |
 | --- | --- | --- | --- |
@@ -392,7 +392,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/digitorus/pkcs7` | v0.0.0-20230818184609-3a137a874352 | MIT | [LICENSE](LICENSES/github.com+digitorus+pkcs7@v0.0.0-20230818184609-3a137a874352/LICENSE) |
 | `github.com/digitorus/timestamp` | v0.0.0-20231217203849-220c5c2851b7 | BSD-2-Clause | [LICENSE](LICENSES/github.com+digitorus+timestamp@v0.0.0-20231217203849-220c5c2851b7/LICENSE) |
 | `github.com/distribution/reference` | v0.6.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+distribution+reference@v0.6.0/LICENSE) |
-| `github.com/docker/cli` | v29.5.3+incompatible | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+cli@v29.5.3+incompatible/LICENSE), [NOTICE](LICENSES/github.com+docker+cli@v29.5.3+incompatible/NOTICE) |
+| `github.com/docker/cli` | v29.8.2+incompatible | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+cli@v29.8.2+incompatible/LICENSE), [NOTICE](LICENSES/github.com+docker+cli@v29.8.2+incompatible/NOTICE) |
 | `github.com/docker/docker-credential-helpers` | v0.9.5 | MIT | [LICENSE](LICENSES/github.com+docker+docker-credential-helpers@v0.9.5/LICENSE) |
 | `github.com/docker/go-connections` | v0.7.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+go-connections@v0.7.0/LICENSE) |
 | `github.com/docker/go-units` | v0.5.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+go-units@v0.5.0/LICENSE) |
@@ -438,6 +438,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/google/certificate-transparency-go` | v1.3.3 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+certificate-transparency-go@v1.3.3/LICENSE) |
 | `github.com/google/gnostic-models` | v0.7.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+gnostic-models@v0.7.0/LICENSE) |
 | `github.com/google/go-containerregistry` | v0.21.7 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry@v0.21.7/LICENSE) |
+| `github.com/google/go-containerregistry/pkg/authn/kubernetes` | v0.0.0-20250225234217-098045d5e61f | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry+pkg+authn+kubernetes@v0.0.0-20250225234217-098045d5e61f/LICENSE) |
 | `github.com/google/jsonschema-go` | v0.4.2 | MIT | [LICENSE](LICENSES/github.com+google+jsonschema-go@v0.4.2/LICENSE) |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | [LICENSE](LICENSES/github.com+google+uuid@v1.6.0/LICENSE) |
 | `github.com/gorilla/websocket` | v1.5.4-0.20250319132907-e064f32e3674 | BSD-2-Clause | [LICENSE](LICENSES/github.com+gorilla+websocket@v1.5.4-0.20250319132907-e064f32e3674/LICENSE) |
