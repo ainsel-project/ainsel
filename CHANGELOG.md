@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.5.0](https://github.com/ainsel-project/ainsel/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### Features
+
+* **agents:** per-agent llm.thinkingLevelMap for models that reject pi's levels ([c5cae9f](https://github.com/ainsel-project/ainsel/commit/c5cae9f8e6f69a98152ccf9aa2ed679514afe074))
+* **agents:** per-agent llm.thinkingLevelMap for models that reject pi's levels ([4d68ac1](https://github.com/ainsel-project/ainsel/commit/4d68ac1c2aa2fb7a4d866b6911c0064d97403bdb))
+* **hub:** add token_rollups table, rollup sweep and configurable retentions ([b34a78d](https://github.com/ainsel-project/ainsel/commit/b34a78d66b0441a34f3ba517e5867f7a101a74a5))
+* **hub:** extend token endpoints with 30d/90d ranges, from/to windows, groupBy and rollup-backed queries ([e41c9c1](https://github.com/ainsel-project/ainsel/commit/e41c9c1b690359a892dd7d69cd533e34f993e0e7))
+* **hub:** keep token usage and cost history beyond 7 days ([141618a](https://github.com/ainsel-project/ainsel/commit/141618ac05a57cf8f34b715c8e459bae58c49c23))
+* **hub:** serve the skill catalogue over the MCP Skills extension ([284755e](https://github.com/ainsel-project/ainsel/commit/284755ee5b877257f8b2ba8a90d233ddcfa86fe9))
+* **skills:** serve the skill catalogue over the MCP Skills extension ([#401](https://github.com/ainsel-project/ainsel/issues/401)) ([7efd0e6](https://github.com/ainsel-project/ainsel/commit/7efd0e6bce7ca1ec1eac663d1c38517d6ead5a37))
+
+
+### Bug Fixes
+
+* **api:** send the caller context on operator plugin MCP tool calls ([f89fa43](https://github.com/ainsel-project/ainsel/commit/f89fa43c14e3a0c9f66a71247f3831227ede68ce))
+* **deps:** raise the dompurify override to 3.5 for GHSA-hrxw-jjj6-2g2j ([ca52826](https://github.com/ainsel-project/ainsel/commit/ca52826c5795a085c4bcc9643dd8307f48f4a04b))
+* **deps:** raise the dompurify override to 3.5 for GHSA-hrxw-jjj6-2g2j ([e0c146b](https://github.com/ainsel-project/ainsel/commit/e0c146b0cb5d02a20f0d69bbee889232ebce0b93))
+* **frontend:** show the forced password change screen in oidc+local mode ([da05f7e](https://github.com/ainsel-project/ainsel/commit/da05f7e73f805d9ef2308ffc6d4c94e65a99b3a7))
+* **frontend:** show the forced password change screen in oidc+local mode ([1a8d808](https://github.com/ainsel-project/ainsel/commit/1a8d8084cf07502107313487183c5c9a78bbd1f0))
+* **hub:** accept union-typed JSON Schema types in MCP tool discovery ([5a93a02](https://github.com/ainsel-project/ainsel/commit/5a93a02a55adbca6e20ff1b7ebf3544f2c03d9a8))
+* **hub:** bump mcp-go to v1.9.0 to decode union-typed JSON Schema types ([0621933](https://github.com/ainsel-project/ainsel/commit/062193363eb93f44db995c326f8b1f7f56352713)), refs [#425](https://github.com/ainsel-project/ainsel/issues/425)
+* **hub:** drop dead argN increments and the unused summaryWindow const ([d6ba4ce](https://github.com/ainsel-project/ainsel/commit/d6ba4cea6b93aa1246f037368742d255f8c65bd3))
+* **hub:** make the skills/list cursor a keyset cursor and bound the router probe ([3985b98](https://github.com/ainsel-project/ainsel/commit/3985b9833fed541e2c3ce42d037fc57927c313e1))
+* **hub:** render custom token windows as exact PromQL spans ([2e68e53](https://github.com/ainsel-project/ainsel/commit/2e68e53c5877e5cf0a0dcc9f50fceec35a558120))
+* **hub:** send X-Ainsel-Context on operator plugin MCP tool calls ([#414](https://github.com/ainsel-project/ainsel/issues/414)) ([d4fe78c](https://github.com/ainsel-project/ainsel/commit/d4fe78cd12d1219e4f9af054209346745d442459))
+* **pluginmcp:** stamp X-Ainsel-Context on tool calls that carry one ([6f2f36c](https://github.com/ainsel-project/ainsel/commit/6f2f36c971bf830452774c8f6f319b7985f06445))
+
 ## [0.4.0](https://github.com/ainsel-project/ainsel/compare/v0.3.0...v0.4.0) (2026-11-29)
 
 
