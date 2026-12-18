@@ -75,6 +75,7 @@ the oldest AInsel release you want to run on:
 | AInsel release | Highest `pluginApi` | SDK to install |
 |---|---|---|
 | 0.3.0 and later | `1.1` | `@ainsel/plugin-sdk@^1.1` |
+| 0.5.0 and later | `1.2` | `@ainsel/plugin-sdk@^1.1` |
 
 ```bash
 npm install --save-dev @ainsel/plugin-sdk@^1.1 react
@@ -186,7 +187,7 @@ Reading the fixture line by line:
   someone else. It becomes a URL segment, a CSS/tool prefix and the prefix of
   your operator tool names.
 - `pluginApi: "1.1"` — the version of the plugin API you target. The host is
-  `1.1`; the rule is *same major, minor not newer* (see
+  `1.2`; the rule is *same major, minor not newer* (see
   [Versioning](plugin-reference.md#versioning)).
 - `ui.pages[]` — two pages: the default at `/p/hello`, and an admin-only one at
   `/p/hello/admin` rendering the named export `AdminPage`. Plugin navigation
@@ -515,6 +516,39 @@ spec:
 a mutable tag lets a compromised registry push new code in silently. Publish by
 digest, and keep the tag in your chart only as a human-readable annotation.
 
+### Mount your signing key
+
+The operator provisions one key Secret per plugin, `ainsel-plugin-<id>-key` in
+the plugin's namespace, the first time it reconciles the `Plugin` CR. Your chart
+declares the volume that puts it in the pod — the platform never edits your
+Deployment:
+
+```yaml
+# templates/deployment.yaml — the optional key volume
+spec:
+  template:
+    spec:
+      containers:
+        - name: plugin
+          volumeMounts:
+            - name: plugin-key
+              mountPath: /etc/ainsel/plugin-key
+              readOnly: true
+      volumes:
+        - name: plugin-key
+          secret:
+            secretName: ainsel-plugin-hello-key  # the operator's key Secret
+            optional: true
+```
+
+The `current` file holds the key material as hex; `previous` appears during a
+rotation window. Re-read both every ~30 s rather than once at startup: the
+volume is updated in place. A plugin declaring `pluginApi: "1.2"` treats
+`X-Ainsel-Context-Token` — the caller context signed with this key — as the
+caller identity and must answer `401` without a valid token; the hub refuses to
+route to a 1.2 plugin whose key Secret is missing. The full contract lives in
+the [reference](plugin-reference.md#signed-caller-context).
+
 ## Signing
 
 A digest says *which* bytes run; a signature says *who published them*. Admins
@@ -597,6 +631,9 @@ and say in your own docs how to clean it up.
       audience declared; invocation id read from `X-Ainsel-Invocation-Id`
 - [ ] Background work uses `POST /api/internal/plugins/<id>/credentials` and
       documents the groups it needs
+- [ ] `pluginApi ≥ 1.2`: the chart mounts `ainsel-plugin-<id>-key` (read-only,
+      optional), `X-Ainsel-Context-Token` is verified against it, and requests
+      without a valid token are answered `401`
 - [ ] Skills ≤ 20, descriptions ≤ 500 chars, bodies under 64 KiB
 - [ ] Chart renders Deployment + Service labelled `ainsel.io/plugin: "true"` and
       a `Plugin` CR with `image.digest`
