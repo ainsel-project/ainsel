@@ -18,7 +18,7 @@ import {
   type RuntimeFormInput,
   type RuntimeFormValues,
 } from '../agentFormModel'
-import { ContextWindowField, ProviderFields, TemperatureField } from '../ProviderFields'
+import { ContextWindowField, CostFields, ProviderFields, TemperatureField } from '../ProviderFields'
 import { hasStoredKey, storedAuthMethod } from '../llmProviders'
 
 type RuntimeSettingsProps = {
@@ -69,6 +69,12 @@ function toFormValues(agent: AgentResponse): RuntimeFormInput {
       contextWindow: agent.llm?.contextWindow,
       vision: agent.llm?.vision ?? false,
       modelLicense: agent.llm?.modelLicense ?? '',
+      cost: {
+        input: agent.llm?.cost?.input,
+        output: agent.llm?.cost?.output,
+        cacheRead: agent.llm?.cost?.cacheRead,
+        cacheWrite: agent.llm?.cost?.cacheWrite,
+      },
     },
     customProviderUrl: agent.customProvider?.url ?? '',
     providerApiKey: '',
@@ -198,6 +204,8 @@ export function RuntimeSettings({ agent }: RuntimeSettingsProps) {
               </div>
             </Field>
           </div>
+
+          <CostFields register={(name) => register(name)} errors={errors.llm?.cost} />
 
           <div className="form-grid cols-2">
             <ProviderFields

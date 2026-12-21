@@ -877,3 +877,76 @@ func TestUpdateAgent_ThinkingLevelMapInvalidJSON(t *testing.T) {
 		t.Fatalf("expected a thinking_level_map JSON error; got: %+v", result)
 	}
 }
+
+// cost reaches the hub as llm.cost, and an empty object is still sent: the
+// hub reads {} as "clear the price".
+func TestUpdateAgent_Cost(t *testing.T) {
+	for _, tc := range []struct {
+		name, arg, want string
+	}{
+		{"set", `{"input":0.3,"output":1.2,"cacheRead":0.03,"cacheWrite":0}`, `"cost":{"cacheRead":0.03,"cacheWrite":0,"input":0.3,"output":1.2}`},
+		{"clear", `{}`, `"cost":{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var capturedBody string
+			hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				capturedBody = string(b)
+				_ = json.NewEncoder(w).Encode(map[string]any{"id": "a-priced", "llm": map[string]any{"model": "minimax-m3.1-flash"}})
+			}))
+			defer hub.Close()
+
+			at := &AgentTools{HubURL: hub.URL, HTTPClient: hub.Client()}
+			req := mcp.CallToolRequest{}
+			req.Params.Arguments = map[string]any{"name": "a-priced", "cost": tc.arg}
+			result, err := at.UpdateAgent(context.Background(), req)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if result.IsError {
+				t.Fatalf("tool returned error: %s", result.Content[0].(mcp.TextContent).Text)
+			}
+			if !strings.Contains(capturedBody, tc.want) {
+				t.Errorf("request body = %s, want it to contain %s", capturedBody, tc.want)
+			}
+			if strings.Contains(capturedBody, `"model"`) {
+				t.Errorf("cost alone must not send the model; got: %s", capturedBody)
+			}
+		})
+	}
+}
+
+func TestCreateAgent_Cost(t *testing.T) {
+	hub, rec := stubHub(t, http.StatusCreated, `{"id":"a-priced","name":"priced"}`)
+	at := &AgentTools{HubURL: hub.URL, HTTPClient: hub.Client()}
+	result, err := callAgent(t, at, at.CreateAgent, map[string]any{
+		"name":     "priced",
+		"groupId":  "platform",
+		"image":    "pi",
+		"model":    "minimax-m3.1-flash",
+		"provider": "ollama-cloud",
+		"cost":     `{"input":0.3,"output":1.2,"cacheRead":0.03,"cacheWrite":0}`,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("tool returned error: %s", result.Content[0].(mcp.TextContent).Text)
+	}
+	if !strings.Contains(rec.body, `"cost":{"cacheRead":0.03,"cacheWrite":0,"input":0.3,"output":1.2}`) {
+		t.Errorf("expected llm.cost in body; got: %s", rec.body)
+	}
+}
+
+func TestUpdateAgent_CostInvalidJSON(t *testing.T) {
+	at := &AgentTools{HubURL: "http://unused.invalid", HTTPClient: http.DefaultClient}
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{"name": "a-priced", "cost": `{"input":`}
+	result, err := at.UpdateAgent(context.Background(), req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Content[0].(mcp.TextContent).Text, "cost") {
+		t.Fatalf("expected a cost JSON error; got: %+v", result)
+	}
+}

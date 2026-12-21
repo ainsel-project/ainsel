@@ -3,9 +3,12 @@ import {
   agentDefaults,
   agentSchema,
   buildAgentRequest,
+  buildRuntimeRequest,
+  costForRequest,
   LLM_PROVIDERS,
   llmProviderLabel,
   runtimeSchema,
+  type RuntimeFormValues,
   workingHoursFromForm,
   workingHoursToForm,
 } from './agentFormModel'
@@ -241,5 +244,67 @@ describe('OpenAI auth method', () => {
       workingHours: { enabled: false, days: [] },
     })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('llm.cost (price per million tokens)', () => {
+  const base = {
+    ...agentDefaults,
+    name: 'Priced',
+    imageRef: { name: 'pi' },
+    llm: { ...agentDefaults.llm, model: 'minimax-m3.1-flash' },
+    persona: { mode: 'template' as const, id: 'persona' },
+    groupId: 'g',
+  }
+  const parse = (cost: Record<string, unknown> | undefined) =>
+    agentSchema.safeParse({ ...base, llm: { ...base.llm, cost } })
+
+  it('accepts all four rates and sends them on create', () => {
+    const r = parse({ input: '0.3', output: '1.2', cacheRead: '0.03', cacheWrite: '0' })
+    expect(r.success).toBe(true)
+    const body = buildAgentRequest(r.data!, { isEdit: false })
+    expect(body.llm?.cost).toEqual({ input: 0.3, output: 1.2, cacheRead: 0.03, cacheWrite: 0 })
+  })
+
+  it('leaves the price out on create when all rates are blank', () => {
+    const r = parse({ input: '', output: '', cacheRead: '', cacheWrite: '' })
+    expect(r.success).toBe(true)
+    expect(buildAgentRequest(r.data!, { isEdit: false }).llm).not.toHaveProperty('cost')
+  })
+
+  it('rejects a partial price and marks the blank rates', () => {
+    const r = parse({ input: '1', output: '2', cacheRead: '', cacheWrite: '' })
+    expect(r.success).toBe(false)
+    const paths = r.error!.issues.map((i) => i.path.join('.'))
+    expect(paths).toEqual(expect.arrayContaining(['llm.cost.cacheRead', 'llm.cost.cacheWrite']))
+  })
+
+  it('rejects a negative rate', () => {
+    expect(parse({ input: '-1', output: '2', cacheRead: '0', cacheWrite: '0' }).success).toBe(false)
+  })
+})
+
+describe('costForRequest', () => {
+  it('clears the stored price on edit when every rate is blank', () => {
+    expect(costForRequest(undefined, { isEdit: true })).toEqual({})
+    expect(costForRequest({}, { isEdit: true })).toEqual({})
+  })
+
+  it('omits the block on create when every rate is blank', () => {
+    expect(costForRequest({}, { isEdit: false })).toBeUndefined()
+  })
+
+  it('sends the runtime edit with the price', () => {
+    const body = buildRuntimeRequest('a', {
+      llm: {
+        model: 'm',
+        provider: 'ollama-cloud',
+        vision: false,
+        cost: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25 },
+      },
+      replicas: 1,
+      workingHours: { enabled: false, timezone: '', days: [], start: '', end: '' },
+    } as unknown as RuntimeFormValues)
+    expect(body.llm?.cost).toEqual({ input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25 })
   })
 })

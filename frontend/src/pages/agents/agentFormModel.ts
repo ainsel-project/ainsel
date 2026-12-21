@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import type { AgentRequest, AgentWorkingHours, OpenAIAuthMethod } from '../../api/agents'
+import type {
+  AgentLLMCost,
+  AgentRequest,
+  AgentWorkingHours,
+  OpenAIAuthMethod,
+} from '../../api/agents'
 import { findLlmProvider, LLM_PROVIDER_REGISTRY, type ProviderRequestField } from './llmProviders'
 
 export const LLM_PROVIDERS: ReadonlyArray<{ value: string; label: string }> =
@@ -17,6 +22,34 @@ export function llmProviderLabel(provider: string | undefined): string {
   if (!provider) return 'None'
   return LLM_PROVIDERS.find((p) => p.value === provider)?.label ?? provider
 }
+
+/** One price field: blank is "not set", anything else a non-negative USD rate. */
+const costRate = z.preprocess(
+  (v) => (v === '' || v === undefined || v === null || Number.isNaN(v) ? undefined : v),
+  z.coerce.number().min(0, 'Must not be negative').optional(),
+)
+
+export const COST_RATES = ['input', 'output', 'cacheRead', 'cacheWrite'] as const
+
+/**
+ * The model's price in USD per million tokens. All four rates or none: pi's
+ * cost schema rejects a partial block, and so does the hub.
+ */
+const costSchema = z
+  .object({ input: costRate, output: costRate, cacheRead: costRate, cacheWrite: costRate })
+  .superRefine((cost, ctx) => {
+    const set = COST_RATES.filter((r) => cost[r] !== undefined)
+    if (set.length === 0 || set.length === COST_RATES.length) return
+    for (const r of COST_RATES) {
+      if (cost[r] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [r],
+          message: 'Fill in all four rates, or leave all blank',
+        })
+      }
+    }
+  })
 
 /** The LLM block: model, sampling, context and vision, shared by every agent write form. */
 const llmSchema = z.object({
@@ -44,6 +77,7 @@ const llmSchema = z.object({
     (v) => (v === '' || v === undefined || v === null ? undefined : v),
     z.string().max(256).optional(),
   ),
+  cost: costSchema.optional(),
 })
 
 // Concurrency cap: the operator keeps at most this many per-task Jobs
@@ -218,6 +252,7 @@ export const agentDefaults: AgentFormInput = {
     vision: false,
     contextWindow: undefined,
     modelLicense: undefined,
+    cost: undefined,
   },
   customProviderUrl: '',
   providerApiKey: '',
@@ -264,6 +299,30 @@ function llmForProvider<T extends { provider?: string; temperature?: number }>(l
 }
 
 /**
+ * The price as sent to the hub. Four rates are a price. All blank means
+ * "unpriced": on create the block is left out, and on edit it is sent as {}
+ * so a price the reader just emptied is cleared rather than kept.
+ */
+export function costForRequest(
+  cost: Partial<Record<(typeof COST_RATES)[number], number>> | undefined,
+  opts: { isEdit: boolean },
+): AgentLLMCost | undefined {
+  if (!cost || COST_RATES.every((r) => cost[r] === undefined)) return opts.isEdit ? {} : undefined
+  return {
+    input: cost.input,
+    output: cost.output,
+    cacheRead: cost.cacheRead,
+    cacheWrite: cost.cacheWrite,
+  }
+}
+
+function llmRequest(llm: AgentFormValues['llm'], opts: { isEdit: boolean }): AgentRequest['llm'] {
+  const { cost, ...rest } = llmForProvider(llm)
+  const price = costForRequest(cost, opts)
+  return price === undefined ? rest : { ...rest, cost: price }
+}
+
+/**
  * Builds the write-side agent body from validated form values.
  *
  * The group is only sent on create: an agent's group is fixed for its lifetime.
@@ -279,7 +338,7 @@ export function buildAgentRequest(
     name: values.name,
     description: values.description || undefined,
     imageRef: values.imageRef,
-    llm: llmForProvider(values.llm),
+    llm: llmRequest(values.llm, opts),
     ...buildProviderRequest(
       values.llm.provider ?? '',
       values.providerApiKey ?? '',
@@ -306,7 +365,7 @@ export type RuntimeFormValues = z.infer<typeof runtimeSchema>
 export function buildRuntimeRequest(name: string, values: RuntimeFormValues): AgentRequest {
   return {
     name,
-    llm: llmForProvider(values.llm),
+    llm: llmRequest(values.llm, { isEdit: true }),
     ...buildProviderRequest(
       values.llm.provider ?? '',
       values.providerApiKey ?? '',

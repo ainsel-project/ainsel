@@ -1472,3 +1472,73 @@ func TestUpdateAgent_ThinkingLevelMap(t *testing.T) {
 		t.Fatalf("bad key: got %d %s, want a 400 naming \"medum\"", code, raw)
 	}
 }
+
+// llm.cost: all four rates set the price, absent keeps it, {} clears it, and
+// a partial or negative block is a 400 naming the problem.
+func TestUpdateAgent_LLMCost(t *testing.T) {
+	img := testAgentImage("img-1", "git")
+	s := testServer(t, img)
+	s.mux.HandleFunc("/api/v1/agents", s.handleAgents)
+	s.mux.HandleFunc("/api/v1/agents/", s.handleAgent)
+
+	do := func(method, path, body string) (int, SimpleAgentResponse, string) {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		var out SimpleAgentResponse
+		raw := rec.Body.String()
+		_ = json.Unmarshal([]byte(raw), &out)
+		return rec.Code, out, raw
+	}
+	rate := func(c *AgentLLMCostInfo, f func(*AgentLLMCostInfo) *float64) float64 {
+		t.Helper()
+		if c == nil || f(c) == nil {
+			t.Fatalf("cost rate missing in %+v", c)
+		}
+		return *f(c)
+	}
+
+	code, created, raw := do(http.MethodPost, "/api/v1/agents",
+		`{"name":"Priced Agent","imageRef":{"name":"img-1"},"llm":{"model":"minimax-m3.1-flash","provider":"ollama-cloud","cost":{"input":0.3,"output":1.2,"cacheRead":0.03,"cacheWrite":0}}}`)
+	if code != http.StatusCreated {
+		t.Fatalf("create: expected 201, got %d: %s", code, raw)
+	}
+	c := created.LLM.Cost
+	if rate(c, func(c *AgentLLMCostInfo) *float64 { return c.Input }) != 0.3 ||
+		rate(c, func(c *AgentLLMCostInfo) *float64 { return c.Output }) != 1.2 ||
+		rate(c, func(c *AgentLLMCostInfo) *float64 { return c.CacheRead }) != 0.03 ||
+		rate(c, func(c *AgentLLMCostInfo) *float64 { return c.CacheWrite }) != 0 {
+		t.Fatalf("create: cost = %s, want 0.3/1.2/0.03/0", raw)
+	}
+	if !strings.Contains(raw, `"cacheWrite":0`) {
+		t.Errorf("a zero rate is a price, not an absence; response must carry it: %s", raw)
+	}
+	path := "/api/v1/agents/" + created.ID
+
+	if code, after, raw := do(http.MethodPut, path, `{"description":"keep the price"}`); code != http.StatusOK || after.LLM.Cost == nil {
+		t.Fatalf("omitted: got %d, cost %+v, want the stored price kept: %s", code, after.LLM.Cost, raw)
+	}
+
+	code, replaced, raw := do(http.MethodPut, path, `{"llm":{"cost":{"input":1,"output":2,"cacheRead":0.1,"cacheWrite":1.25}}}`)
+	if code != http.StatusOK {
+		t.Fatalf("replace: expected 200, got %d: %s", code, raw)
+	}
+	if rate(replaced.LLM.Cost, func(c *AgentLLMCostInfo) *float64 { return c.CacheWrite }) != 1.25 || replaced.LLM.Model != "minimax-m3.1-flash" {
+		t.Fatalf("replace: got %s, want the new rates and the model kept", raw)
+	}
+
+	if code, cleared, raw := do(http.MethodPut, path, `{"llm":{"cost":{}}}`); code != http.StatusOK || cleared.LLM.Cost != nil {
+		t.Fatalf("clear: got %d, cost %+v, want none: %s", code, cleared.LLM.Cost, raw)
+	}
+
+	code, _, raw = do(http.MethodPut, path, `{"llm":{"cost":{"input":1,"output":2}}}`)
+	if code != http.StatusBadRequest || !strings.Contains(raw, "cacheRead") {
+		t.Fatalf("partial: got %d %s, want a 400 naming the missing rates", code, raw)
+	}
+	code, _, raw = do(http.MethodPut, path, `{"llm":{"cost":{"input":-1,"output":2,"cacheRead":0,"cacheWrite":0}}}`)
+	if code != http.StatusBadRequest || !strings.Contains(raw, "input") {
+		t.Fatalf("negative: got %d %s, want a 400 naming input", code, raw)
+	}
+}

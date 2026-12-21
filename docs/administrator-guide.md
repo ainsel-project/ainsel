@@ -751,6 +751,10 @@ work is being re-billed at the full input rate.
 Token counts only become a bill once models are priced. Set `spec.llm.cost`
 (USD per million tokens) on the Agent and the operator writes it into the
 agent's generated `models.json`; pi then prices every message (`usage.cost`).
+Set it in the console (agent → Runtime & env → Model & scaling, the four
+*Price* fields), through the hub API (`llm.cost` on `POST`/`PUT
+/api/v1/agents`) or with the MCP `create_agent`/`update_agent` tools (`cost`);
+all four rates are required, and clearing them makes the agent unpriced again.
 The runner reports that per-message cost with its conversation rows and
 raises `agent_cost_usd_total{agent,repo,org,event_type,model}` for
 Prometheus. The hub sums both into the token summary tile, the by-subject

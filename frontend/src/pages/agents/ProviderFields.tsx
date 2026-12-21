@@ -2,7 +2,7 @@ import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Field } from '../../primitives/Field'
 import { Input } from '../../primitives/Input'
 import { Select } from '../../primitives/Select'
-import { LLM_PROVIDERS } from './agentFormModel'
+import { COST_RATES, LLM_PROVIDERS } from './agentFormModel'
 import { findLlmProvider } from './llmProviders'
 import type { OpenAIAuthMethod } from '../../api/agents'
 
@@ -174,5 +174,50 @@ export function ContextWindowField({
         {...registration}
       />
     </Field>
+  )
+}
+
+const COST_LABELS: Record<(typeof COST_RATES)[number], { label: string; hint: string }> = {
+  input: {
+    label: 'Price · Input',
+    hint: 'USD per million uncached prompt tokens. pi prices every message with these four rates; fill in all four, or leave all blank to keep the agent unpriced (cost then reads "not reported").',
+  },
+  output: { label: 'Price · Output', hint: 'USD per million generated tokens.' },
+  cacheRead: { label: 'Price · Cache Read', hint: 'USD per million prompt-cache read tokens.' },
+  cacheWrite: { label: 'Price · Cache Write', hint: 'USD per million prompt-cache write tokens.' },
+}
+
+/**
+ * The model's price in USD per million tokens (spec.llm.cost), as four fields
+ * in a two-column grid. All four rates or none.
+ */
+export function CostFields({
+  register,
+  errors,
+}: {
+  register: (name: `llm.cost.${(typeof COST_RATES)[number]}`) => UseFormRegisterReturn
+  errors?: Partial<Record<(typeof COST_RATES)[number], { message?: string }>>
+}) {
+  return (
+    <div className="form-grid cols-2">
+      {COST_RATES.map((rate) => (
+        <Field
+          key={rate}
+          label={COST_LABELS[rate].label}
+          htmlFor={`llm.cost.${rate}`}
+          hint={COST_LABELS[rate].hint}
+          error={errors?.[rate]?.message}
+        >
+          <Input
+            id={`llm.cost.${rate}`}
+            type="number"
+            min={0}
+            step="any"
+            placeholder="Not priced"
+            {...register(`llm.cost.${rate}`)}
+          />
+        </Field>
+      ))}
+    </div>
   )
 }

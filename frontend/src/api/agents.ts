@@ -21,6 +21,18 @@ export type AgentLLM = {
    *  it in the ModelLicenseRecorded condition; it never verifies the value —
    *  no controller can judge a business model. See docs/model-licensing.md. */
   modelLicense?: string
+  /** The model's price in USD per million tokens (spec.llm.cost); pi prices
+   *  every message with it. Absent: the agent is unpriced and the console
+   *  shows cost as "not reported". On update, absent keeps the stored price
+   *  and {} clears it. */
+  cost?: AgentLLMCost
+}
+/** USD per million tokens. A write carries all four rates or none ({}). */
+export type AgentLLMCost = {
+  input?: number
+  output?: number
+  cacheRead?: number
+  cacheWrite?: number
 }
 export type AgentPersona = { id: string }
 export type AgentImageRef = {

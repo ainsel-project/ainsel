@@ -115,6 +115,7 @@ func (a *AgentTools) CreateAgentTool() mcp.Tool {
 		mcp.WithNumber("temperature", mcp.Description("LLM temperature")),
 		mcp.WithNumber("context_window", mcp.Description("Context window in tokens declared for the model. Defaults to 131072 (128k); it must match the limit the endpoint enforces, not the model's paper limit. Minimum 1024.")),
 		mcp.WithString("thinking_level_map", mcp.Description("JSON object mapping pi thinking levels (off, minimal, low, medium, high, xhigh, max) to the reasoning-effort value the model accepts, e.g. {\"minimal\":\"low\",\"medium\":\"high\"} for a model that rejects those levels (Qwen4 400s on \"medium\"). \"\" marks a level unsupported. Levels left out keep the provider's own mapping or pass through unchanged.")),
+		mcp.WithString("cost", mcp.Description("JSON object with the model's price in USD per million tokens: {\"input\":0.3,\"output\":1.2,\"cacheRead\":0.03,\"cacheWrite\":0}. All four rates are required; pi prices every message with them and the hub reports the cost. Omit to leave the agent unpriced.")),
 		mcp.WithBoolean("vision", mcp.Description("Whether pi may send image content to the model. The platform never probes the endpoint; set true only for models that accept images.")),
 		mcp.WithString("model_license", mcp.Description("Licence the model arrives under, as reviewed by whoever set it (docs/model-licensing.md). Stored verbatim; the hub never verifies it.")),
 		mcp.WithString("persona_id", mcp.Description("ID of an existing persona template (list_personas). Mutually exclusive with persona_text.")),
@@ -175,6 +176,11 @@ func (a *AgentTools) CreateAgent(ctx context.Context, req mcp.CallToolRequest) (
 		return mcp.NewToolResultError(errMsg), nil
 	} else if levels != nil && len(*levels) > 0 {
 		llm["thinkingLevelMap"] = *levels
+	}
+	if cost, errMsg := parseJSONArg[map[string]float64](args, "cost"); errMsg != "" {
+		return mcp.NewToolResultError(errMsg), nil
+	} else if cost != nil && len(*cost) > 0 {
+		llm["cost"] = *cost
 	}
 	if v, ok := args["vision"].(bool); ok {
 		llm["vision"] = v
@@ -338,6 +344,7 @@ func (a *AgentTools) UpdateAgentTool() mcp.Tool {
 		mcp.WithNumber("temperature", mcp.Description("LLM temperature")),
 		mcp.WithNumber("context_window", mcp.Description("Context window in tokens declared for the model. Defaults to 131072 (128k) on every provider; raise it only if the endpoint actually allows more. It must match the limit the endpoint enforces, not the model's paper limit: a declared window larger than the endpoint's real one silently disables compaction until the endpoint rejects the request, while a smaller one only makes compaction fire early. Minimum 1024; 0 is rejected rather than treated as a reset — omit the argument to leave the window alone (agents that never set it run on the 131072 default).")),
 		mcp.WithString("thinking_level_map", mcp.Description("JSON object mapping pi thinking levels (off, minimal, low, medium, high, xhigh, max) to the reasoning-effort value the model accepts, e.g. {\"minimal\":\"low\",\"medium\":\"high\"} for a model that rejects those levels (Qwen4 400s on \"medium\"). \"\" marks a level unsupported. Replaces the whole map: omit to preserve, {} to clear. Takes effect when the agent's pod next starts.")),
+		mcp.WithString("cost", mcp.Description("JSON object with the model's price in USD per million tokens: {\"input\":0.3,\"output\":1.2,\"cacheRead\":0.03,\"cacheWrite\":0}. All four rates are required. Replaces the price: omit to preserve, {} to clear (the agent is then unpriced). Takes effect when the agent's pod next starts.")),
 		mcp.WithBoolean("vision", mcp.Description("Whether pi may send image content (screenshots, image files read from disk) to the model. This is a switch, not a capability readout: the platform never probes the endpoint, so while it is false pi sends text even to a model that can see images, and while it is true a model that cannot see them will reject the request. Set it true only for models that accept images. Takes effect when the agent's pod next starts; omit the argument to leave it alone, and send false explicitly to turn image input off.")),
 		mcp.WithString("model_license", mcp.Description("Licence the model arrives under, as reviewed by whoever set it (docs/model-licensing.md). Stored verbatim; the hub never verifies it.")),
 		mcp.WithString("image", mcp.Description("New agent image name (e.g. pi). Changing it revalidates enabled_tools against the new image's declared tools.")),
@@ -398,6 +405,12 @@ func (a *AgentTools) UpdateAgent(ctx context.Context, req mcp.CallToolRequest) (
 		return mcp.NewToolResultError(errMsg), nil
 	} else if levels != nil {
 		llm["thinkingLevelMap"] = *levels
+	}
+	// Same tri-state as the map above: {} reaches the hub and clears the price.
+	if cost, errMsg := parseJSONArg[map[string]float64](args, "cost"); errMsg != "" {
+		return mcp.NewToolResultError(errMsg), nil
+	} else if cost != nil {
+		llm["cost"] = *cost
 	}
 	// Tri-state at the tool boundary: absent leaves the flag alone, and an
 	// explicit false is a real change — the hub reads llm.vision as a pointer,

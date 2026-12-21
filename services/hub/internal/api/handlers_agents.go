@@ -216,6 +216,20 @@ type AgentLLMInfo struct {
 	// arrives under, as reviewed by whoever set it. Mirrored verbatim — the
 	// hub never verifies the value (docs/model-licensing.md).
 	ModelLicense string `json:"modelLicense,omitempty"`
+	// Cost mirrors spec.llm.cost: the model's price in USD per million
+	// tokens, which pi uses to price every message. On update an absent
+	// block keeps the stored price, {} clears it (the agent is then
+	// unpriced), and any other block must carry all four rates.
+	Cost *AgentLLMCostInfo `json:"cost,omitempty"`
+}
+
+// AgentLLMCostInfo is the REST form of spec.llm.cost. The rates are pointers
+// so a missing rate is told apart from a real price of 0.
+type AgentLLMCostInfo struct {
+	Input      *float64 `json:"input,omitempty"`
+	Output     *float64 `json:"output,omitempty"`
+	CacheRead  *float64 `json:"cacheRead,omitempty"`
+	CacheWrite *float64 `json:"cacheWrite,omitempty"`
 }
 
 // AgentPersonaInfo is the REST representation of an Agent's persona reference.
@@ -414,14 +428,15 @@ func toSimpleAgentResponse(a agentv1alpha1.Agent, imageDisplayName string) Simpl
 		ManagedBy:   a.Spec.ManagedBy,
 		ImageRef:    AgentImageRefInfo{ID: a.Spec.ImageRef.Name, Name: a.Spec.ImageRef.Name, DisplayName: imageDisplayName},
 		LLM: AgentLLMInfo{
-			Model:         a.Spec.LLM.Model,
-			Provider:      a.Spec.LLM.Provider,
-			MaxTurns:      a.Spec.LLM.MaxTurns,
-			Temperature:   a.Spec.LLM.Temperature,
-			Vision:        a.Spec.LLM.Vision,
+			Model:            a.Spec.LLM.Model,
+			Provider:         a.Spec.LLM.Provider,
+			MaxTurns:         a.Spec.LLM.MaxTurns,
+			Temperature:      a.Spec.LLM.Temperature,
+			Vision:           a.Spec.LLM.Vision,
 			ContextWindow:    a.Spec.LLM.ContextWindow,
 			ThinkingLevelMap: a.Spec.LLM.ThinkingLevelMap,
 			ModelLicense:     a.Spec.LLM.ModelLicense,
+			Cost:             llmCostInfo(a.Spec.LLM.Cost),
 		},
 		EnabledTools: a.Spec.EnabledTools,
 		UpdatedAt:    agentUpdatedAt(a),
@@ -1125,6 +1140,13 @@ func (s *Server) applyAgentRequest(ctx context.Context, in agentApplyInput) erro
 		if req.LLM.ModelLicense != "" {
 			spec.LLM.ModelLicense = req.LLM.ModelLicense
 		}
+		if req.LLM.Cost != nil {
+			cost, msg := llmCostFromRequest(req.LLM.Cost)
+			if msg != "" {
+				return newAPIError(http.StatusBadRequest, msg)
+			}
+			spec.LLM.Cost = cost
+		}
 	}
 	if req.Persona != nil && (newAgent || req.Persona.ID != "") {
 		spec.Persona = agentv1alpha1.AgentPersona{ID: req.Persona.ID}
@@ -1476,6 +1498,39 @@ var piThinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhig
 
 // thinkingLevelMapProblem names the first key that is not a pi thinking level,
 // so a typo is a 400 that says which key rather than a CRD rejection.
+// llmCostInfo renders spec.llm.cost for the API; nil when the agent is unpriced.
+func llmCostInfo(c *agentv1alpha1.AgentLLMCost) *AgentLLMCostInfo {
+	if c == nil {
+		return nil
+	}
+	return &AgentLLMCostInfo{Input: &c.Input, Output: &c.Output, CacheRead: &c.CacheRead, CacheWrite: &c.CacheWrite}
+}
+
+// llmCostFromRequest turns a request's llm.cost into spec.llm.cost. An empty
+// block ({}) clears the price; otherwise all four rates are required (pi's
+// ModelCost schema rejects a partial block) and none may be negative.
+func llmCostFromRequest(c *AgentLLMCostInfo) (*agentv1alpha1.AgentLLMCost, string) {
+	rates := []struct {
+		name string
+		v    *float64
+	}{{"input", c.Input}, {"output", c.Output}, {"cacheRead", c.CacheRead}, {"cacheWrite", c.CacheWrite}}
+	var missing []string
+	for _, r := range rates {
+		if r.v == nil {
+			missing = append(missing, r.name)
+		} else if *r.v < 0 {
+			return nil, fmt.Sprintf("llm.cost.%s must not be negative (USD per million tokens)", r.name)
+		}
+	}
+	if len(missing) == len(rates) {
+		return nil, ""
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Sprintf("llm.cost needs all four rates (input, output, cacheRead, cacheWrite) in USD per million tokens; missing %s. Send {} to clear the price", strings.Join(missing, ", "))
+	}
+	return &agentv1alpha1.AgentLLMCost{Input: *c.Input, Output: *c.Output, CacheRead: *c.CacheRead, CacheWrite: *c.CacheWrite}, ""
+}
+
 func thinkingLevelMapProblem(m map[string]string) string {
 	for k := range m {
 		if !slices.Contains(piThinkingLevels, k) {

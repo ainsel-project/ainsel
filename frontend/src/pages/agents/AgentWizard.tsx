@@ -22,7 +22,7 @@ import {
   type AgentFormInput,
   type AgentFormValues,
 } from './agentFormModel'
-import { ContextWindowField, ProviderFields, TemperatureField } from './ProviderFields'
+import { ContextWindowField, CostFields, ProviderFields, TemperatureField } from './ProviderFields'
 import { findLlmProvider } from './llmProviders'
 
 /**
@@ -44,6 +44,7 @@ const STEPS = [
       'llm.temperature',
       'llm.contextWindow',
       'llm.modelLicense',
+      'llm.cost',
       'llm.vision',
       'customProviderUrl',
       'providerApiKey',
@@ -409,6 +410,9 @@ export function AgentWizard() {
                       {...register('llm.modelLicense')}
                     />
                   </Field>
+                </div>
+                <div style={{ marginTop: 16 }}>
+                  <CostFields register={(name) => register(name)} errors={errors.llm?.cost} />
                 </div>
                 <div className="form-grid" style={{ marginTop: 16 }}>
                   <ProviderFields

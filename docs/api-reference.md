@@ -185,6 +185,8 @@ queueing but no Job is created. The detail `status` object reports what the oper
 running (`desired` — active task Jobs — with `reason` and `message`); `desired: 0` on a
 ready agent is an idle agent, not a failed one.
 
+Agents may carry their model's price in `llm.cost`, in USD per million tokens: `{"input": 0.3, "output": 1.2, "cacheRead": 0.03, "cacheWrite": 0}` (`spec.llm.cost`, see the administrator guide's *Cost tracking*). A price carries **all four rates**; a block with some rates missing or a negative rate is a `400` naming them, and a rate of `0` is a real price, returned as `0`. On `PUT`, absent `llm.cost` keeps the stored price, `{"llm": {"cost": {}}}` clears it (the agent is then unpriced and its cost reads "not reported"), and any other block replaces it whole. Responses omit `llm.cost` for an unpriced agent.
+
 Agents may also carry their own environment variables in `env`: a list of `{"name", "value", "secret"}` layered **on top of** the referenced image's `env`. Entries whose name matches an image variable override its value (and its `secret` flag); new names are added. Absent `env` means the agent runs on the image's variables alone. Names must be valid environment variable names and unique within the list (`400` otherwise). Values of entries with `secret: true` are never returned — they read back as `""`, matching the image `env` contract — and submitting a secret entry with an empty value on update keeps the stored value.
 
 Agents may carry a weekly `workingHours` window — the hours their people are around — as
