@@ -18,8 +18,8 @@ func TestListInvocations(t *testing.T) {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 		capturedQuery = r.URL.RawQuery
-		// The real hub wraps results: {"invocations":[...], "total":...}. The
-		// tool relays the body verbatim, so we mirror that shape here.
+		// The real hub wraps results: {"invocations":[...], "total":...}.
+		// The tool collects those pages into the same response shape.
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"invocations": []map[string]any{
 				{"id": "inv-1", "agent": "code-reviewer", "status": "succeeded"},
@@ -47,8 +47,11 @@ func TestListInvocations(t *testing.T) {
 	if !strings.Contains(capturedQuery, "agent=code-reviewer") {
 		t.Errorf("expected agent filter forwarded; query was: %s", capturedQuery)
 	}
-	if !strings.Contains(capturedQuery, "limit=50") {
-		t.Errorf("expected limit forwarded; query was: %s", capturedQuery)
+	if !strings.Contains(capturedQuery, "page=1") || !strings.Contains(capturedQuery, "pageSize=50") {
+		t.Errorf("expected first page with pageSize=50; query was: %s", capturedQuery)
+	}
+	if strings.Contains(capturedQuery, "limit=") {
+		t.Errorf("paging request must not send limit; query was: %s", capturedQuery)
 	}
 }
 
