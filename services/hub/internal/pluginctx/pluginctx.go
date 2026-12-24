@@ -29,10 +29,10 @@ import (
 // Contract constants of the caller-context token.
 const (
 	// HeaderContextToken is the request header carrying the token.
-	HeaderContextToken = "X-Ainsel-Context-Token"
+	HeaderContextToken = "X-Ainsel-Context-Token" // #nosec G101 -- header name, not a credential
 
 	// Issuer is the JWT iss claim value: the hub signs, plugins verify.
-	Issuer = "ainsel-hub"
+	Issuer = "ainsel-hub" // #nosec G101 -- issuer name, not a credential
 
 	// TokenTTL is how long a token stays valid. Short on purpose: a stolen
 	// token is only useful for a minute.

@@ -12,12 +12,12 @@ import (
 const (
 	// KeySecretPrefix is the prefix of the key Secret's deterministic name.
 	// The full name is KeySecretPrefix + <plugin id> + "-key".
-	KeySecretPrefix = "ainsel-plugin-"
+	KeySecretPrefix = "ainsel-plugin-" // #nosec G101 -- secret name prefix, not a credential
 
 	// KeySecretLabel and KeySecretLabelID label the key Secret so it is
 	// recognisable and attributable without parsing the name.
-	KeySecretLabel   = "ainsel.io/plugin-key"
-	KeySecretLabelID = "ainsel.io/plugin-id"
+	KeySecretLabel   = "ainsel.io/plugin-key" // #nosec G101 -- label key, not a credential
+	KeySecretLabelID = "ainsel.io/plugin-id"  // #nosec G101 -- label key, not a credential
 
 	// KeySlotCurrent and KeySlotPrevious are the Secret data keys holding
 	// the plugin's signing key material. The file content under each key IS

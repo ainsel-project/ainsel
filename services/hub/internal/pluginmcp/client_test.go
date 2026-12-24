@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -445,7 +446,7 @@ func TestCallTool_SignsContextTokenPerRequest(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		seq++
-		return "tok-" + string(rune('0'+seq))
+		return fmt.Sprintf("tok-%d", seq)
 	})
 
 	res, err := c.CallTool(context.Background(), f.target(), CallOptions{
