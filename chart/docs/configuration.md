@@ -23,6 +23,31 @@
 | `networkPolicy.ingressNamespace` | string | `ingress-nginx` | Namespace running the ingress controller that serves the hub UI. Required so browser API traffic (ingress → hub) is allowed under the default-deny policy |
 | `networkPolicy.allowAcmeSolver` | bool | `true` | Allow ingress-controller traffic to reach cert-manager HTTP-01 solver pods. Without it, ACME http01 issuance fails under default-deny (`wrong status code 502`). Disable only if you issue certificates via DNS-01 or provide pre-existing secrets |
 | `networkPolicy.connectorWebhookSources` | list | `[]` | Additional sources allowed to deliver webhooks to connector receiver pods, as a list of NetworkPolicy `from` peer objects. Use this when a webhook producer runs inside the cluster and delivers to connectors directly instead of through the ingress controller |
+| `networkPolicy.dnsServerNamespace` | string | `kube-system` | Namespace running the cluster DNS servers. The `agent-egress` and `egress-proxy` policies scope their port-53 egress to the DNS pods there, closing the DNS-tunneling exfil path an open "port 53 anywhere" rule leaves. Set this if CoreDNS runs in another namespace — otherwise agent pods cannot resolve anything |
+| `networkPolicy.dnsPodSelector` | map | `{k8s-app: kube-dns}` | The pod labels the scoped port-53 rules match inside `dnsServerNamespace`. The namespace alone would let an agent reach any pod in it on 53, so the rule needs a pod label too — and `k8s-app: kube-dns` is the upstream CoreDNS label, not a universal one: OpenShift labels its DNS pods `dns=default`. Set this to what your DNS pods carry, or the scoped rules refuse name resolution for the pods they protect; `{}` allows every pod in the namespace on 53 |
+
+### Agent Egress
+
+Without the proxy, `agent-egress` gives agent pods open 443/TCP egress (LLM
+APIs, forge, package registries) — the only guard against a prompt-injected
+agent exfiltrating through it is the model behaving. `agentEgress.proxy.enabled`
+replaces the open rule with a domain allow-list enforced by an in-cluster Squid
+forward proxy (issue #356). See
+[docs/network-policies.md](../../docs/network-policies.md#domain-filtered-https-egress-agentegressproxy)
+for the enforcement model, the fail-closed behaviour, and the list of tools
+known to ignore `HTTPS_PROXY` (verify your agent runtime honors the proxy before
+enabling — Node's built-in `fetch` does not).
+
+| Value | Type | Default | Description |
+|-------|------|---------|-------------|
+| `agentEgress.proxy.enabled` | bool | `false` | Replace the open 443/TCP agent egress rule with the allow-listing Squid proxy. Off by default so existing installs render byte-identical. When on, tools that ignore `HTTP(S)_PROXY` fail closed (intended) |
+| `agentEgress.proxy.image` | object | `ubuntu/squid:6.13-25.04_beta` | Proxy image. Set `image.digest` to pin the build you validated |
+| `agentEgress.proxy.port` | int | `3128` | Proxy port (rendered into squid config, Service, and the NetworkPolicies) |
+| `agentEgress.proxy.allowedDomains` | list | `[]` | Free-form allow-list. Squid dstdomain semantics: an entry matches that domain **and every subdomain of it**, with or without a leading dot (`"example.com"` and `example.com` both allow `api.example.com`; only whether the bare apex itself must appear differs). This config offers no exact-match form, so an entry is never narrower than the domain you write — adding `api.openai.com` also allows `anything.api.openai.com`. Enabling the proxy with an empty merged list fails the render (it would deny every agent HTTPS request) |
+| `agentEgress.proxy.presets` | list | `[]` | Named domain sets switched on by name, rendered from the chart's preset map (`ainsel.egressPresets` in `_helpers.tpl`): `github`, `npm`, `goproxy`, `pypi`, `crates`. Unknown names fail the render |
+| `agentEgress.proxy.noProxy` | list | `[]` | Extra destinations that bypass the proxy (joined into `NO_PROXY`; comma-separated entries allowed). The hub service, the namespace's svc domains, the cluster DNS suffix and the proxy itself are always included. `NO_PROXY` alone does not open a path — direct traffic also needs an `extraEgress` rule |
+| `agentEgress.proxy.extraEgress` | list | `[]` | Extra agent egress peers, as `{to: [<NetworkPolicy peer>], ports: [...]}` objects (mirrors `networkPolicy.connectorWebhookSources`). Use for in-cluster HTTPS LLM endpoints reached via `noProxy` — with the proxy on there is no open 443 rule anymore |
+| `agentEgress.proxy.resources` | object | 50m/64Mi → 200m/256Mi | Proxy resources (small tier; single replica — the proxy is not an HA promise in this first cut) |
 
 ### Resource Sizing Tiers
 
@@ -114,6 +139,7 @@ the operator pod (the pod template carries a checksum of the ConfigMap).
 | `plugins.signing.keys` | list | `[]` | PEM-encoded public keys (cosign `--key` form). RSA keys below 2048 bits are rejected when the policy loads |
 | `plugins.signing.keyless` | list | `[]` | Sigstore identities: `issuer` plus **exactly one** of `subject` (exact) or `subjectRegExp` (Go regexp, must be anchored with `^` and `$`) |
 | `plugins.signing.trustedRootFile` | string | `""` | In-cluster path to a sigstore `trusted_root.json`, for installs that cannot reach the public TUF mirror. Empty means public good — mount the file yourself via `eventGatewayOperator.extraVolumes` and point here |
+| `plugins.signing.registryAuthSecrets` | list | `[]` | Names of docker-server Secrets in the release namespace the operator reads registry credentials from when verifying signatures (rendered as `PLUGIN_REGISTRY_AUTH_SECRETS`). Needed for plugin images in private registries, e.g. the `ghcr-pull` secret a plugin pod pulls through. Empty verifies anonymously. Secrets are read and parsed once at startup; restart the operator after rotating or replacing them. A missing, wrongly typed, or malformed Secret prevents the operator from starting rather than silently falling back to anonymous verification |
 
 A file the operator cannot parse or validate (unknown key, bad PEM, a keyless
 entry with both `subject` and `subjectRegExp`) is a startup error, and the
@@ -302,6 +328,11 @@ that needs nothing reports everything skipped and writes nothing.
 | `migrations.llmProvider.resources` | object | `{}` | CPU/memory for the Job container |
 | `migrations.llmProvider.nodeSelector` | object | `{}` | Node selection for the Job pod |
 | `migrations.llmProvider.tolerations` | list | `[]` | Tolerations for the Job pod |
+| `migrations.enabledTools.enabled` | bool | `true` | Run `hub migrate-enabled-tools` as a `pre-upgrade` hook Job, writing each Agent's current effective tool set into `Agent.spec.enabledTools` where it is empty. Empty means "no tools" from this release (the runtime denies everything an unset `AGENT_TOOLS` names), so agents that never had a grant have to be given one before they restart — which is why this one runs before the upgrade, not after. Set `false` to run it yourself (`kubectl exec deploy/hub -n <ns> -- /hub migrate-enabled-tools -n <ns>`) and grant the tools by hand. A failing Job fails the upgrade on purpose: an agent left with an empty grant comes up with no tools. See [the upgrade guide](../../docs/upgrade-guide.md#granting-tools-explicitly-empty-enabledtools) |
+| `migrations.enabledTools.extraArgs` | list | `[]` | Extra args for the command, e.g. `["--all-namespaces"]` for a multi-namespace install. Not `["--dry-run"]`: on this `pre-upgrade` hook it writes nothing while the upgrade still proceeds, so every agent left without a grant comes up with no tools — dry-run it with the `kubectl exec` command above instead |
+| `migrations.enabledTools.resources` | object | `{}` | CPU/memory for the Job container |
+| `migrations.enabledTools.nodeSelector` | object | `{}` | Node selection for the Job pod |
+| `migrations.enabledTools.tolerations` | list | `[]` | Tolerations for the Job pod |
 
 The Job runs as the hub's own `hub` ServiceAccount, which already has
 `get`/`list`/`patch` on `ainsel.dev/agents` — no extra RBAC — and uses the

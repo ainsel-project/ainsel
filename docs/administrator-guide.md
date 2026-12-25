@@ -984,8 +984,16 @@ plugins:
     keyless:                    # issuer + exactly one of subject / subjectRegExp
       - issuer: https://token.actions.githubusercontent.com
         subjectRegExp: ^https://github\.com/acme/.+/\.github/workflows/release\.yml@refs/tags/v.+$
+    registryAuthSecrets: []     # optional docker config Secrets for private registries
     trustedRootFile: ""         # empty = the public-good sigstore root
 ```
+
+For a private registry, list the names of docker-server Secrets in the
+release namespace, for example `registryAuthSecrets: [ghcr-pull]`. The
+operator reads and parses those Secrets once at startup; restart the
+operator after rotating or replacing them. A missing, wrongly typed, or
+malformed Secret prevents startup rather than silently falling back to
+anonymous verification.
 
 `requireSignature: false` accepts unsigned images; it does not make a
 signature that *is* present any less required to verify. Turning it off is a

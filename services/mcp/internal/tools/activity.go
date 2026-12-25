@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -91,17 +90,12 @@ func (a *ActivityTools) SummarizeAgentActivity(ctx context.Context, req mcp.Call
 	q := url.Values{}
 	q.Set("since", since.Format(time.RFC3339))
 	q.Set("until", until.Format(time.RFC3339))
-	q.Set("limit", strconv.Itoa(activityInvocationCap))
-	body, err := hubGet(ctx, a.HTTPClient, a.HubURL, "/api/v1/invocations?"+q.Encode())
+	pageSet, err := readHubPages(ctx, a.HTTPClient, a.HubURL, "/api/v1/invocations", q, "invocations", activityInvocationCap)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("failed to list invocations: %v", err)), nil
 	}
-
-	invocations, err := decodeInvocations(body)
-	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("failed to parse invocations: %v", err)), nil
-	}
-	invocationsCapped := len(invocations) >= activityInvocationCap
+	invocations := pageSet.Items
+	invocationsCapped := pageSet.Total > len(invocations)
 
 	byAgent := map[string]*agentActivityStats{}
 	for _, inv := range invocations {
@@ -159,18 +153,9 @@ func (a *ActivityTools) SummarizeAgentActivity(ctx context.Context, req mcp.Call
 		out["invocationsCapped"] = true
 		out["invocationsCapNote"] = fmt.Sprintf("underlying fetch was capped at %d invocations; summary may be incomplete for very busy windows", activityInvocationCap)
 	}
-	body, err = json.MarshalIndent(out, "", "  ")
+	body, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("failed to marshal output: %v", err)), nil
 	}
 	return mcp.NewToolResultText(string(body)), nil
-}
-
-// decodeInvocations accepts both the hub's wrapper response
-// ({"invocations":[...], "total":...}) and a bare array. The hub currently
-// returns the wrapper; we accept either form so the tool keeps working if the
-// hub flattens the shape later. Empty or null invocations is treated as an
-// empty result set (see decodeWrapped).
-func decodeInvocations(body []byte) ([]map[string]any, error) {
-	return decodeWrapped(body, "invocations")
 }
