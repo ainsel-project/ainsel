@@ -345,3 +345,100 @@ func TestMCPBearerForServer_RowEditDivergesFromImageSnapshot(t *testing.T) {
 		t.Errorf("expected the matching image to answer, got %q", got)
 	}
 }
+
+// unionSchemaMCPServer stands up a streamable-HTTP MCP server whose tool carries
+// JSON Schema with union-typed "type" values — the shape github-mcp-server v2.3.0
+// emits, e.g. "type": ["string", "null"]. The schema is registered raw so the test
+// server sends it verbatim instead of normalizing it away. (#425)
+func unionSchemaMCPServer(t *testing.T) string {
+	t.Helper()
+	srv := mcpserver.NewMCPServer("union-test", "1.0.0")
+	srv.AddTool(
+		mcp.NewToolWithRawSchema("create_release", "Create a release", json.RawMessage(`{
+			"type": ["object", "null"],
+			"properties": {
+				"tag": {"type": ["string", "null"]},
+				"labels": {"type": ["array", "null"], "items": {"type": ["string", "null"]}}
+			},
+			"required": []
+		}`)),
+		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return mcp.NewToolResultText("ok"), nil
+		},
+	)
+	inner := mcpserver.NewStreamableHTTPServer(srv)
+	ts := httptest.NewServer(inner)
+	t.Cleanup(ts.Close)
+	return ts.URL
+}
+
+// A server whose tools/list declares union-typed JSON Schema types must not
+// collapse the whole listing: the tools are catalogued, no warning is raised.
+// (#425 — github-mcp-server v2.3.0 returned zero tools with this shape.)
+func TestRefreshMCP_AcceptsUnionTypedSchemas(t *testing.T) {
+	url := unionSchemaMCPServer(t)
+	s := testServer(t, imageWithMCPServer("img-a", url, "", nil))
+
+	tools, warnings := refreshImage(t, s, "img-a")
+
+	if len(warnings) != 0 {
+		t.Errorf("expected no warnings for a union-typed listing, got %v", warnings)
+	}
+	if len(tools) != 1 || tools[0].Name != "mcp__forge__create_release" {
+		t.Fatalf("expected the union-typed tool to be catalogued, got %+v", tools)
+	}
+	if tools[0].Description != "Create a release" {
+		t.Errorf("description lost: %+v", tools[0])
+	}
+}
+
+// Per-server error semantics stay: a genuinely malformed tools/list answer is
+// still a failure the hub reports as a warning instead of cataloguing anything.
+func TestRefreshMCP_StillRejectsMalformedToolsList(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID     any    `json:"id"`
+			Method string `json:"method"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch req.Method {
+		case "initialize":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      req.ID,
+				"result": map[string]any{
+					"protocolVersion": "2025-11-25",
+					"capabilities":    map[string]any{},
+					"serverInfo":      map[string]any{"name": "broken", "version": "0.0.0"},
+				},
+			})
+		case "tools/list":
+			// tools must be an array; this answer is not.
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"jsonrpc": "2.0",
+				"id":      req.ID,
+				"result": map[string]any{
+					"tools": "not an array",
+				},
+			})
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{}})
+		}
+	}))
+	t.Cleanup(ts.Close)
+
+	s := testServer(t, imageWithMCPServer("img-a", ts.URL, "", nil))
+
+	tools, warnings := refreshImage(t, s, "img-a")
+
+	if len(tools) != 0 {
+		t.Errorf("expected no tools from a malformed listing, got %+v", tools)
+	}
+	if len(warnings) != 1 || warnings[0] == "" {
+		t.Fatalf("expected one warning naming the failure, got %v", warnings)
+	}
+}

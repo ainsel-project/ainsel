@@ -93,6 +93,21 @@ func (s *Server) handlePluginAgentMCP(w http.ResponseWriter, r *http.Request, pl
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")
 		return
 	}
+
+	// On this path the signed token is the only caller identity: no plain
+	// X-Ainsel-Context is stamped (see agentPluginToolHandler). A plugin at
+	// or above pluginApi 1.2 verifies the token as authentication, so a
+	// plugin that opted in but has no signing key is not routed to at all —
+	// the hub answers 503 rather than an unauthenticated call. Anyone else
+	// keeps the legacy behaviour with a warning.
+	if err := s.requireContextKey(ctx, pluginID, agentContextClaims(pluginID, caller.agentName, caller.invocationID)); err != nil {
+		if errors.Is(err, errPluginContextKeyMissing) && contextTokenRequired(manifest) {
+			httpx.WriteError(w, http.StatusServiceUnavailable, "plugin signing key is not available")
+			return
+		}
+		slog.Warn("plugin context token unavailable, forwarding without it", "plugin", pluginID, "error", err)
+	}
+
 	target := pluginMCPTarget(plugin.Name, endpoint, manifest)
 
 	// The tool list is the plugin's own answer, read as the plugin's background
@@ -103,7 +118,8 @@ func (s *Server) handlePluginAgentMCP(w http.ResponseWriter, r *http.Request, pl
 		writePluginMintError(w, err)
 		return
 	}
-	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential)
+	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential,
+		s.pluginContextTokenFunc(plugin.Name, backgroundContextClaims(plugin.Name)))
 	if err != nil {
 		slog.Warn("agent plugin mcp: plugin unreachable", "plugin", plugin.Name, "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")
@@ -143,9 +159,14 @@ func (s *Server) agentPluginToolHandler(pluginID, toolName string, target plugin
 		// id — and no authenticated user. The context header describes a user
 		// caller (kind "user"); stamping one onto an agent call would
 		// misrepresent the caller, so it stays empty (#414).
+		// The signed caller-context token: the hub's statement that it put
+		// this agent's identity on the wire. No plain X-Ainsel-Context is
+		// stamped on this path (see above), so the token is the caller
+		// identity the plugin verifies.
 		result, err := s.getPluginMCPClient().CallTool(ctx, target, pluginmcp.CallOptions{
 			Credential:   credential,
 			InvocationID: caller.invocationID,
+			ContextToken: s.pluginContextTokenFunc(pluginID, agentContextClaims(pluginID, caller.agentName, caller.invocationID)),
 		}, toolName, req.GetArguments())
 		if err != nil {
 			slog.Warn("agent plugin mcp: call failed", "plugin", pluginID, "tool", toolName, "error", err)
