@@ -139,6 +139,7 @@ the operator pod (the pod template carries a checksum of the ConfigMap).
 | `plugins.signing.keys` | list | `[]` | PEM-encoded public keys (cosign `--key` form). RSA keys below 2048 bits are rejected when the policy loads |
 | `plugins.signing.keyless` | list | `[]` | Sigstore identities: `issuer` plus **exactly one** of `subject` (exact) or `subjectRegExp` (Go regexp, must be anchored with `^` and `$`) |
 | `plugins.signing.trustedRootFile` | string | `""` | In-cluster path to a sigstore `trusted_root.json`, for installs that cannot reach the public TUF mirror. Empty means public good — mount the file yourself via `eventGatewayOperator.extraVolumes` and point here |
+| `plugins.signing.registryAuthSecrets` | list | `[]` | Names of docker-server Secrets in the release namespace the operator reads registry credentials from when verifying signatures (rendered as `PLUGIN_REGISTRY_AUTH_SECRETS`). Needed for plugin images in private registries, e.g. the `ghcr-pull` secret a plugin pod pulls through. Empty verifies anonymously. Secrets are read and parsed once at startup; restart the operator after rotating or replacing them. A missing, wrongly typed, or malformed Secret prevents the operator from starting rather than silently falling back to anonymous verification |
 
 A file the operator cannot parse or validate (unknown key, bad PEM, a keyless
 entry with both `subject` and `subjectRegExp`) is a startup error, and the

@@ -8,11 +8,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
+	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
+	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/sigstore/cosign/v3/pkg/cosign"
 	"github.com/sigstore/cosign/v3/pkg/oci"
+	ociremote "github.com/sigstore/cosign/v3/pkg/oci/remote"
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore/pkg/cryptoutils"
 	"github.com/sigstore/sigstore/pkg/signature"
@@ -37,7 +41,12 @@ type Verifier interface {
 //
 // If the policy specifies a TrustedRootFile, it is loaded and validated now.
 // A missing or invalid file returns an error.
-func NewCosignVerifier(p *Policy) (Verifier, error) {
+//
+// keychain supplies registry credentials (e.g. a k8s keychain built from
+// docker-server Secrets) so signatures can be verified against images in
+// private registries. A nil keychain (including a typed nil pointer) keeps
+// verification anonymous.
+func NewCosignVerifier(p *Policy, keychain authn.Keychain) (Verifier, error) {
 	var trustedRoot root.TrustedMaterial
 
 	// Load trusted root file if specified, so errors are caught early.
@@ -54,13 +63,36 @@ func NewCosignVerifier(p *Policy) (Verifier, error) {
 		trustedRoot: trustedRoot,
 		verifyImage: cosign.VerifyImageSignatures,
 	}
+	if !isNilKeychain(keychain) {
+		// Give cosign's registry client the keychain so private registries
+		// (e.g. ghcr.io behind a pull secret) can be read during verification.
+		cv.registryOpts = []ociremote.Option{
+			ociremote.WithRemoteOptions(remote.WithAuthFromKeychain(keychain)),
+		}
+	}
 	return cv, nil
 }
 
+// isNilKeychain also recognizes an interface containing a nil pointer. Passing
+// such a value to cosign would panic when its keychain is resolved.
+func isNilKeychain(keychain authn.Keychain) bool {
+	if keychain == nil {
+		return true
+	}
+	v := reflect.ValueOf(keychain)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	default:
+		return false
+	}
+}
+
 type cosignVerifier struct {
-	policy      *Policy
-	trustedRoot root.TrustedMaterial
-	verifyImage func(ctx context.Context, signedImgRef name.Reference, co *cosign.CheckOpts) ([]oci.Signature, bool, error)
+	policy       *Policy
+	trustedRoot  root.TrustedMaterial
+	verifyImage  func(ctx context.Context, signedImgRef name.Reference, co *cosign.CheckOpts) ([]oci.Signature, bool, error)
+	registryOpts []ociremote.Option
 }
 
 // Verify verifies a plugin image signature.
@@ -132,7 +164,7 @@ func (v *cosignVerifier) verifyWithKey(ctx context.Context, ref name.Reference, 
 			IgnoreTlog:         true,
 			IgnoreSCT:          true,
 			NewBundleFormat:    useNewBundle,
-			RegistryClientOpts: nil,
+			RegistryClientOpts: v.registryOpts,
 		}
 
 		sigs, ok, err := v.verifyImage(ctx, ref, co)
@@ -196,7 +228,7 @@ func (v *cosignVerifier) verifyKeyless(ctx context.Context, ref name.Reference) 
 			IgnoreTlog:         false, // tlog not ignored for keyless
 			IgnoreSCT:          false,
 			NewBundleFormat:    useNewBundle,
-			RegistryClientOpts: nil,
+			RegistryClientOpts: v.registryOpts,
 		}
 
 		sigs, ok, err := v.verifyImage(ctx, ref, co)
