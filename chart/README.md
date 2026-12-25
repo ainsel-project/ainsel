@@ -214,6 +214,7 @@ listed:
 | [`auth.internalValidateSecret` / `auth.skillsMcpToken`](docs/configuration.md#auth) | `""` (feature off) | Internal credentials; keep them deliberately separate |
 | [`networkPolicy.enabled`](docs/configuration.md#networkpolicy) | `true` | Default-deny ingress; requires a policy-enforcing CNI |
 | [`networkPolicy.allowAcmeSolver`](docs/configuration.md#networkpolicy) | `true` | Let ingress reach cert-manager HTTP-01 solver pods |
+| [`agentEgress.proxy.enabled`](docs/configuration.md#agent-egress) | `false` | Replace open 443 agent egress with a domain allow-list enforced by an in-cluster Squid proxy (`allowedDomains`/`presets`); each allow-list entry also covers every subdomain of it (Squid `dstdomain`), so keep the list as narrow as the domains you actually need; tools that ignore `HTTPS_PROXY` then fail closed — verify the agent runtime honors the proxy first |
 | [`createNamespace`](docs/configuration.md#global) | `false` | Render a `Namespace` object; prefer `--create-namespace` |
 | [`global.imageRegistry`](docs/configuration.md#global) | `ghcr.io/ainsel-project` | Registry prefix for every project image; each `*.image.repository` is a bare name. Set `""` to pull the pre-namespace Docker Hub images as written. Not applied to the bundled PostgreSQL image |
 | [`eventGatewayOperator.clusterWideRbac`](docs/configuration.md#event-gateway-operator) | `true` | ClusterRole/CRB required by released operator images; one gateway operator per cluster while enabled |
@@ -221,6 +222,7 @@ listed:
 | [`postgres.auth.existingSecret`](docs/configuration.md#postgres) | `""` (auto-generated) | Bring your own DB credentials (keys `username`, `password`, `database`, `dsn`) |
 | [`hub.platformExternalUrl`](docs/configuration.md#hub) | `""` (derived) | Externally-reachable platform URL used in generated links |
 | [`migrations.skillsShape.enabled`](docs/configuration.md#migrations) | `true` | One-time `Agent.spec.skills` wrapper→list rewrite as a post-install/post-upgrade Job; the rewrite must follow the CRD apply, so turning it off leaves a manual step in the upgrade window |
+| [`migrations.enabledTools.enabled`](docs/configuration.md#migrations) | `true` | One-time empty→explicit `Agent.spec.enabledTools` rewrite as a **pre**-upgrade Job; an empty grant now means no tools, so agents that never had one are granted their current set before any pod restarts. Turning it off leaves a manual step in the upgrade window |
 
 Comments in `values.yaml` document every nested key; the tables in
 [docs/configuration.md](docs/configuration.md) mirror them.

@@ -2,14 +2,16 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 )
+
+const maxInvocationListLimit = 500
 
 // InvocationTools wraps the hub's /api/v1/invocations endpoints. The hub
 // currently supports the agent, status, since, and page/pageSize query
@@ -63,14 +65,27 @@ func (i *InvocationTools) ListInvocations(ctx context.Context, req mcp.CallToolR
 		q.Set("until", v)
 	}
 	limit := defaultArgInt(args, "limit", 50)
-	q.Set("limit", strconv.Itoa(limit))
-	path := "/api/v1/invocations"
-	if encoded := q.Encode(); encoded != "" {
-		path += "?" + encoded
+	if limit > maxInvocationListLimit {
+		limit = maxInvocationListLimit
 	}
-	body, err := hubGet(ctx, i.HTTPClient, i.HubURL, path)
+	pageSet, err := readHubPages(ctx, i.HTTPClient, i.HubURL, "/api/v1/invocations", q, "invocations", limit)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("failed to list invocations: %v", err)), nil
+	}
+	envelope := pageSet.FirstPage
+	if envelope == nil {
+		envelope = map[string]any{}
+	}
+	// The answer is the pages read together, so the first page's own page
+	// numbers would describe something the caller never sees.
+	delete(envelope, "page")
+	delete(envelope, "pageSize")
+	delete(envelope, "totalPages")
+	envelope["invocations"] = pageSet.Items
+	envelope["total"] = pageSet.Total
+	body, err := json.Marshal(envelope)
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("failed to marshal invocations: %v", err)), nil
 	}
 	body = annotateListWithTotal(body, "invocations", "more invocations available — pass limit=N to fetch more")
 	return mcp.NewToolResultText(string(body)), nil
