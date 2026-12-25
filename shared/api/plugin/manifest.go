@@ -30,7 +30,13 @@ import (
 // HostAPIVersion is the plugin API version this build of AInsel implements.
 // It is the host side of Compatible: a manifest targeting a newer minor than
 // this is incompatible.
-const HostAPIVersion = "1.1"
+//
+// 1.2 adds the signed caller context: the hub signs X-Ainsel-Context-Token
+// with the plugin's own key from its key Secret, and a plugin declaring 1.2
+// verifies the caller from the token instead of trusting the network. The
+// minor bump is purely additive — plugins below 1.2 keep the unsigned
+// context headers and the hub keeps serving them.
+const HostAPIVersion = "1.2"
 
 // PageVisibilityAdmin is the visibility value for pages that should only be
 // accessible to administrators.
@@ -522,4 +528,23 @@ func validatePath(field, path string) error {
 	}
 
 	return nil
+}
+
+// AtLeast reports whether the manifest's pluginApi version is at least
+// version — both must be "MAJOR.MINOR". The hub uses it to recognise the
+// plugins that opted into the signed caller context (pluginApi >= 1.2) and
+// can therefore be refused routing rather than forwarded to unverified.
+func AtLeast(pluginAPI, version string) (bool, error) {
+	pm, pn, err := parseAPIVersion(pluginAPI)
+	if err != nil {
+		return false, fmt.Errorf("plugin: invalid pluginApi %q: %w", pluginAPI, err)
+	}
+	vm, vn, err := parseAPIVersion(version)
+	if err != nil {
+		return false, fmt.Errorf("plugin: invalid version %q: %w", version, err)
+	}
+	if pm != vm {
+		return pm > vm, nil
+	}
+	return pn >= vn, nil
 }
