@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -144,6 +145,20 @@ func (f *pluginToolsFixture) total() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.requests)
+}
+
+// contextHeader returns the X-Ainsel-Context of the last request that served
+// the given JSON-RPC method ("", when none carried one).
+func (f *pluginToolsFixture) contextHeader(method string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	h := ""
+	for _, r := range f.requests {
+		if r.method == method {
+			h = r.header.Get("X-Ainsel-Context")
+		}
+	}
+	return h
 }
 
 // credential returns the X-Ainsel-Credential of the single request that served
@@ -471,6 +486,66 @@ func TestPluginToolsCall_ForwardsUserCredential(t *testing.T) {
 	}
 	if claims.PluginID != "mem0" {
 		t.Errorf("credential pluginId: got %q, want \"mem0\"", claims.PluginID)
+	}
+}
+
+// TestPluginToolsCall_ForwardsUserContext: a user tool call reaches the plugin
+// with X-Ainsel-Context describing the caller — the same shape the console
+// proxy stamps: kind "user", the caller's sub and username, the admin flag,
+// the plugin id and the plugin's approved permissions. The background
+// tools/list of the same call must stay context-free. (#414)
+func TestPluginToolsCall_ForwardsUserContext(t *testing.T) {
+	f := newPluginToolsFixture(t)
+	s, _ := pluginToolsTestServer(t, pluginToolsPluginCR(t, "mem0", false, f.endpoint()))
+
+	rec := doPluginToolsCall(t, s, `{"pluginId":"mem0","tool":"search","arguments":{"query":"hello"}}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/v1/plugin-tools/call: got %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+
+	encoded := f.contextHeader("tools/call")
+	if encoded == "" {
+		t.Fatal("tools/call carried no X-Ainsel-Context")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil {
+		t.Fatalf("X-Ainsel-Context is not base64 raw-URL: %v", err)
+	}
+	var pc struct {
+		PluginID    string   `json:"pluginId"`
+		Kind        string   `json:"kind"`
+		Sub         string   `json:"sub"`
+		Username    string   `json:"username"`
+		IsAdmin     bool     `json:"isAdmin"`
+		Permissions []string `json:"permissions"`
+		Groups      []any    `json:"groups"`
+	}
+	if err := json.Unmarshal(raw, &pc); err != nil {
+		t.Fatalf("X-Ainsel-Context is not JSON: %v", err)
+	}
+	if pc.Kind != plugincreds.KindUser {
+		t.Errorf("context kind: got %q, want %q", pc.Kind, plugincreds.KindUser)
+	}
+	if pc.Sub != pluginToolsUserSub {
+		t.Errorf("context sub: got %q, want %q", pc.Sub, pluginToolsUserSub)
+	}
+	if pc.Username != pluginToolsUser {
+		t.Errorf("context username: got %q, want %q", pc.Username, pluginToolsUser)
+	}
+	if !pc.IsAdmin {
+		t.Errorf("context isAdmin: got false, want true (the test server's store reads every caller as admin)")
+	}
+	if pc.PluginID != "mem0" {
+		t.Errorf("context pluginId: got %q, want %q", pc.PluginID, "mem0")
+	}
+	if pc.Permissions == nil || len(pc.Permissions) != 0 {
+		t.Errorf("context permissions: got %v, want an empty list (the plugin approved none)", pc.Permissions)
+	}
+
+	// The tool list of the same call runs as the background identity: no
+	// caller context may leak into it.
+	if got := f.contextHeader("tools/list"); got != "" {
+		t.Errorf("tools/list carried X-Ainsel-Context %q, want empty", got)
 	}
 }
 

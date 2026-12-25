@@ -207,6 +207,11 @@ type AgentLLMInfo struct {
 	// should match the context limit the actual LLM endpoint enforces. A
 	// pointer keeps it distinguishable from "unset".
 	ContextWindow *int `json:"contextWindow,omitempty"`
+	// ThinkingLevelMap mirrors spec.llm.thinkingLevelMap: pi thinking level ->
+	// the value the model accepts ("" marks a level unsupported). On update,
+	// an absent map keeps the stored one, {} clears it, and any other map
+	// replaces it whole.
+	ThinkingLevelMap map[string]string `json:"thinkingLevelMap,omitempty"`
 	// ModelLicense mirrors spec.llm.modelLicense: the licence the named model
 	// arrives under, as reviewed by whoever set it. Mirrored verbatim — the
 	// hub never verifies the value (docs/model-licensing.md).
@@ -414,8 +419,9 @@ func toSimpleAgentResponse(a agentv1alpha1.Agent, imageDisplayName string) Simpl
 			MaxTurns:      a.Spec.LLM.MaxTurns,
 			Temperature:   a.Spec.LLM.Temperature,
 			Vision:        a.Spec.LLM.Vision,
-			ContextWindow: a.Spec.LLM.ContextWindow,
-			ModelLicense:  a.Spec.LLM.ModelLicense,
+			ContextWindow:    a.Spec.LLM.ContextWindow,
+			ThinkingLevelMap: a.Spec.LLM.ThinkingLevelMap,
+			ModelLicense:     a.Spec.LLM.ModelLicense,
 		},
 		EnabledTools: a.Spec.EnabledTools,
 		UpdatedAt:    agentUpdatedAt(a),
@@ -1106,6 +1112,16 @@ func (s *Server) applyAgentRequest(ctx context.Context, in agentApplyInput) erro
 		if req.LLM.ContextWindow != nil {
 			spec.LLM.ContextWindow = req.LLM.ContextWindow
 		}
+		if req.LLM.ThinkingLevelMap != nil {
+			if msg := thinkingLevelMapProblem(req.LLM.ThinkingLevelMap); msg != "" {
+				return newAPIError(http.StatusBadRequest, msg)
+			}
+			if len(req.LLM.ThinkingLevelMap) == 0 {
+				spec.LLM.ThinkingLevelMap = nil
+			} else {
+				spec.LLM.ThinkingLevelMap = req.LLM.ThinkingLevelMap
+			}
+		}
 		if req.LLM.ModelLicense != "" {
 			spec.LLM.ModelLicense = req.LLM.ModelLicense
 		}
@@ -1452,4 +1468,19 @@ func (s *Server) deleteAgent(r *http.Request, w http.ResponseWriter, name string
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// piThinkingLevels are the keys spec.llm.thinkingLevelMap accepts — pi's
+// model thinking levels, the same list the CRD's validation rule names.
+var piThinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+// thinkingLevelMapProblem names the first key that is not a pi thinking level,
+// so a typo is a 400 that says which key rather than a CRD rejection.
+func thinkingLevelMapProblem(m map[string]string) string {
+	for k := range m {
+		if !slices.Contains(piThinkingLevels, k) {
+			return fmt.Sprintf("llm.thinkingLevelMap key %q is not a pi thinking level (want one of %s)", k, strings.Join(piThinkingLevels, ", "))
+		}
+	}
+	return ""
 }

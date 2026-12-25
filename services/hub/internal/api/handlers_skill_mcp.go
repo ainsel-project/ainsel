@@ -49,13 +49,31 @@ const (
 
 // skillMCPServer builds the MCP server for the catalogue. Two tools: find
 // something, then read it. Nothing here writes.
+//
+// It also carries the skill half of the MCP Skills extension that mcp-go can
+// express natively: the resources capability plus the extension advertisement
+// in initialize, and the skill://{id}/SKILL.md resource template behind
+// resources/read. The extension's two custom methods (skills/list,
+// skills/get) cannot be registered in this library at all — HandleMessage is
+// a fixed switch — so they are answered one layer out, in skillSkillsRouter;
+// see handlers_skill_extension.go.
 func skillMCPServer(d SkillDiscovery) *server.StreamableHTTPServer {
 	srv := server.NewMCPServer(
 		"ainsel-skill-catalogue",
 		"0.1.0",
 		server.WithToolCapabilities(false),
 		server.WithRecovery(),
+		// Skills are served as single-file skills today, so directoryRead
+		// is false; revisit if supporting files ever land in the store.
+		// No subscribe, no listChanged: the catalogue is a Postgres read,
+		// not a subscription source.
+		server.WithResourceCapabilities(false, false),
+		server.WithExtensions(map[string]any{
+			skillsExtensionName: map[string]any{"directoryRead": false},
+		}),
 	)
+
+	srv.AddResourceTemplate(skillResourceTemplate(), readSkillResource(d))
 
 	srv.AddTool(
 		mcp.NewTool("search_skills",

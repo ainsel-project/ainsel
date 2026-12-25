@@ -826,3 +826,54 @@ func TestUpdateAgent_McpServersEmptyConnectsNone(t *testing.T) {
 		t.Errorf("expected explicit empty MCP selection; got: %s", rec.body)
 	}
 }
+
+// thinking_level_map reaches the hub as llm.thinkingLevelMap, and an empty
+// object is still sent: the hub reads {} as "clear the map".
+func TestUpdateAgent_ThinkingLevelMap(t *testing.T) {
+	for _, tc := range []struct {
+		name, arg, want string
+	}{
+		{"set", `{"medium":"high","max":""}`, `"thinkingLevelMap":{"max":"","medium":"high"}`},
+		{"clear", `{}`, `"thinkingLevelMap":{}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var capturedBody string
+			hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				capturedBody = string(b)
+				_ = json.NewEncoder(w).Encode(map[string]any{"id": "a-qwen", "llm": map[string]any{"model": "qwen4-35b-a3b"}})
+			}))
+			defer hub.Close()
+
+			at := &AgentTools{HubURL: hub.URL, HTTPClient: hub.Client()}
+			req := mcp.CallToolRequest{}
+			req.Params.Arguments = map[string]any{"name": "a-qwen", "thinking_level_map": tc.arg}
+			result, err := at.UpdateAgent(context.Background(), req)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if result.IsError {
+				t.Fatalf("tool returned error: %s", result.Content[0].(mcp.TextContent).Text)
+			}
+			if !strings.Contains(capturedBody, tc.want) {
+				t.Errorf("request body = %s, want it to contain %s", capturedBody, tc.want)
+			}
+			if strings.Contains(capturedBody, `"model"`) {
+				t.Errorf("thinking_level_map alone must not send the model; got: %s", capturedBody)
+			}
+		})
+	}
+}
+
+func TestUpdateAgent_ThinkingLevelMapInvalidJSON(t *testing.T) {
+	at := &AgentTools{HubURL: "http://unused.invalid", HTTPClient: http.DefaultClient}
+	req := mcp.CallToolRequest{}
+	req.Params.Arguments = map[string]any{"name": "a-qwen", "thinking_level_map": `{"medium":`}
+	result, err := at.UpdateAgent(context.Background(), req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Content[0].(mcp.TextContent).Text, "thinking_level_map") {
+		t.Fatalf("expected a thinking_level_map JSON error; got: %+v", result)
+	}
+}

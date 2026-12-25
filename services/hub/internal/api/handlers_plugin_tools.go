@@ -21,8 +21,10 @@ import (
 // The plugin tool surface for AInsel's own MCP server (operators). The hub is the
 // only MCP client of a plugin: services/mcp never talks to a plugin, it asks the
 // hub which tools exist and hands a call back to the hub, which attaches the
-// caller's credential. That keeps the audience rule in one place — an
-// agent-audience tool is neither listed nor callable here, for anyone.
+// caller's credential and caller context (X-Ainsel-Credential and
+// X-Ainsel-Context, the same pair the console proxy stamps). That keeps the
+// audience rule in one place — an agent-audience tool is neither listed nor
+// callable here, for anyone.
 
 // pluginToolEntry is one tool in the operator list. Name is the plugin's own
 // tool name; services/mcp prefixes it with the plugin id when it registers the
@@ -90,7 +92,8 @@ func (s *Server) handleInternalPluginTools(w http.ResponseWriter, r *http.Reques
 			slog.Debug("plugin tools: background credential failed, skipping plugin", "plugin", plugin.Name, "error", err)
 			continue
 		}
-		tools, err := s.getPluginMCPClient().ListTools(ctx, pluginMCPTarget(plugin.Name, endpoint, manifest), credential)
+		tools, err := s.getPluginMCPClient().ListTools(ctx, pluginMCPTarget(plugin.Name, endpoint, manifest), credential,
+			s.pluginContextTokenFunc(plugin.Name, backgroundContextClaims(plugin.Name)))
 		if err != nil {
 			slog.Debug("plugin tools: plugin unreachable, skipping", "plugin", plugin.Name, "error", err)
 			continue
@@ -131,7 +134,10 @@ type pluginToolCallRequest struct {
 // CallToolResult unchanged (a tool-level error stays inside it as isError). The
 // caller is an authenticated user — this route is on the user-auth surface and
 // is deliberately absent from the plugin-credential route table, so an `ainselp_`
-// caller cannot call tools back into the hub.
+// caller cannot call tools back into the hub. The call carries the caller's
+// credential and context, so a plugin that identifies its caller from
+// X-Ainsel-Context (its admin gates do) sees the user here exactly as it does
+// on the console proxy path.
 //
 // Status codes: plugin missing/disabled/not Ready → 404; tool unknown or of the
 // agent audience → 404 "tool not found"; plugin unreachable → 502.
@@ -190,7 +196,8 @@ func (s *Server) handlePluginToolCall(w http.ResponseWriter, r *http.Request) {
 		writePluginMintError(w, err)
 		return
 	}
-	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential)
+	tools, err := s.getPluginMCPClient().ListTools(ctx, target, listCredential,
+		s.pluginContextTokenFunc(plugin.Name, backgroundContextClaims(plugin.Name)))
 	if err != nil {
 		slog.Warn("plugin tool call: plugin unreachable", "plugin", plugin.Name, "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")
@@ -207,7 +214,35 @@ func (s *Server) handlePluginToolCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := s.getPluginMCPClient().CallTool(ctx, target, pluginmcp.CallOptions{Credential: credential}, body.Tool, body.Arguments)
+	// The plugin reads its caller from X-Ainsel-Context alone on this path, so
+	// the call must carry the same context the console proxy stamps: user kind,
+	// the plugin id, and the plugin's approved permissions. Any failure stops
+	// the call instead of forwarding the credential without the context — a
+	// credential-only call reads as "no caller" to the plugin and its admin
+	// gates refuse everyone.
+	contextHeader, err := s.pluginContextHeader(r, user, plugin.Name, plugin.Spec.ApprovedPermissions)
+	if err != nil {
+		slog.Warn("plugin tool call: caller context failed", "plugin", plugin.Name, "error", err)
+		httpx.WriteError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	// The signed companion of the plain context. A plugin at or above
+	// pluginApi 1.2 verifies the token and must not be routed to without
+	// one; anyone else keeps the legacy headers with a warning.
+	var contextToken pluginmcp.TokenFunc
+	tokenFunc, err := s.userContextSigning(ctx, r, user, plugin.Name, plugin.Spec.ApprovedPermissions)
+	if err != nil {
+		if errors.Is(err, errPluginContextKeyMissing) && contextTokenRequired(manifest) {
+			httpx.WriteError(w, http.StatusServiceUnavailable, "plugin signing key is not available")
+			return
+		}
+		slog.Warn("plugin context token unavailable, calling without it", "plugin", plugin.Name, "error", err)
+	} else {
+		contextToken = tokenFunc
+	}
+
+	result, err := s.getPluginMCPClient().CallTool(ctx, target, pluginmcp.CallOptions{Credential: credential, Context: contextHeader, ContextToken: contextToken}, body.Tool, body.Arguments)
 	if err != nil {
 		slog.Warn("plugin tool call failed", "plugin", plugin.Name, "tool", body.Tool, "error", err)
 		httpx.WriteError(w, http.StatusBadGateway, "plugin unreachable")

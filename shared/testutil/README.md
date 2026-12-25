@@ -27,8 +27,8 @@ import "github.com/ainsel-project/ainsel/shared/testutil"
 ```
 
 The helpers assume they are called from a project's `test/e2e/` directory
-(`GetProjectDir` strips `/test/e2e` from the working directory) — keep the
-callers in place.
+(`getProjectDir`, used internally by `Run`, strips `/test/e2e` from the
+working directory) — keep the callers in place.
 
 ## Testing
 

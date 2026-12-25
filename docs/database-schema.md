@@ -512,6 +512,25 @@ and derive honest presence flags from `COUNT(col) > 0` (`CacheReported`,
 
 ---
 
+### `token_rollups` (0038)
+
+The daily fold of `task_conversations` the token endpoints read once the raw
+transcripts have aged out (issue #417): one row per completed UTC day per
+`(agent_name, org, repo, event_type, model)` subject, holding the summed token
+components, the summed priced cost and the invocation count.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `day` | `DATE` (PK part) | `date_trunc('day', created_at)::date` of the source rows |
+| `agent_name`, `org`, `repo`, `event_type`, `model` | `TEXT NOT NULL DEFAULT ''` (PK parts) | The subject as reported; empty string = unreported, as on the raw rows |
+| `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` | `BIGINT NOT NULL` | Sums with `COALESCE` — a day whose cache figures were never reported sums to 0 here |
+| `cost_usd` | `DOUBLE PRECISION` | `COALESCE(SUM(cost_usd), 0)` |
+| `invocations` | `INTEGER NOT NULL` | `COUNT(DISTINCT invocation_id)` over the day's rows |
+| `cache_reported`, `cost_reported` | `BOOLEAN NOT NULL` | Snapshot of the #75 presence flags: `COUNT(raw col) > 0` over the day's raw rows, so "not reported" is a stored fact, not a recomputed one |
+
+Written only by `RollupCompletedDays` (idempotent — `ON CONFLICT DO NOTHING`);
+pruned by `PruneTokenRollups` per `HUB_TOKEN_ROLLUP_RETENTION_DAYS`.
+
 ### `auth_events`
 
 The auth audit trail (0028). These were slog lines only (`log_type=auth_event`),
@@ -593,15 +612,30 @@ non-fatal:
 
 | Table | Retention | Extra bound | Where |
 |-------|-----------|-------------|-------|
-| `task_logs` | 7 days | — | `tasklogs.DefaultRetention` |
-| `task_conversations` | 7 days | — | `tasklogs.ConversationRetention` |
-| `invocations` | 7 days | — | `invocations.Retention` |
+| `task_logs` | 7 days (default) | — | `HUB_TASK_LOG_RETENTION_DAYS` |
+| `task_conversations` | 7 days (default) | — | `HUB_CONVERSATION_RETENTION_DAYS` |
+| `invocations` | 7 days (default) | — | `HUB_INVOCATION_RETENTION_DAYS` |
+| `token_rollups` | 400 days (default; `0` = forever) | — | `HUB_TOKEN_ROLLUP_RETENTION_DAYS` |
 | `auth_events` | 90 days (default) | 100,000 rows, newest kept | `HUB_AUTH_EVENT_RETENTION_DAYS`, `HUB_AUTH_EVENT_MAX_ROWS` |
 
-The three observability retentions are deliberately equal so an invocation
-record, its transcript and its log lines expire together — a run is either
-fully readable or gone. Age is applied before the auth-event row cap: age is the
+The three observability retentions are deliberately equal by default so an
+invocation record, its transcript and its log lines expire together — a run is
+either fully readable or gone — but each is now separately configurable
+(issue #417). Widening the conversation retention past the invocation retention
+only affects transcript drill-down links; the token aggregates do not read
+per-invocation data. Age is applied before the auth-event row cap: age is the
 privacy/compliance lever, the cap is burst protection between sweeps.
+
+The same hourly sweep folds complete UTC days of `task_conversations` into
+`token_rollups` (token components, priced cost and the #75 reported/not-reported
+presence flags, one row per day × agent × org × repo × event_type × model)
+*before* it prunes conversation rows, and skips that pass's conversation prune
+entirely when the rollup itself failed — a failed sweep is retried next hour,
+and no day is ever pruned before it is folded. `ON CONFLICT DO NOTHING` makes
+the fold idempotent across restarts and re-runs. The token endpoints answer
+windows that reach past the conversation retention from the rollup rows for the
+completed days and from raw rows for the current day, so token history outlives
+the raw rows for as long as `token_rollups` is kept.
 
 Everything else is unbounded. The notable cases:
 
@@ -655,6 +689,7 @@ Useful when reading an old deployment's schema or reviewing a new migration.
 | 0032 | CHECK constraints on the enum-like columns: `agent_tasks.status`, `invocations.status`, `task_logs.level`, `chat_messages.role`, `auth_events.event_type`/`outcome` (validated `ADD CONSTRAINT`; bad pre-existing rows fail the migration until cleaned) |
 | 0033 | `personas.managed_by` — external-manager marker, mirroring `skills.managed_by` / `mcp_servers.managed_by` (issue #146) |
 | 0034 | `agent_tasks.expires_at` — the pickup deadline stamped at enqueue (`TASK_EXPIRY_SECONDS`), plus `expired` added to the `agent_tasks.status` CHECK; a queued task never picked up in time becomes terminal `expired` (issue #236) |
+| 0038 | `token_rollups` — the daily token/cost rollup the token endpoints read past the conversation retention (issue #417): PK `(day, agent_name, org, repo, event_type, model)`, nullable-cost presence flags snapshotted from the raw rows |
 
 ---
 

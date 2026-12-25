@@ -22,6 +22,7 @@ import (
 	"github.com/ainsel-project/ainsel/services/hub/internal/invocations"
 	"github.com/ainsel-project/ainsel/services/hub/internal/mcpservers"
 	"github.com/ainsel-project/ainsel/services/hub/internal/plugincreds"
+	"github.com/ainsel-project/ainsel/services/hub/internal/pluginctx"
 	"github.com/ainsel-project/ainsel/services/hub/internal/pluginmcp"
 	"github.com/ainsel-project/ainsel/services/hub/internal/prometheus"
 	"github.com/ainsel-project/ainsel/services/hub/internal/signin"
@@ -117,9 +118,15 @@ type Server struct {
 	signIn                 signin.Store
 	internalValidateSecret string
 	pluginCreds            *plugincreds.Issuer
-	pluginProxyTransport   http.RoundTripper
-	pluginProxyOnce        sync.Once
-	pluginMCPOnce          sync.Once
+	// pluginCtxKeys reads the per-plugin caller-context signing keys the
+	// event-gateway operator provisions, so the hub can sign
+	// X-Ainsel-Context-Token on every request it sends to a plugin. Built by
+	// New from the Kubernetes client; nil-safe (a hub with no keys signs
+	// nothing and warns).
+	pluginCtxKeys        *pluginctx.Loader
+	pluginProxyTransport http.RoundTripper
+	pluginProxyOnce      sync.Once
+	pluginMCPOnce        sync.Once
 	// routeLogOnce and routerOnce guard the lazy build of routeLog / router for
 	// a Server that was not built by New (the tests assemble one by hand). They
 	// make the first-use initialisation a happens-before edge for the reads on
@@ -191,6 +198,9 @@ type Server struct {
 	// handlers_observability.go, which decides between the two sources.
 	telemetry *telemetry.Store
 
+	// tokenRawRetention is how far back task_conversations rows still exist;
+	// token windows older than it are answered from token_rollups (#417).
+	tokenRawRetention time.Duration
 	// metricsSource pins which backend answers the event metric panels, from
 	// HUB_METRICS_SOURCE. Empty means the default: the hub's own records, with
 	// Prometheus behind them. See SetMetricsSource.
@@ -307,6 +317,11 @@ type Deps struct {
 	// MetricsSource pins which backend answers the event metric panels, from
 	// HUB_METRICS_SOURCE. Empty means the default (the hub's own records).
 	MetricsSource string
+	// TokenRawRetention is how far back task_conversations rows still exist
+	// (the configured conversation retention, issue #417). The token endpoints
+	// answer windows older than it from token_rollups and windows inside it
+	// from the raw rows. Zero applies tasklogs.ConversationRetention.
+	TokenRawRetention time.Duration
 	// RateLimitRPS / RateLimitBurst configure the per-IP limiter. RPS <= 0
 	// disables it.
 	RateLimitRPS   float64
@@ -487,12 +502,14 @@ func New(deps Deps) (*Server, error) {
 		eventQueue:             deps.EventQueue,
 		telemetry:              deps.Telemetry,
 		pluginCreds:            deps.PluginCreds,
+		pluginCtxKeys:          pluginctx.NewLoader(deps.Client, deps.Namespace),
 		pluginMCP:              deps.PluginMCP,
 		internalValidateSecret: deps.InternalValidateSecret,
 		skillsMCPToken:         deps.SkillsMCPToken,
 		agentMCPEnabled:        deps.AgentMCPEnabled,
 		wsAllowedOrigins:       deps.WSAllowedOrigins,
 		metricsSource:          deps.MetricsSource,
+		tokenRawRetention:      deps.TokenRawRetention,
 		userInfoURL:            deps.UserInfoURL,
 		passwordPolicy:         deps.PasswordPolicy,
 		defaultGroupID:         deps.DefaultGroupID,
@@ -504,6 +521,10 @@ func New(deps Deps) (*Server, error) {
 	s.taskStartTimeout = deps.TaskStartTimeout
 	if s.taskStartTimeout == 0 {
 		s.taskStartTimeout = DefaultTaskStartTimeout
+	}
+	s.tokenRawRetention = deps.TokenRawRetention
+	if s.tokenRawRetention <= 0 {
+		s.tokenRawRetention = tasklogs.ConversationRetention
 	}
 	s.llmCheckTimeout = llmCheckDefaultTimeout
 	if len(deps.LocalAuthSecret) > 0 {
@@ -528,7 +549,7 @@ func New(deps Deps) (*Server, error) {
 	}
 	if disc != nil {
 		s.skillDiscovery = disc
-		s.skillMCPHandler = s.requireCatalogueToken(skillMCPServer(disc).ServeHTTP)
+		s.skillMCPHandler = s.requireCatalogueToken(skillCatalogueHandler(disc).ServeHTTP)
 	}
 
 	mux := s.routes()

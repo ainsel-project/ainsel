@@ -405,9 +405,21 @@ func (r *AgentReconciler) reconcilePiModelsConfigMap(ctx context.Context, agent 
 	if agent.Spec.LLM.ContextWindow != nil && *agent.Spec.LLM.ContextWindow > 0 {
 		contextWindow = *agent.Spec.LLM.ContextWindow
 	}
+	// Without spec levels the provider's fragment is written verbatim, so an
+	// agent that sets none renders byte-for-byte what it did before the field.
 	thinkingLevelMapBlock := ""
-	if pp.ThinkingLevelMap != "" {
-		thinkingLevelMapBlock = ",\n                    " + pp.ThinkingLevelMap
+	if len(agent.Spec.LLM.ThinkingLevelMap) == 0 {
+		if pp.ThinkingLevelMap != "" {
+			thinkingLevelMapBlock = ",\n                    " + pp.ThinkingLevelMap
+		}
+	} else if levels, err := thinkingLevelMap(pp.ThinkingLevelMap, agent.Spec.LLM.ThinkingLevelMap); err != nil {
+		return err
+	} else if levels != nil {
+		b, err := json.Marshal(levels)
+		if err != nil {
+			return fmt.Errorf("rendering thinkingLevelMap: %w", err)
+		}
+		thinkingLevelMapBlock = ",\n                    \"thinkingLevelMap\": " + string(b)
 	}
 	// Pi prices every message from the model's `cost` block (USD per million
 	// tokens, all four components required by pi's ModelCost schema). A model
@@ -966,6 +978,13 @@ func builtInModelsJSON(agent *ainselv1alpha1.Agent, pp piProviderConfig, apiKeyR
 	if w := agent.Spec.LLM.ContextWindow; w != nil && *w > 0 {
 		override["contextWindow"] = *w
 	}
+	// Pi merges a model override's thinkingLevelMap over its catalog's, so the
+	// spec's levels are written alone: the catalog keeps every level they omit.
+	if levels, err := thinkingLevelMap("", agent.Spec.LLM.ThinkingLevelMap); err != nil {
+		return "", err
+	} else if levels != nil {
+		override["thinkingLevelMap"] = levels
+	}
 	if c := agent.Spec.LLM.Cost; c != nil {
 		override["cost"] = map[string]float64{
 			"input":      c.Input,
@@ -986,6 +1005,37 @@ func builtInModelsJSON(agent *ainselv1alpha1.Agent, pp piProviderConfig, apiKeyR
 		return "", fmt.Errorf("rendering models.json: %w", err)
 	}
 	return string(b), nil
+}
+
+// thinkingLevelMap is the models.json thinkingLevelMap for a model: the
+// provider's own map (a bare `"thinkingLevelMap":{...}` fragment, or empty)
+// with the Agent spec's levels laid over it. A spec value of "" is written as
+// null — pi's "this level is unsupported" — since a CRD map cannot hold a null.
+// It returns nil when neither side maps anything, so no key is written.
+func thinkingLevelMap(providerFragment string, spec map[string]string) (map[string]*string, error) {
+	levels := map[string]*string{}
+	if providerFragment != "" {
+		var wrapped struct {
+			ThinkingLevelMap map[string]*string `json:"thinkingLevelMap"`
+		}
+		if err := json.Unmarshal([]byte("{"+providerFragment+"}"), &wrapped); err != nil {
+			return nil, fmt.Errorf("provider thinkingLevelMap: %w", err)
+		}
+		for k, v := range wrapped.ThinkingLevelMap {
+			levels[k] = v
+		}
+	}
+	for k, v := range spec {
+		if v == "" {
+			levels[k] = nil
+			continue
+		}
+		levels[k] = &v
+	}
+	if len(levels) == 0 {
+		return nil, nil
+	}
+	return levels, nil
 }
 
 // temperatureCondition returns the TemperatureApplied condition for the

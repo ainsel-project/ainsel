@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	ainselv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
@@ -290,5 +291,74 @@ func TestTemperatureCondition(t *testing.T) {
 		if got == nil || got.Type != ainselv1alpha1.AgentConditionTemperatureApplied || got.Status != c.wantStatus || got.Reason != c.wantReason {
 			t.Errorf("%s: condition %+v, want %s/%s", c.provider, got, c.wantStatus, c.wantReason)
 		}
+	}
+}
+
+// modelEntry returns the single model entry of a non-built-in provider.
+func modelEntry(t *testing.T, doc, provider string) map[string]any {
+	t.Helper()
+	p, ok := modelsProviders(t, doc)[provider]
+	if !ok {
+		t.Fatalf("models.json has no provider %s: %s", provider, doc)
+	}
+	models, _ := p["models"].([]any)
+	if len(models) != 1 {
+		t.Fatalf("provider %s models = %v, want one entry", provider, p["models"])
+	}
+	return models[0].(map[string]any)
+}
+
+// A custom endpoint serving a model that rejects some of pi's levels (Qwen4
+// answers "medium" with a 400) gets the spec's map, and "" becomes null —
+// pi's "this level is unsupported".
+func TestThinkingLevelMapCustomProvider(t *testing.T) {
+	a := providerAgent(ainselv1alpha1.AgentLLMProviderCustom)
+	a.Spec.CustomProvider = &ainselv1alpha1.AgentCustomProvider{URL: "http://gw.example/v1"}
+	a.Spec.LLM.ThinkingLevelMap = map[string]string{"medium": "high", "minimal": "low", "max": ""}
+	m := modelEntry(t, renderModelsJSON(t, a), "ainsel-custom")
+	if got := mustJSON(t, m["thinkingLevelMap"]); got != `{"max":null,"medium":"high","minimal":"low"}` {
+		t.Errorf("thinkingLevelMap = %s, want the spec's levels with max as null", got)
+	}
+}
+
+// Without spec levels a custom model carries no map at all, as before.
+func TestThinkingLevelMapAbsentByDefault(t *testing.T) {
+	a := providerAgent(ainselv1alpha1.AgentLLMProviderCustom)
+	a.Spec.CustomProvider = &ainselv1alpha1.AgentCustomProvider{URL: "http://gw.example/v1"}
+	if m := modelEntry(t, renderModelsJSON(t, a), "ainsel-custom"); m["thinkingLevelMap"] != nil {
+		t.Errorf("thinkingLevelMap = %v, want none", m["thinkingLevelMap"])
+	}
+}
+
+// The spec's levels lay over a provider's own map: Alibaba keeps the levels
+// the spec leaves out.
+func TestThinkingLevelMapOverlaysProviderMap(t *testing.T) {
+	a := providerAgent(ainselv1alpha1.AgentLLMProviderAlibabaCloud)
+	a.Spec.LLM.ThinkingLevelMap = map[string]string{"low": "low"}
+	m := modelEntry(t, renderModelsJSON(t, a), "alibaba-cloud")
+	want := `{"high":"high","low":"low","medium":"medium","minimal":null,"off":null,"xhigh":null}`
+	if got := mustJSON(t, m["thinkingLevelMap"]); got != want {
+		t.Errorf("thinkingLevelMap = %s, want %s", got, want)
+	}
+}
+
+// An agent with no spec levels renders the provider fragment verbatim, so its
+// models.json — and the pod it rolls — is unchanged by the field's arrival.
+func TestThinkingLevelMapProviderFragmentVerbatim(t *testing.T) {
+	doc := renderModelsJSON(t, providerAgent(ainselv1alpha1.AgentLLMProviderAlibabaCloud))
+	frag := `"thinkingLevelMap":{"off":null,"minimal":null,"low":null,"medium":"medium","high":"high","xhigh":null}`
+	if !strings.Contains(doc, frag) {
+		t.Errorf("models.json lost the verbatim provider fragment %s:\n%s", frag, doc)
+	}
+}
+
+// On Pi's built-in providers the levels go into the model override, which pi
+// merges over its catalog's map.
+func TestThinkingLevelMapBuiltInOverride(t *testing.T) {
+	a := providerAgent(ainselv1alpha1.AgentLLMProviderOpenAI)
+	a.Spec.LLM.ThinkingLevelMap = map[string]string{"xhigh": ""}
+	over := modelsProviders(t, renderModelsJSON(t, a))["openai"]["modelOverrides"].(map[string]any)["m1"].(map[string]any)
+	if got := mustJSON(t, over["thinkingLevelMap"]); got != `{"xhigh":null}` {
+		t.Errorf("thinkingLevelMap override = %s, want {\"xhigh\":null}", got)
 	}
 }

@@ -87,6 +87,8 @@ kubectl exec -n <namespace> deploy/hub -- curl -s http://localhost:8080/metrics 
 
 A counter that never increments means events are not reaching the hub. Re-check the connector and hub connectivity.
 
+**A mention comment never fires the agent** — the event is stored and `routed_at` stamped, but sits `unmatched` (no `agent_tasks` row, an `activity_event` line with `"status":"unmatched"` in the hub logs). The usual cause: the comment spells the agent's handle differently than the trigger filter keys on — e.g. a platform login or alias that merely differs from the internal handle — and filters do no normalization between spellings, so the `contains` filter never matches. Compare the handle as written in the comment body against the handle in the trigger's `filters` (and check case: filters are case-sensitive). Fix by rewriting the filter as a `regex` covering every known spelling, escaping any regex metacharacters in the handles. The full recipe and loop-guard guidance are in the mention-handle pattern in the [administrator guide](administrator-guide.md) (Example 3, Comment Q&A).
+
 ---
 
 ## Agent pod stuck in Pending or CrashLoopBackOff

@@ -115,7 +115,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `dagre-d3-es` | 7.0.14 | MIT | [LICENSE.md](LICENSES/dagre-d3-es@7.0.14/LICENSE.md) |
 | `dayjs` | 1.11.23 | MIT | [LICENSE](LICENSES/dayjs@1.11.23/LICENSE) |
 | `delaunator` | 5.1.0 | ISC | [LICENSE](LICENSES/delaunator@5.1.0/LICENSE) |
-| `dompurify` | 3.4.17 | (MPL-2.0 OR Apache-2.0) — Apache-2.0 elected (see NOTICE) | [LICENSE](LICENSES/dompurify@3.4.17/LICENSE), [LICENSE-MPL](LICENSES/dompurify@3.4.17/LICENSE-MPL) |
+| `dompurify` | 3.5.1 | (MPL-2.0 OR Apache-2.0) — Apache-2.0 elected (see NOTICE) | [LICENSE](LICENSES/dompurify@3.5.1/LICENSE), [LICENSE-MPL](LICENSES/dompurify@3.5.1/LICENSE-MPL) |
 | `elkjs` | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later | [LICENSE.md](LICENSES/elkjs@0.12.2/LICENSE.md) |
 | `es-toolkit` | 1.53.2 | MIT | [LICENSE](LICENSES/es-toolkit@1.53.2/LICENSE), [NOTICE](LICENSES/es-toolkit@1.53.2/NOTICE) |
 | `hachure-fill` | 0.5.2 | MIT | [LICENSE](LICENSES/hachure-fill@0.5.2/LICENSE) |
@@ -367,7 +367,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Go modules (services, operators, shared)
 
-190 packages.
+191 packages.
 
 | Package | Version | License | License texts |
 | --- | --- | --- | --- |
@@ -456,7 +456,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/klauspost/compress` | v1.20.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+klauspost+compress@v1.20.1/LICENSE) |
 | `github.com/letsencrypt/boulder` | v0.20260309.0 | MPL-2.0 | [LICENSE.txt](LICENSES/github.com+letsencrypt+boulder@v0.20260309.0/LICENSE.txt) |
 | `github.com/magiconair/properties` | v1.8.10 | BSD-2-Clause | [LICENSE.md](LICENSES/github.com+magiconair+properties@v1.8.10/LICENSE.md) |
-| `github.com/mark3labs/mcp-go` | v1.2.1 | MIT | [LICENSE](LICENSES/github.com+mark3labs+mcp-go@v1.2.1/LICENSE) |
+| `github.com/mark3labs/mcp-go` | v1.9.0 | MIT | [LICENSE](LICENSES/github.com+mark3labs+mcp-go@v1.9.0/LICENSE) |
 | `github.com/Masterminds/semver/v3` | v3.4.0 | MIT | [LICENSE.txt](LICENSES/github.com+Masterminds+semver+v3@v3.4.0/LICENSE.txt) |
 | `github.com/MicahParks/jwkset` | v0.11.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+jwkset@v0.11.0/LICENSE) |
 | `github.com/MicahParks/keyfunc/v3` | v3.8.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+keyfunc+v3@v3.8.0/LICENSE) |
@@ -545,6 +545,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | [LICENSE](LICENSES/google.golang.org+protobuf@v1.36.12/LICENSE) |
 | `gopkg.in/evanphx/json-patch.v4` | v4.13.0 | BSD-3-Clause | [LICENSE](LICENSES/gopkg.in+evanphx+json-patch.v4@v4.13.0/LICENSE) |
 | `gopkg.in/inf.v0` | v0.9.1 | BSD-3-Clause | [LICENSE](LICENSES/gopkg.in+inf.v0@v0.9.1/LICENSE) |
+| `gopkg.in/yaml.v3` | v3.0.1 | Apache-2.0 | [LICENSE](LICENSES/gopkg.in+yaml.v3@v3.0.1/LICENSE), [NOTICE](LICENSES/gopkg.in+yaml.v3@v3.0.1/NOTICE) |
 | `k8s.io/api` | v0.37.1 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+api@v0.37.1/LICENSE) |
 | `k8s.io/apiextensions-apiserver` | v0.37.0 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apiextensions-apiserver@v0.37.0/LICENSE) |
 | `k8s.io/apimachinery` | v0.37.1 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apimachinery@v0.37.1/LICENSE) |
