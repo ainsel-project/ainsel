@@ -117,9 +117,7 @@ describe('MCPServerForm (plugin-managed, issue #427)', () => {
     const user = userEvent.setup()
     stubPluginServer(pluginServer, true)
     renderForm()
-    const deleteButton = await waitFor(() =>
-      screen.getByRole('button', { name: /^delete$/i }),
-    )
+    const deleteButton = await waitFor(() => screen.getByRole('button', { name: /^delete$/i }))
     await user.click(deleteButton)
     // The modal is open now: confirm it (the modal's confirm button is the
     // destructive one whose label is still "Delete"; it is the last match
@@ -133,9 +131,7 @@ describe('MCPServerForm (plugin-managed, issue #427)', () => {
   it('hides Delete from non-admins on plugin rows', async () => {
     stubPluginServer(pluginServer, false)
     renderForm()
-    await waitFor(() =>
-      expect(screen.getByText('managed by plugin-example')).toBeInTheDocument(),
-    )
+    await waitFor(() => expect(screen.getByText('managed by plugin-example')).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: /^delete$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^save$/i })).not.toBeInTheDocument()
   })
