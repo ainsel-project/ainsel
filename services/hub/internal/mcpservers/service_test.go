@@ -165,3 +165,26 @@ func TestDeleteManaged_RemovesPluginRow(t *testing.T) {
 		t.Errorf("expected ErrNotFound for a missing row, got %v", err)
 	}
 }
+
+// TestIsPluginManaged pins the force-delete scope (issue #427): the bare legacy
+// "plugin" marker and a plugin's own "plugin-<id>" stamp are the plugin-owned
+// values; every other external manager keeps its refusal.
+func TestIsPluginManaged(t *testing.T) {
+	for _, tc := range []struct {
+		managedBy string
+		want      bool
+	}{
+		{"plugin", true},
+		{"plugin-forgejo", true},
+		{"", false},
+		{mcpservers.ManagedByUser, false},
+		{mcpservers.ManagedByHelm, false},
+		{mcpservers.ManagedByHub, false},
+		{"gitops", false},
+		{"pluginx", false},
+	} {
+		if got := mcpservers.IsPluginManaged(tc.managedBy); got != tc.want {
+			t.Errorf("IsPluginManaged(%q) = %v, want %v", tc.managedBy, got, tc.want)
+		}
+	}
+}

@@ -228,8 +228,9 @@ func (t *MCPServerTools) UpdateMCPServer(ctx context.Context, req mcp.CallToolRe
 
 func (t *MCPServerTools) DeleteMCPServerTool() mcp.Tool {
 	return mcp.NewTool("delete_mcp_server",
-		mcp.WithDescription("Delete an MCP server registry row. This is final: the row is gone and any agent still selecting it loses the endpoint on its next refresh. The hub refuses while an AgentImage attaches the row, with the blocking image names in the 409 body (affectedImages) — detach them from the image first rather than deleting around the refusal. Rows owned by an external author (managedBy — helm, a plugin) are refused with 409. The hub's 404/403 pass through unchanged."),
+		mcp.WithDescription("Delete an MCP server registry row. This is final: the row is gone and any agent still selecting it loses the endpoint on its next refresh. The hub refuses while an AgentImage attaches the row, with the blocking image names in the 409 body (affectedImages) — detach them from the image first rather than deleting around the refusal. Rows owned by an external author (managedBy — helm, a plugin) are refused with 409, except plugin-owned rows: an admin caller may pass force=true to delete one whose plugin no longer manages it. The hub enforces the admin gate and records the override in the audit trail server-side; a non-admin caller gets the same 409 with or without force. Rows under any other manager (helm, hub, ...) are refused even with force. The hub's 404/403 pass through unchanged."),
 		mcp.WithString("name", mcp.Required(), mcp.Description("MCP server registry name (e.g. forgejo) — exact match, no fuzzy lookup")),
+		mcp.WithBoolean("force", mcp.Description("Delete a plugin-owned row (managedBy \"plugin\" or \"plugin-<id>\") even though the plugin owns it. Admin-only: the hub refuses with 409 for anyone else. Ignored for rows no plugin owns, and never bypasses the AgentImage-attachment refusal or the refusal on helm/hub-managed rows.")),
 	)
 }
 
@@ -239,7 +240,11 @@ func (t *MCPServerTools) DeleteMCPServer(ctx context.Context, req mcp.CallToolRe
 	if strings.TrimSpace(name) == "" {
 		return mcp.NewToolResultError("name is required"), nil
 	}
-	if _, err := hubDelete(ctx, t.HTTPClient, t.HubURL, "/api/v1/mcp-servers/"+url.PathEscape(name)); err != nil {
+	path := "/api/v1/mcp-servers/" + url.PathEscape(name)
+	if force, _ := args["force"].(bool); force {
+		path += "?force=true"
+	}
+	if _, err := hubDelete(ctx, t.HTTPClient, t.HubURL, path); err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("failed to delete MCP server %s: %v", name, err)), nil
 	}
 	return mcp.NewToolResultText(fmt.Sprintf("MCP server %s deleted", name)), nil

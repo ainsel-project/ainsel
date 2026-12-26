@@ -234,6 +234,7 @@ var shippedMigrations = migrationSet{
 	36: "7c5c8ffcfa7d2f831efaecd9d2f535e5cd7b8502dc08945683f47c7bbbe3e6f5",
 	37: "b3c080c80a452ee013f0c93ab6943aad1fbe35597f5e187196e24e38ce9c58d7",
 	38: "a5ffd32f54d6bca3808914093a24f33a7e86ef6eab9c420fcfc3a4e81df1f2da",
+	39: "949c189801998192d4a84bbdef0610b1d9704fc8fbbca58249dd346c61d876ed",
 }
 
 func TestShippedMigrationsAreNeverEdited(t *testing.T) {

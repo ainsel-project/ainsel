@@ -491,3 +491,43 @@ func TestDeleteMCPServer_NotFoundPassthrough(t *testing.T) {
 		t.Errorf("expected the hub's 404; got: %s", mcpServerText(result))
 	}
 }
+
+func TestDeleteMCPServer_Force(t *testing.T) {
+	var seenPath, seenQuery string
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenPath, seenQuery = r.URL.Path, r.URL.RawQuery
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer hub.Close()
+	tt := &MCPServerTools{HubURL: hub.URL, HTTPClient: hub.Client()}
+	result, err := callMCPServer(t, tt, tt.DeleteMCPServer, map[string]any{"name": "forgejo-mcp-ai", "force": true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("unexpected tool error: %s", mcpServerText(result))
+	}
+	if seenPath != "/api/v1/mcp-servers/forgejo-mcp-ai" {
+		t.Errorf("path: %s", seenPath)
+	}
+	if seenQuery != "force=true" {
+		t.Errorf("query: %q, want force=true", seenQuery)
+	}
+}
+
+func TestDeleteMCPServer_ForceFalseOmitsQuery(t *testing.T) {
+	var seenQuery string
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenQuery = r.URL.RawQuery
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer hub.Close()
+	tt := &MCPServerTools{HubURL: hub.URL, HTTPClient: hub.Client()}
+	result, _ := callMCPServer(t, tt, tt.DeleteMCPServer, map[string]any{"name": "forgejo", "force": false})
+	if result.IsError {
+		t.Fatalf("unexpected tool error: %s", mcpServerText(result))
+	}
+	if seenQuery != "" {
+		t.Errorf("query: %q, want no force parameter", seenQuery)
+	}
+}

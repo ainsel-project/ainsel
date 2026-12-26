@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ainsel-project/ainsel/services/hub/internal/auditevents"
 	"github.com/ainsel-project/ainsel/services/hub/internal/authz"
 	"github.com/ainsel-project/ainsel/services/hub/internal/httpx"
 	"github.com/ainsel-project/ainsel/services/hub/internal/mcpservers"
@@ -261,7 +262,18 @@ func (s *Server) handleMCPServer(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		if mcpservers.IsManaged(existing.ManagedBy) {
+		// Admin force-delete (issue #427): a plugin-managed row whose plugin has
+		// stopped managing it can never be removed otherwise. force=true lifts
+		// ONLY the plugin-ownership guard, and only for an admin caller: in
+		// permissive authz mode ("none") every subject reads as admin, exactly
+		// like every other admin-gated action in that mode. Plugin credentials
+		// carry no console user, so callerIsAdmin answers false for them — a
+		// plugin can never force. helm/hub-managed rows keep the refusal, and
+		// the AgentImage-attachment refusal below applies even under force.
+		forceDelete := r.URL.Query().Get("force") == "true" &&
+			mcpservers.IsPluginManaged(existing.ManagedBy) &&
+			s.callerIsAdmin(r)
+		if mcpservers.IsManaged(existing.ManagedBy) && !forceDelete {
 			httpx.WriteError(w, http.StatusConflict, managedMessage(existing))
 			return
 		}
@@ -277,18 +289,30 @@ func (s *Server) handleMCPServer(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		if err := s.mcp.Delete(r.Context(), name); err != nil {
+		// Service.Delete refuses managed rows, so the force path deletes through
+		// DeleteManaged — the same no-check entry the plugin syncer uses.
+		deleteErr := s.mcp.Delete(r.Context(), name)
+		if forceDelete {
+			deleteErr = s.mcp.DeleteManaged(r.Context(), name)
+		}
+		if deleteErr != nil {
 			switch {
-			case errors.Is(err, mcpservers.ErrNotFound):
-				httpx.WriteError(w, http.StatusNotFound, err.Error())
-			case errors.Is(err, mcpservers.ErrManaged):
-				httpx.WriteError(w, http.StatusConflict, err.Error())
-			case errors.Is(err, mcpservers.ErrPluginManaged):
-				httpx.WriteError(w, http.StatusConflict, err.Error())
+			case errors.Is(deleteErr, mcpservers.ErrNotFound):
+				httpx.WriteError(w, http.StatusNotFound, deleteErr.Error())
+			case errors.Is(deleteErr, mcpservers.ErrManaged):
+				httpx.WriteError(w, http.StatusConflict, deleteErr.Error())
+			case errors.Is(deleteErr, mcpservers.ErrPluginManaged):
+				httpx.WriteError(w, http.StatusConflict, deleteErr.Error())
 			default:
-				httpx.WriteError(w, http.StatusInternalServerError, err.Error())
+				httpx.WriteError(w, http.StatusInternalServerError, deleteErr.Error())
 			}
 			return
+		}
+		if forceDelete {
+			// The override is recorded, best-effort, like every audit row.
+			slog.Info("admin force-deleted plugin-managed mcp server",
+				"name", name, "managedBy", existing.ManagedBy)
+			s.recordAuthEvent(r, auditevents.TypeMCPServerForceDeleted, callerSub(r), name, auditevents.OutcomeSuccess)
 		}
 		if err := s.authzStore.DeleteResourceGroup(r.Context(), "mcp-server", name); err != nil {
 			slog.Error("delete ownership", "error", err, "resource", name)

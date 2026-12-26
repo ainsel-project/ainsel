@@ -18,6 +18,17 @@ export function isManaged(managedBy?: string): boolean {
   return managedBy != null && managedBy !== '' && managedBy !== MANAGED_BY_USER
 }
 
+/**
+ * True when a managedBy value marks the resource plugin-owned: the bare legacy
+ * 'plugin' marker (owner encoded in the resource name) or the 'plugin-<id>' a
+ * plugin stamps on the resources it creates (issue #190). These are the rows
+ * an admin may force-delete once the plugin stops managing them (issue #427);
+ * every other external manager keeps its refusal.
+ */
+export function isPluginManaged(managedBy?: string): boolean {
+  return managedBy === 'plugin' || (managedBy?.startsWith('plugin-') ?? false)
+}
+
 /** Human label for an externally managed resource, e.g. 'managed by gitops'. */
 export function managedByLabel(managedBy: string): string {
   return `managed by ${managedBy}`
