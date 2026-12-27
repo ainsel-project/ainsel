@@ -291,9 +291,11 @@ func (s *Server) handleMCPServer(w http.ResponseWriter, r *http.Request) {
 		}
 		// Service.Delete refuses managed rows, so the force path deletes through
 		// DeleteManaged — the same no-check entry the plugin syncer uses.
-		deleteErr := s.mcp.Delete(r.Context(), name)
+		var deleteErr error
 		if forceDelete {
 			deleteErr = s.mcp.DeleteManaged(r.Context(), name)
+		} else {
+			deleteErr = s.mcp.Delete(r.Context(), name)
 		}
 		if deleteErr != nil {
 			switch {
