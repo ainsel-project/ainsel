@@ -241,8 +241,14 @@ func (t *MCPServerTools) DeleteMCPServer(ctx context.Context, req mcp.CallToolRe
 		return mcp.NewToolResultError("name is required"), nil
 	}
 	path := "/api/v1/mcp-servers/" + url.PathEscape(name)
-	if force, _ := args["force"].(bool); force {
-		path += "?force=true"
+	if rawForce, ok := args["force"]; ok {
+		force, ok := rawForce.(bool)
+		if !ok {
+			return mcp.NewToolResultError("force must be a boolean"), nil
+		}
+		if force {
+			path += "?force=true"
+		}
 	}
 	if _, err := hubDelete(ctx, t.HTTPClient, t.HubURL, path); err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("failed to delete MCP server %s: %v", name, err)), nil

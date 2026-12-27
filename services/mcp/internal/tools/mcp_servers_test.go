@@ -531,3 +531,23 @@ func TestDeleteMCPServer_ForceFalseOmitsQuery(t *testing.T) {
 		t.Errorf("query: %q, want no force parameter", seenQuery)
 	}
 }
+
+func TestDeleteMCPServer_RejectsNonBooleanForce(t *testing.T) {
+	var requested bool
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requested = true
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer hub.Close()
+	tt := &MCPServerTools{HubURL: hub.URL, HTTPClient: hub.Client()}
+	result, err := callMCPServer(t, tt, tt.DeleteMCPServer, map[string]any{"name": "forgejo", "force": "true"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError || !strings.Contains(mcpServerText(result), "force must be a boolean") {
+		t.Fatalf("expected a boolean validation error, got %v", result)
+	}
+	if requested {
+		t.Error("invalid force value must not reach the hub")
+	}
+}
