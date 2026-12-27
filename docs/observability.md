@@ -58,7 +58,7 @@ Failures today, Timeouts today, Running now, Queued now) can link straight to
 the matching filtered view at `/activity?agent=<id>&since=today&runState=<state>`.
 Any other `since` value is ignored and the history stays unbounded.
 
-The event detail view lists each invocation matched to that event with its agent, trigger, status, duration, and total token usage. Below that it renders the full agent conversation transcript for the invocation: the user prompt, assistant thinking and text, tool calls, and tool results. These messages are served by [`GET /api/v1/observability/conversations`](api-reference.md).
+The event detail view lists each invocation matched to that event with its agent, trigger, status, duration, and total token usage. Below that it renders the agent conversation for the invocation: the prompt (for an event, its key fields and the instruction, with the exact text one click away) and the agent's reply, with the steps between them — thinking, interim text, and tool calls with their results — folded into one line. **With steps** opens the list of steps, **Everything** opens each of them too. Beside the conversation, the run statistics count thinking blocks, tokens, and calls and failures per tool; selecting a tool narrows the steps to its calls. The event payload is shown as a searchable field tree, with the raw JSON one click away. These messages are served by [`GET /api/v1/observability/conversations`](api-reference.md).
 
 ![The event detail view for a matched pull_request.opened event: when, connector
 and match result across the top, the matches table listing the trigger and the

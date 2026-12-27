@@ -541,7 +541,6 @@ describe('inline column counts', () => {
       // A bespoke three-track `.md-grid`; it loses the responsive collapse the
       // same way, but it is the images editor, not one of the three screens here.
       'pages/images/ToolFieldArray.tsx': 1,
-      'pages/observability/events/EventView.tsx': 4,
       'pages/observability/tokens/TokensDetail.tsx': 1,
     }
     const introduced: string[] = []

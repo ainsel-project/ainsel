@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { birthChannelPath } from '../../../api/channels'
 import { useConversations } from '../../../api/conversations'
+import { useCronTriggers } from '../../../api/cronTriggers'
 import { useEvent } from '../../../api/events'
 import type { ActivityMatchResult } from '../../../api/events'
 import {
@@ -13,6 +14,8 @@ import {
   taskTimedOut,
   type InvocationEntry,
 } from '../../../api/invocations'
+import { useMCPServers } from '../../../api/mcpServers'
+import { useTriggers } from '../../../api/triggers'
 import { EventJourney } from '../../../components/journey/EventJourney'
 import { ConnectorLabel } from '../../../components/ConnectorLabel'
 import { EntityLink } from '../../../components/EntityLink'
@@ -26,7 +29,9 @@ import { SectionStatus } from '../../../primitives/SectionStatus'
 import { Tag } from '../../../primitives/Tag'
 import { formatISO } from '../../../utils/time'
 import { ConversationTranscript } from './ConversationTranscript'
+import { PayloadViewer } from './PayloadViewer'
 import { PluginSlot } from '../../../plugins/PluginSlot'
+import './EventView.css'
 
 // The event's match result — the same axis the Activity toolbar's Match
 // filter narrows.
@@ -45,6 +50,43 @@ function formatDuration(ms: number | undefined): string {
 // invocation records are completed by the agent's ack — without polling, a
 // page opened before the run finished would never show them.
 const RUNNING_POLL_MS = 5000
+
+// The hub's cap for one conversations request. It returns the oldest messages
+// first, so its default of 100 would cut the final answer off a long run.
+const MAX_MESSAGES = 500
+
+/** Trigger id → name. Events record the id of whichever trigger matched, and
+ *  both webhook and cron triggers can. */
+function useTriggerNames(): ReadonlyMap<string, string> {
+  const { data: triggers } = useTriggers({ pageSize: 200 })
+  const { data: cronTriggers } = useCronTriggers({ pageSize: 200 })
+  return useMemo(
+    () =>
+      new Map(
+        [...(triggers?.items ?? []), ...(cronTriggers?.items ?? [])].map((t) => [t.id, t.name]),
+      ),
+    [triggers, cronTriggers],
+  )
+}
+
+/** A display name over the id it stands for; just the id when no name is known
+ *  (the entity was deleted, or this caller cannot read it). */
+function NamedId({
+  name,
+  id,
+  render = (label) => label,
+}: {
+  name?: string
+  id: string
+  render?: (label: string) => ReactNode
+}) {
+  return (
+    <div>
+      <b>{render(name || id)}</b>
+      {name && name !== id ? <div className="match-id">{id}</div> : null}
+    </div>
+  )
+}
 
 // Explains why a transcript is empty, using the derived run state of the
 // backing agent_tasks row (#195, #422). A queued task means the agent has not
@@ -66,11 +108,17 @@ function transcriptEmptyState(invocation: InvocationEntry): string {
   return 'No conversation recorded for this invocation.'
 }
 
-function InvocationDetail({ invocation }: { invocation: InvocationEntry }) {
+function InvocationDetail({
+  invocation,
+  triggerNames,
+}: {
+  invocation: InvocationEntry
+  triggerNames: ReadonlyMap<string, string>
+}) {
   const { data: agentData } = useAgents({ pageSize: 200 })
   const agentIds = useMemo(() => new Set((agentData?.items ?? []).map((a) => a.id)), [agentData])
   const conversations = useConversations(
-    { invocation: invocation.id },
+    { invocation: invocation.id, limit: MAX_MESSAGES },
     // Keep polling the transcript while the invocation runs so the
     // incrementally reported messages appear without a manual refresh.
     { refetchInterval: invocation.status === 'running' ? RUNNING_POLL_MS : false },
@@ -78,14 +126,23 @@ function InvocationDetail({ invocation }: { invocation: InvocationEntry }) {
   const messages = useMemo(() => conversations.data?.messages ?? [], [conversations.data])
   const total = conversations.data?.total
   const tokens = useMemo(
-    () =>
-      messages.reduce(
-        (sum, m) =>
-          m.role === 'assistant' ? sum + (m.inputTokens ?? 0) + (m.outputTokens ?? 0) : sum,
-        0,
-      ),
+    () => messages.reduce((sum, m) => sum + (m.inputTokens ?? 0) + (m.outputTokens ?? 0), 0),
     [messages],
   )
+
+  const { data: servers } = useMCPServers()
+  const serverNames = useMemo(
+    () =>
+      new Map(
+        (Array.isArray(servers) ? servers : []).map((s) => [s.name, s.displayName || s.name]),
+      ),
+    [servers],
+  )
+  const agentLabel =
+    agentData?.items?.find((a) => a.id === invocation.agentId)?.name ??
+    invocation.agentName ??
+    invocation.agent
+  const trigger = invocation.trigger ?? invocation.triggerName
 
   const runState = effectiveRunState(invocation)
   // Success after an attempt the runner's turn timer killed: same vocabulary,
@@ -102,28 +159,27 @@ function InvocationDetail({ invocation }: { invocation: InvocationEntry }) {
       : ''
 
   return (
-    <Panel
-      title={`Invocation ${invocation.id} · ${invocation.agentName ?? invocation.agent}`}
-      className="cropped"
-    >
+    <Panel title={`Invocation ${invocation.id} · ${agentLabel}`} className="cropped">
       {/* One compact key/value row, not five full KPI cards — five facts do
           not need five frames (docs/conventions.md, "Console UI
           consistency"). */}
-      <div className="info-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+      <div className="info-grid cols-5">
         <div>
           <div className="k">Agent</div>
           <div className="v">
             <EntityLink
               id={invocation.agentId}
               known={agentIds}
-              label={invocation.agentName ?? invocation.agent}
+              label={agentLabel}
               path={agentPath}
             />
           </div>
         </div>
         <div>
           <div className="k">Trigger</div>
-          <div className="v">{invocation.triggerName ?? invocation.trigger ?? '—'}</div>
+          <div className="v">
+            {(trigger && triggerNames.get(trigger)) || invocation.triggerName || trigger || '—'}
+          </div>
         </div>
         <div>
           <div className="k">State</div>
@@ -160,6 +216,8 @@ function InvocationDetail({ invocation }: { invocation: InvocationEntry }) {
             messages={messages}
             total={total}
             emptyState={transcriptEmptyState(invocation)}
+            agentLabel={agentLabel}
+            serverNames={serverNames}
           />
         )}
       </div>
@@ -182,6 +240,11 @@ export function EventView() {
   const { data: agentData } = useAgents({ pageSize: 200 })
   const { data: connectorData } = useConnectors({ pageSize: 200 })
   const agentIds = useMemo(() => new Set((agentData?.items ?? []).map((a) => a.id)), [agentData])
+  const agentNames = useMemo(
+    () => new Map((agentData?.items ?? []).map((a) => [a.id, a.name])),
+    [agentData],
+  )
+  const triggerNames = useTriggerNames()
   const connectorIds = useMemo(
     () => new Set((connectorData?.items ?? []).map((c) => c.id)),
     [connectorData],
@@ -224,7 +287,7 @@ export function EventView() {
           </Panel>
         ) : data ? (
           <>
-            <div className="kpi-row" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+            <div className="kpi-row">
               <div className="kpi">
                 <div className="hd">
                   <span className="label">When</span>
@@ -270,38 +333,25 @@ export function EventView() {
 
             {data.matches && data.matches.length > 0 ? (
               <Panel title="Matches" className="cropped">
-                <div className="info-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                  <div>
-                    <div className="k">Trigger</div>
-                  </div>
-                  <div>
-                    <div className="k">Agent</div>
-                  </div>
-                </div>
                 {data.matches.map((m, i) => (
-                  <div
-                    key={i}
-                    className="info-grid"
-                    style={{
-                      gridTemplateColumns: '1fr 1fr',
-                      borderTop: '1px solid var(--border)',
-                      paddingTop: 8,
-                      marginTop: 8,
-                    }}
-                  >
-                    <div>
-                      <div className="v">{m.trigger}</div>
-                    </div>
-                    <div>
-                      <div className="v">
+                  <div key={i} className="match-row">
+                    <NamedId name={triggerNames.get(m.trigger)} id={m.trigger} />
+                    <span className="text-muted" aria-hidden="true">
+                      →
+                    </span>
+                    <NamedId
+                      name={agentNames.get(m.agentId ?? m.agent)}
+                      id={m.agent}
+                      render={(label) => (
                         <EntityLink
                           id={m.agentId}
                           known={agentIds}
-                          label={m.agent}
+                          label={label}
                           path={agentPath}
+                          className="text-link"
                         />
-                      </div>
-                    </div>
+                      )}
+                    />
                   </div>
                 ))}
               </Panel>
@@ -323,7 +373,10 @@ export function EventView() {
                 connector={data.connector}
                 channelId={data.channelId}
                 timestamp={data.timestamp}
-                matches={data.matches ?? []}
+                matches={(data.matches ?? []).map((m) => ({
+                  ...m,
+                  trigger: triggerNames.get(m.trigger) ?? m.trigger,
+                }))}
               />
             </Panel>
 
@@ -343,13 +396,9 @@ export function EventView() {
               </Panel>
             ) : (
               <>
-                <div className="scroll-cap">
-                  <div style={{ display: 'grid', gap: 24 }}>
-                    {invocations.data?.items.map((inv) => (
-                      <InvocationDetail key={inv.id} invocation={inv} />
-                    ))}
-                  </div>
-                </div>
+                {invocations.data?.items.map((inv) => (
+                  <InvocationDetail key={inv.id} invocation={inv} triggerNames={triggerNames} />
+                ))}
                 {(invocations.data?.total ?? 0) > (invocations.data?.items.length ?? 0) ? (
                   <div className="label" style={{ padding: '6px 2px', color: 'var(--ink-3)' }}>
                     Showing {invocations.data?.items.length} of {invocations.data?.total}{' '}
@@ -361,11 +410,7 @@ export function EventView() {
 
             {data.payload != null ? (
               <Panel title="Payload" className="cropped">
-                <div className="scroll-cap">
-                  <pre className="code">
-                    <code>{JSON.stringify(data.payload, null, 2)}</code>
-                  </pre>
-                </div>
+                <PayloadViewer key={data.id} payload={data.payload} />
               </Panel>
             ) : null}
           </>
