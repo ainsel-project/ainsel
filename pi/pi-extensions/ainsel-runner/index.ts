@@ -51,9 +51,11 @@ import {
 } from "./src/turn-tracker.ts";
 import { writeAgentPidFile } from "./src/pidfile.ts";
 import { registerUsageEvents, runOneShot } from "./src/task-loop.ts";
+import { registerToolNameRepair } from "./src/tool-name-repair.ts";
 
 export default function ainselRunnerExtension(pi: ExtensionAPI) {
 	const tracker = createTurnTracker();
+	registerToolNameRepair(pi);
 	registerUsageEvents(pi, tracker);
 
 	// turn_end fires after EACH LLM response in the tool-use loop — too early
