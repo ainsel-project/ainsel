@@ -62,6 +62,11 @@
      a dot fill (.journey-dot.stale), which only needs to be visible. */
   --stale:        #606e7d;
 
+  /* THINKING — an agent reasoning, as opposed to writing (--signal) or calling
+     a tool (--warn). Used as text, so themeContrast.test.ts holds it to AA. */
+  --think:        #6546b8;
+  --think-haze:   rgba(101, 70, 184, 0.08);
+
   /* SCALE */
   --u: 4px;
   --grid: 24px;
@@ -127,6 +132,9 @@ html[data-theme="dark"] {
   --err:          #e06565;
   --stale:        #6d8092;
 
+  --think:        #b3a0f5;
+  --think-haze:   rgba(179, 160, 245, 0.1);
+
   /* CHROME — sits lighter than --paper (#0c1117) so the spine reads as chrome;
      ink tiers in this theme's ink hue. See the :root CHROME note. */
   --spine:        #171f29;
@@ -166,6 +174,9 @@ html[data-theme="peat"] {
   --err:          #e06565;
   --stale:        #a19378;
 
+  --think:        #cbbcfa;
+  --think-haze:   rgba(203, 188, 250, 0.1);
+
   /* CHROME — the peat page is a mid brown (#312b22), so the spine reads as
      chrome by sitting darker. Ink tiers in this theme's ink hue. */
   --spine:        #1e1a13;
@@ -202,6 +213,9 @@ html[data-theme="tallow"] {
   --warn-ink:     var(--warn);
   --err:          #e06565;
   --stale:        #8a7c66;
+
+  --think:        #bba9f0;
+  --think-haze:   rgba(187, 169, 240, 0.1);
 
   /* CHROME — sits lighter than --paper (#16110b); the lightest spine of the
      dark themes, so it is the binding case for the spine AA floors. */

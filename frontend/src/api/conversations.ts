@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { request } from './client'
 
-export type ConversationRole = 'user' | 'assistant' | 'toolResult'
+/** `system` rows are the runtime's own LLM calls, e.g. a context compaction. */
+export type ConversationRole = 'user' | 'assistant' | 'toolResult' | 'system'
 
 export type ConversationMessage = {
   id: number

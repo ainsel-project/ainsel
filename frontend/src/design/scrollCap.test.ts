@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { declarationsFor, readCss } from './cssThemeKit'
 
 // `.scroll-cap` is the design system's "paint this region in a capped window and
-// let the reader scroll it" primitive — the payload well and the invocation
-// stack on the event detail page both sit inside one.
+// let the reader scroll it" primitive — the payload well on the event detail
+// page sits inside one.
 //
 // The cap only does its job while the region can *overflow* it, and a cap that
 // is also a layout grid cannot: `auto` rows are free to shrink down to the
