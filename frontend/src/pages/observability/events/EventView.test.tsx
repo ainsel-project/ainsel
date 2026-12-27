@@ -654,29 +654,45 @@ describe('EventView', () => {
     ).toBeTruthy()
   })
 
-  it('caps the payload and invocations regions with a scroll container', async () => {
+  it('caps the payload, but never nests the transcript in a scroll box', async () => {
     renderEventView('/observability/events/evt-1234567890000000000')
     const invocationHeading = await screen.findByText('Invocation inv-1 · review-bot')
-    expect(invocationHeading.closest('.scroll-cap')).toBeInTheDocument()
+    expect(invocationHeading.closest('.scroll-cap')).toBeNull()
     const payloadPanel = screen.getByText('Payload').closest('.panel')
     expect(payloadPanel?.querySelector('.scroll-cap')).toBeInTheDocument()
   })
 
-  it('keeps the invocations scroll cap out of the panel layout', async () => {
-    // A capped region only scrolls while its content overflows it. Laying the
-    // cap out as a grid lets `.panel`, which is a scroll container in its own
-    // right, shrink to the cap's height instead: the transcript gets clipped by
-    // the panel and the cap reports nothing to scroll, so the rest of the
-    // conversation is unreachable. The cap must stay a plain scroll container
-    // and the panel stack must be its single child.
+  it('names the triggers and agents behind a match', async () => {
+    const page = (items: unknown[]) =>
+      new Response(JSON.stringify({ items, total: items.length, page: 1, pageSize: 200 }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/cron-triggers')) return page([{ id: 't2', name: 'Nightly sweep' }])
+        if (url.includes('/triggers')) return page([{ id: 't1', name: 'PR opened' }])
+        if (url.includes('/agents')) return page([{ id: 'review-bot', name: 'Review Bot' }])
+        if (url.includes('/invocations')) return new Response(JSON.stringify(sampleInvocations))
+        if (url.includes('/events/evt-')) return new Response(JSON.stringify(sampleEvent))
+        return new Response('{}')
+      }),
+    )
     renderEventView('/observability/events/evt-1234567890000000000')
-    const invocationHeading = await screen.findByText('Invocation inv-1 · review-bot')
-    const cap = invocationHeading.closest('.scroll-cap')
-    const panel = invocationHeading.closest('.panel')
+    const matches = (await screen.findByText('Matches')).closest('.panel') as HTMLElement
+    expect(await within(matches).findByText('PR opened')).toBeInTheDocument()
+    expect(within(matches).getByText('Nightly sweep')).toBeInTheDocument()
+    expect(within(matches).getByText('t1')).toBeInTheDocument()
+    expect(within(matches).getByRole('link', { name: 'Review Bot' })).toHaveAttribute(
+      'href',
+      '/agents/review-bot',
+    )
+    expect(await screen.findByText('Invocation inv-1 · Review Bot')).toBeInTheDocument()
+  })
 
-    expect(cap?.firstElementChild).not.toBeNull()
-    expect(cap?.firstElementChild).not.toBe(panel)
-    expect(cap?.firstElementChild?.contains(panel)).toBe(true)
+  it('asks for enough messages to include the end of a long run', async () => {
+    renderEventView('/observability/events/evt-1234567890000000000')
+    await screen.findByText('Done reviewing')
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+    expect(urls.find((u) => u.includes('/observability/conversations'))).toContain('limit=500')
   })
 
   it('shows a back-to-top button only after scrolling', async () => {

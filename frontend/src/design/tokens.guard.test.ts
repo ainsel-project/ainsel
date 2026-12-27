@@ -39,7 +39,6 @@ const BASELINE: Record<string, string[]> = {
   'pages/chat/Conversation.tsx': ['--font-body'],
   'pages/connectors/ConnectorForm.tsx': ['--rule'],
   'pages/groups/GroupDetail.tsx': ['--chrome-1'],
-  'pages/observability/events/EventView.tsx': ['--border'],
   'pages/profile/TokenManager.tsx': ['--border', '--danger', '--surface-2'],
   'pages/users/UserList.tsx': ['--accent', '--muted'],
 }

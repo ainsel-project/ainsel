@@ -363,3 +363,22 @@ describe('known-failing saturated fills', () => {
     },
   )
 })
+
+describe('transcript step kinds', () => {
+  // Thinking, writing and tool calls are told apart by these three inks.
+  it.each(ALL_THEMES.map((t) => [themeName(t), t] as const))(
+    'are legible in the %s theme',
+    (_label, theme) => {
+      const panel = tokenColor('--paper-2', theme)
+      for (const token of ['--think', '--signal-ink', '--warn-ink']) {
+        expect(contrast(tokenColor(token, theme), panel), token).toBeGreaterThanOrEqual(WCAG_AA)
+      }
+      const body = contrastOn(
+        tokenColor('--think-haze', theme),
+        panel,
+        tokenColor('--ink-2', theme),
+      )
+      expect(body, 'thinking body').toBeGreaterThanOrEqual(WCAG_AA)
+    },
+  )
+})
