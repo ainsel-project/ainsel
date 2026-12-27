@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ConversationMessage } from '../../../api/conversations'
 import { Tag } from '../../../primitives/Tag'
+import { PromptMessage } from './PromptMessage'
 import { ToggleGroup } from './ToggleGroup'
 import {
   buildTurns,
@@ -88,10 +89,7 @@ export function ConversationTranscript({
         <div className="transcript-turns">
           {turns.map((turn, i) =>
             turn.kind === 'user' ? (
-              <article key={i} className="transcript-user" aria-label="User">
-                <div className="transcript-who">User</div>
-                <p className="transcript-text">{turn.text}</p>
-              </article>
+              <PromptMessage key={i} text={turn.text} />
             ) : (
               <article key={i} className="transcript-agent" aria-label={agentLabel}>
                 {turn.steps.length > 0 ? (

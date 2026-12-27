@@ -73,6 +73,26 @@ describe('ConversationTranscript', () => {
     expect(stepsGroup()).not.toHaveAttribute('open')
   })
 
+  it('shows an event prompt as fields, with the exact text folded away', () => {
+    const text =
+      '<event>\n  type: issues.opened\n  org: acme\n  repo: acme/hub\n  issue: 7\n  event_id: evt_1\n</event>\n\n' +
+      'Handle the issues.opened on acme/hub#7.\n\nThe full raw event payload:\n\n' +
+      '<event-data>\n{\n... [truncated 18244 chars] ...\n}\n</event-data>'
+    render(
+      <ConversationTranscript
+        messages={[msg({ id: 1, role: 'user', content: JSON.stringify([{ type: 'text', text }]) })]}
+      />,
+    )
+    expect(screen.getByText('issues.opened')).toBeVisible()
+    expect(screen.getByText('#7')).toBeVisible()
+    expect(screen.getByText('Handle the issues.opened on acme/hub#7.')).toBeVisible()
+    expect(screen.getByText(/18,244 characters cut/)).toBeVisible()
+    expect(screen.queryByText('evt_1')).toBeNull()
+    expect(screen.getByText(/<event-data>/)).not.toBeVisible()
+    fireEvent.click(screen.getByText('Exact prompt'))
+    expect(screen.getByText('Exact prompt').closest('details')).toHaveAttribute('open')
+  })
+
   it('opens the steps but keeps thinking collapsed, then opens everything', () => {
     render(<ConversationTranscript messages={run} />)
     fireEvent.click(screen.getByRole('button', { name: 'With steps' }))
