@@ -75,7 +75,7 @@ concurrency:
 jobs:
   gate:
     name: Auto-merge gate
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     timeout-minutes: 90
     if: >-
       github.repository == 'ainsel-project/ainsel' &&

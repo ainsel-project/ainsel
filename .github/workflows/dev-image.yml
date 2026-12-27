@@ -39,7 +39,7 @@ on:
 jobs:
   build:
     name: Build and push image
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - uses: actions/checkout@v7
       - name: Compute image metadata

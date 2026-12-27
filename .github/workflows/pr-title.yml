@@ -25,7 +25,7 @@ permissions:
 jobs:
   conventional:
     name: Is a conventional commit
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - name: Check the title
         env:

@@ -40,7 +40,7 @@ jobs:
   # --------------------------------------------------------------------------
   release-please:
     name: Release Please
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -117,7 +117,7 @@ jobs:
     name: Resolve release metadata
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     outputs:
       version: ${{ steps.meta.outputs.version }}
       semver: ${{ steps.meta.outputs.semver }}
@@ -194,7 +194,7 @@ jobs:
     name: Image ${{ matrix.component }}
     needs: [release-please, prepare]
     if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     strategy:
       fail-fast: false
       matrix:
@@ -324,7 +324,7 @@ jobs:
     name: Image ${{ matrix.component }}
     needs: [release-please, prepare, images]
     if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     strategy:
       fail-fast: false
       matrix:
@@ -402,7 +402,7 @@ jobs:
     name: Package and publish chart
     needs: [release-please, prepare]
     if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -485,7 +485,7 @@ jobs:
     name: Verify published artifacts
     needs: [release-please, prepare, images, pi-variants, chart]
     if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - name: Login to GHCR
         uses: docker/login-action@v4

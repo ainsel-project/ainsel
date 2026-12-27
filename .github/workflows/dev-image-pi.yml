@@ -33,7 +33,7 @@ concurrency:
 jobs:
   build:
     name: Build and push image
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - name: Free runner disk space
         # The MAUI image apt-installs dotnet-sdk-8.0 (~2.5 GB unpacked) and

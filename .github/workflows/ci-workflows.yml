@@ -36,7 +36,7 @@ permissions:
 jobs:
   ci:
     name: Publish gate
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - uses: actions/checkout@v7
       - name: Assert the publish decision for every dev-image workflow

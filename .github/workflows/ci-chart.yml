@@ -29,7 +29,7 @@ on:
 jobs:
   ci:
     name: Lint, Template, Validate
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - uses: actions/checkout@v7
       - name: Install Helm

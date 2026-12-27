@@ -38,7 +38,7 @@ on:
 jobs:
   check:
     name: Operator set in sync (code, docs, OpenAPI)
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - uses: actions/checkout@v7
       - name: Filter operator docs-sync check

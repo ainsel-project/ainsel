@@ -40,7 +40,7 @@ concurrency:
 jobs:
   check:
     name: Test, Typecheck, Build, Pack
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -70,7 +70,7 @@ jobs:
     name: Publish to npm
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     permissions:
       contents: read
       id-token: write   # npm provenance

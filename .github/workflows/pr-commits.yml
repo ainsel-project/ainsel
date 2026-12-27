@@ -31,7 +31,7 @@ permissions:
 jobs:
   conventional:
     name: Every commit conventional
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       COMMITS_URL: ${{ github.event.pull_request.commits_url }}

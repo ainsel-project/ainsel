@@ -31,7 +31,7 @@ on:
 jobs:
   ci:
     name: Lint, Test, Build
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ainsel-runners' }}
     defaults:
       run:
         working-directory: ${{ inputs.component_path }}
