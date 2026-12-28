@@ -21,7 +21,8 @@ import { Titleblock } from '../../layout/Titleblock'
 import { GroupField } from '../../components/GroupField'
 import { Notice } from '../../primitives/Notice'
 import { ManagedBadge } from '../../components/ManagedBadge'
-import { isManaged } from '../../utils/managed'
+import { isManaged, isPluginManaged } from '../../utils/managed'
+import { usePluginCallerContext } from '../../api/plugins'
 
 const schema = z.object({
   name: z
@@ -127,7 +128,7 @@ export function MCPServerForm() {
   const onConfirmDelete = async () => {
     if (!paramName) return
     try {
-      await remove.mutateAsync(paramName)
+      await remove.mutateAsync({ name: paramName, force: pluginOwned && isAdmin })
       setConfirmOpen(false)
       navigate('/settings/mcp-servers', { replace: true })
     } catch (err) {
@@ -145,9 +146,15 @@ export function MCPServerForm() {
   }
 
   const server = existing.data
+  const { data: callerContext } = usePluginCallerContext()
+  const isAdmin = callerContext?.isAdmin === true
   // Externally managed servers (issue #146) have exactly one author; the
   // console shows them but refuses to save or delete (the hub answers 409).
   const readOnly = isManaged(server?.managedBy)
+  // Plugin-owned rows (issue #427) are the one exception an admin gets: when a
+  // plugin stopped managing its row, an admin may force-delete it. The hub
+  // enforces the admin gate server-side; the console only offers the path.
+  const pluginOwned = isEdit && isPluginManaged(server?.managedBy)
 
   return (
     <>
@@ -178,7 +185,7 @@ export function MCPServerForm() {
                 {isSubmitting ? 'Saving…' : isEdit ? 'Save' : 'Create'}
               </Button>
             )}
-            {isEdit && !readOnly ? (
+            {isEdit && (!readOnly || (pluginOwned && isAdmin)) ? (
               <Button variant="danger" onClick={() => setConfirmOpen(true)}>
                 Delete
               </Button>
@@ -240,6 +247,13 @@ export function MCPServerForm() {
           <>
             <b>{server?.displayName ?? paramName}</b> will be permanently removed. Agent images
             referencing this server will need to be updated.
+            {pluginOwned && isAdmin ? (
+              <>
+                {' '}
+                This row is managed by a plugin; deleting it overrides that ownership and is
+                recorded in the audit log.
+              </>
+            ) : null}
           </>
         }
         confirmLabel={remove.isPending ? 'Deleting…' : 'Delete'}

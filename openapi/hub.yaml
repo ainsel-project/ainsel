@@ -1561,8 +1561,26 @@ paths:
       operationId: deleteMCPServer
       x-mcp-tool: delete_mcp_server
       summary: Delete an MCP server
+      description: >-
+        Externally managed rows (`managedBy`) are refused with 409, and a row
+        an `AgentImage` still attaches is refused with the blocking image names
+        in the 409 body. One exception: an **admin** caller may pass
+        `force=true` to delete a plugin-owned row (`plugin` or `plugin-<id>`)
+        whose plugin no longer manages it. The hub enforces the admin gate
+        server-side (every other caller keeps the 409) and records an audit
+        event (`mcp_server_force_deleted`). `force` never bypasses the
+        AgentImage refusal or the refusal on helm/hub-managed rows.
       parameters:
         - $ref: '#/components/parameters/resourceName'
+        - name: force
+          in: query
+          required: false
+          description: >-
+            Admin-only. Delete a plugin-owned row despite its `managedBy`
+            stamp. Non-admin callers keep the 409; other managers are not
+            affected.
+          schema:
+            type: boolean
       responses:
         '204': { description: 'Deleted.' }
         default:

@@ -544,7 +544,7 @@ scope, and the insert helper takes only these fields.
 | `id` | `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY` | The only identity column in the schema — everything else uses `BIGSERIAL` |
 | `occurred_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()` | Pruning key |
 | `actor_sub` | `TEXT NOT NULL` | Subject of the acting principal; soft reference |
-| `event_type` | `TEXT NOT NULL` | The six auth slog names (`auth_login`, `auth_login_failed`, `auth_password_changed`, `user_created`, `user_password_reset`, `user_deleted`), so a row correlates 1:1 with its log line, **plus** the plugin management/API-write event types (`plugin_installed`, …, `plugin_api_write`) — CHECK since 0032 over the constants in `internal/auditevents/store.go` |
+| `event_type` | `TEXT NOT NULL` | The six auth slog names (`auth_login`, `auth_login_failed`, `auth_password_changed`, `user_created`, `user_password_reset`, `user_deleted`), so a row correlates 1:1 with its log line, **plus** the plugin management/API-write event types (`plugin_installed`, …, `plugin_api_write`, widened by 0039 for `mcp_server_force_deleted`) — CHECK since 0032 over the constants in `internal/auditevents/store.go` |
 | `target` | `TEXT NOT NULL DEFAULT ''` | e.g. the user a password was reset for |
 | `source_ip` | `TEXT NOT NULL DEFAULT ''` | |
 | `outcome` | `TEXT NOT NULL` | `success` \| `failure` — CHECK since 0032 |

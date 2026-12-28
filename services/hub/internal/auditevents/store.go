@@ -46,6 +46,13 @@ const (
 	TypePluginAPIWrite = "plugin_api_write"
 )
 
+// Admin override events, written when an admin deliberately lifts a
+// managed-row guard (issue #427). Unlike the plugin events these name the row
+// whose ownership was overridden: Target is the MCP server name.
+const (
+	TypeMCPServerForceDeleted = "mcp_server_force_deleted"
+)
+
 // Outcomes. Every event is recorded as exactly one of these.
 const (
 	OutcomeSuccess = "success"

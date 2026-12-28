@@ -1523,7 +1523,24 @@ server refused or was unreachable, `500`, or `503`.
 
 ### DELETE /api/v1/mcp-servers/{name}
 
-Delete an MCP server. Returns `409 Conflict` for externally managed entries (`managedBy`).
+Delete an MCP server. Returns `409 Conflict` for externally managed entries (`managedBy`)
+and for rows an `AgentImage` still attaches (the 409 names the blocking images in
+`affectedImages`).
+
+One exception, added for issue #427: an **admin** caller may pass `force=true` to delete a
+plugin-owned row (`managedBy` of `plugin` or `plugin-<id>`) whose plugin no longer manages
+it — the case where a plugin upgrade stopped declaring its MCP rows and left the row stuck
+forever. The hub enforces the admin gate server-side (every other caller keeps the plain
+409, plugin credentials included), records an audit event (`mcp_server_force_deleted`,
+target = the row name), and the deletion behaves like any other delete. `force` never
+bypasses the AgentImage refusal, and rows under any other manager (`helm`, `hub`, …) keep
+their refusal.
+
+**Query parameters:**
+
+| Param | Description |
+|-------|-------------|
+| `force` | `true` (admin-only): delete a plugin-owned row despite its `managedBy` stamp. Ignored for every other caller. |
 
 **Response:** `204 No Content`, `404 Not Found`, `409 Conflict`, `500`, or `503`.
 
@@ -2557,7 +2574,8 @@ Semantics and caveats:
   non-existent user it is the derived local id (`local:<username>`) of the
   *attempted* username — the attempt is the signal worth recording.
 - `target` equals `actorSub` for self-events (login, password change) and the
-  affected user id for admin actions.
+  affected user id for admin actions — except `mcp_server_force_deleted`
+  (issue #427), whose target is the deleted MCP server name.
 - `sourceIp` is the first `X-Forwarded-For` entry when present, else the peer
   address. XFF is spoofable if the hub is exposed directly without a trusted
   proxy; acceptable for this audit surface.

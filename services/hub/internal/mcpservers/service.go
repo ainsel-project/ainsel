@@ -37,6 +37,15 @@ func IsManaged(managedBy string) bool {
 	return managedBy != "" && managedBy != ManagedByUser
 }
 
+// IsPluginManaged reports whether a managedBy value marks a plugin-owned row:
+// the bare legacy "plugin" marker (whose owner is encoded in the row name) or a
+// plugin's own "plugin-<id>" stamp (issue #190). Both are the plugin-ownership
+// guard the admin force-delete (issue #427) lifts; every other external
+// manager (helm, hub, gitops, ...) keeps its refusal even under force.
+func IsPluginManaged(managedBy string) bool {
+	return managedBy == ManagedByPlugin || strings.HasPrefix(managedBy, PluginNamePrefix)
+}
+
 // ManagedError reports a row owned by an external author other than a plugin
 // (see PluginManagedError for plugin-owned rows). It wraps ErrManaged so
 // callers testing the sentinel keep working; its message names the manager
