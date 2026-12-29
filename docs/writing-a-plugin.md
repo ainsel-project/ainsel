@@ -195,12 +195,15 @@ Reading the fixture line by line:
   workspace, whose roster lists every active plugin. A plugin's own pages are
   linked from a tab strip at the top of its area, which also carries a
   built-in **Plugin** tab back to the plugin's detail page (admins only).
-  Pin a page or the whole plugin with the adjacent pin controls to add it to
-  that Plugins section; pins are stored locally for the current operator and
-  browser. `section` is the heading shown in the page's breadcrumb (its title
-  block), not an additional spine heading; without a section the plugin's
-  display name is used there. A pinned page's optional `icon` selects a known
-  console glyph, with the Plugins glyph as a fallback. The console frames each
+  The star at the end of that tab strip stars the whole plugin: a starred
+  plugin gets one entry, under its display name, in that Plugins section. The
+  entry opens the plugin's first page the operator may see and stays
+  highlighted on all of its pages. Stars are stored locally for the current
+  operator and browser. `section` is the heading shown in the page's
+  breadcrumb (its title block), not an additional spine heading; without a
+  section the plugin's display name is used there. The first page's optional
+  `icon` selects a known console glyph for the starred entry, with the Plugins
+  glyph as a fallback. The console frames each
   page like its own: a title block with the section and the `label` above a
   padded body, so a page renders only its content, with no title or outer margin of
   its own.

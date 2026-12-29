@@ -89,80 +89,55 @@ describe('PluginPagesNav', () => {
     expect(screen.queryByRole('tab', { name: 'Plugin' })).not.toBeInTheDocument()
   })
 
-  it('pins and unpins an individual page without nesting a button in its link', async () => {
+  it('offers one star for the whole plugin and none per tab', () => {
     renderNav('/p/memory', true)
-    const link = screen.getByRole('tab', { name: /Memories/i })
-    expect(link.querySelector('button')).toBeNull()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Pin Memories page' }))
-    expect(screen.getByRole('button', { name: 'Unpin Memories page' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    const stored = JSON.parse(localStorage.getItem(pluginPinsStorageKey('testuser')) ?? '{}')
-    expect(stored.pages).toContain('/p/memory')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Unpin Memories page' }))
-    expect(screen.getByRole('button', { name: 'Pin Memories page' })).toHaveAttribute(
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Star Memory' })).toHaveAttribute(
       'aria-pressed',
       'false',
     )
+    for (const tab of screen.getAllByRole('tab')) {
+      expect(tab.querySelector('button')).toBeNull()
+    }
   })
 
-  it('pins and unpins a whole plugin', async () => {
-    renderNav('/dashboard', true)
-    await userEvent.click(screen.getByRole('button', { name: 'Pin all Memory pages' }))
+  it('stars and unstars the plugin', async () => {
+    renderNav('/p/memory', true)
+    await userEvent.click(screen.getByRole('button', { name: 'Star Memory' }))
+    expect(screen.getByRole('button', { name: 'Unstar Memory' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     let stored = JSON.parse(localStorage.getItem(pluginPinsStorageKey('testuser')) ?? '{}')
-    expect(stored.plugins).toContain('memory')
+    expect(stored).toEqual({ plugins: ['memory'] })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Unpin all Memory pages' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Unstar Memory' }))
     stored = JSON.parse(localStorage.getItem(pluginPinsStorageKey('testuser')) ?? '{}')
-    expect(stored.plugins).not.toContain('memory')
+    expect(stored).toEqual({ plugins: [] })
   })
 
-  it('unpins individual pages together with a whole-plugin pin', async () => {
-    renderNav('/p/memory', true)
-    await userEvent.click(screen.getByRole('button', { name: 'Pin Memories page' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Pin Setup page' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Pin all Memory pages' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Unpin all Memory pages' }))
-
-    const stored = JSON.parse(localStorage.getItem(pluginPinsStorageKey('testuser')) ?? '{}')
-    expect(stored.plugins).not.toContain('memory')
-    expect(stored.pages).not.toContain('/p/memory')
-    expect(stored.pages).not.toContain('/p/memory/setup')
-  })
-
-  it('keeps sibling pages pinned when one page is unpinned from a whole-plugin pin', async () => {
-    renderNav('/p/memory', true)
-    await userEvent.click(screen.getByRole('button', { name: 'Pin all Memory pages' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Unpin Memories page' }))
-
-    const stored = JSON.parse(localStorage.getItem(pluginPinsStorageKey('testuser')) ?? '{}')
-    expect(stored.plugins).not.toContain('memory')
-    expect(stored.pages).not.toContain('/p/memory')
-    expect(stored.pages).toContain('/p/memory/setup')
-  })
-
-  it('keeps pin state usable when local storage writes fail', async () => {
+  it('keeps the star usable when local storage writes fail', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('storage unavailable')
     })
     renderNav('/p/memory', true)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pin Memories page' }))
-    expect(screen.getByRole('button', { name: 'Unpin Memories page' })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: 'Star Memory' }))
+    expect(screen.getByRole('button', { name: 'Unstar Memory' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
     setItem.mockRestore()
   })
 
-  it('offers page and whole-plugin pin controls to non-admins for public pages', () => {
+  it('offers the star to non-admins when the plugin has a page for them', () => {
     renderNav('/p/memory', false)
-    expect(screen.getByRole('button', { name: 'Pin Memories page' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pin all Memory pages' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Pin Setup page' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Star Memory' })).toBeInTheDocument()
+  })
+
+  it('offers no star for a plugin without pages', () => {
+    renderNav('/plugins/bare', true, barePlugin)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
   it('renders just the Plugin home tab for a zero-page plugin (admin)', () => {

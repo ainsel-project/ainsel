@@ -79,9 +79,9 @@ host implements `1.2`.
 | `ui.entry` | string | yes if `ui` present | [path rules](#path-rules); the ES module the console imports | 1.0 |
 | `ui.pages` | array | no | page `path`s must be unique within the plugin | 1.0 |
 | `ui.pages[].path` | string | yes | [path rules](#path-rules); `"/"` is the plugin's index page | 1.0 |
-| `ui.pages[].label` | string | no | not validated; it is the text the console shows in the plugin's pages tab strip, as the page's title, and on a pinned sidebar entry, so leave it empty at your own cost | 1.0 |
+| `ui.pages[].label` | string | no | not validated; it is the text the console shows in the plugin's pages tab strip, and as the page's title, so leave it empty at your own cost | 1.0 |
 | `ui.pages[].section` | string | no | the heading shown in the page's breadcrumb (title block) and used to group the page within the plugin's own area of the plugins workspace; any name is accepted, such as the plugin's name; empty means the plugin's display name | 1.0 |
-| `ui.pages[].icon` | string | no | optional free-form glyph name for a pinned sidebar entry; known console glyph names are used, while missing or unknown names use the Plugins glyph | 1.0 |
+| `ui.pages[].icon` | string | no | optional free-form glyph name; the first page's icon is the plugin's icon on its starred sidebar entry. Known console glyph names are used, while missing or unknown names use the Plugins glyph | 1.0 |
 | `ui.pages[].component` | string | no | exported component name, `^[A-Za-z_$][A-Za-z0-9_$]*$`; empty means the module's default export | 1.1 |
 | `ui.pages[].visibility` | string | no | empty = public, `"admin"` = administrators only (the hub also strips admin pages from the manifest it sends to non-admins); any other value is rejected | 1.1 |
 | `ui.slots` | object | no | slot id → exported component name; keys outside the [slot vocabulary](#slot-catalogue) are rejected | 1.0 |

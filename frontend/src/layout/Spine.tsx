@@ -1,12 +1,23 @@
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { usePlugins, usePluginCallerContext } from '../api/plugins'
-import { activeNavPath, activePlugins, navEntries } from '../plugins/registry'
+import { activeNavPath, activePlugins, pluginPages } from '../plugins/registry'
 import { usePluginPinsContext } from '../plugins/pluginPins'
 import { NavIcon, navIconName, type NavIconName } from './SpineIcons'
 import './Spine.css'
 
-type NavItem = { name: string; to: string; tag?: string; icon: NavIconName; dynamic?: boolean }
+type NavItem = {
+  name: string
+  to: string
+  tag?: string
+  icon: NavIconName
+  dynamic?: boolean
+  /**
+   * The route prefix the entry is active under, when it is wider than `to`: a
+   * starred plugin's entry opens its first page and stays active on all of them.
+   */
+  match?: string
+}
 
 type NavSection = { label: string; items: NavItem[] }
 
@@ -57,8 +68,8 @@ const SECTIONS: NavSection[] = [
 // The ledger numbers are decoration (issue #279): they are aria-hidden, and the
 // rail hides them in favour of the icon. They used to be hand-written per entry
 // and went stale every time an entry moved, so they are derived from the
-// flattened static order instead. Pinned entries have no number: they use the
-// plugin page icon and never renumber the static entries.
+// flattened static order instead. Starred plugins have no number: they use the
+// plugin's icon and never renumber the static entries.
 const INDEX_BY_PATH = new Map<string, string>()
 for (const section of SECTIONS) {
   for (const item of section.items) {
@@ -84,7 +95,7 @@ type SpineProps = {
 /**
  * One top-level nav entry. Both the icon and the idx are always in the DOM and
  * CSS decides which one is visible: the expanded spine shows the number, the
- * rail shows the icon (see Spine.css). Pinned entries have no number, so their
+ * rail shows the icon (see Spine.css). Starred plugins have no number, so their
  * plugin icon is shown in both modes. Neither the idx nor the icon is a label —
  * the accessible name is the entry name, read from `.name` when expanded and
  * from `title` + `aria-label` in the rail.
@@ -135,29 +146,34 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
   const location = useLocation()
   const { data: pluginItems } = usePlugins()
   const { data: callerContext } = usePluginCallerContext()
-  const { pins } = usePluginPinsContext()
+  const { starred } = usePluginPinsContext()
   // The rail is a desktop-canvas affordance: with the mobile drawer open the
   // user has explicitly asked for the full navigation, so never collapse it.
   const collapsed = rail && !open
 
   const plugins = useMemo(() => activePlugins(pluginItems ?? []), [pluginItems])
   const isAdmin = callerContext?.isAdmin === true
-  const pinnedEntries = useMemo(
+  // One entry per starred plugin, in the order they were starred: it opens the
+  // plugin's first page the caller may see, and is active on every page of the
+  // plugin. A plugin that is gone, or has no page for this caller, shows nothing.
+  const starredItems = useMemo<NavItem[]>(
     () =>
-      navEntries(plugins, isAdmin).filter(
-        (entry) => pins.plugins.includes(entry.pluginId) || pins.pages.includes(entry.to),
-      ),
-    [plugins, isAdmin, pins],
-  )
-  const pinnedItems = useMemo<NavItem[]>(
-    () =>
-      pinnedEntries.map((entry) => ({
-        name: entry.label,
-        to: entry.to,
-        icon: navIconName(entry.icon),
-        dynamic: true,
-      })),
-    [pinnedEntries],
+      starred.flatMap((id) => {
+        const plugin = plugins.find((p) => p.id === id)
+        if (!plugin) return []
+        const first = pluginPages(plugin, isAdmin)[0]
+        if (!first) return []
+        return [
+          {
+            name: plugin.displayName,
+            to: first.to,
+            icon: navIconName(first.icon),
+            dynamic: true,
+            match: `/p/${plugin.id}`,
+          },
+        ]
+      }),
+    [plugins, isAdmin, starred],
   )
 
   // Most-specific-match-wins: NavLink's default prefix matching reports
@@ -167,17 +183,21 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
   const activePath = useMemo(
     () =>
       activeNavPath(
-        [...SECTIONS.flatMap((section) => section.items), ...pinnedEntries],
+        [
+          ...SECTIONS.flatMap((section) => section.items),
+          ...starredItems.map((item) => ({ to: item.match ?? item.to })),
+        ],
         location.pathname,
       ),
-    [location.pathname, pinnedEntries],
+    [location.pathname, starredItems],
   )
 
   const renderSections = () => {
     const sectionElements: React.ReactNode[] = []
 
     for (const section of SECTIONS) {
-      const items = section.label === 'Plugins' ? [...section.items, ...pinnedItems] : section.items
+      const items =
+        section.label === 'Plugins' ? [...section.items, ...starredItems] : section.items
       sectionElements.push(
         <div key={section.label}>
           {collapsed ? null : (
@@ -186,7 +206,7 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
             </div>
           )}
           {items.map((item) => {
-            const active = item.to === activePath
+            const active = (item.match ?? item.to) === activePath
             return (
               <div key={item.to}>
                 <EntryLink

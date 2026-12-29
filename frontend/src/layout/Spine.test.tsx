@@ -44,8 +44,13 @@ function memoryPlugin(overrides: Partial<PluginListItem> = {}): PluginListItem {
   }
 }
 
-function seedPins(operator: string, pins: { pages: string[]; plugins: string[] }) {
-  localStorage.setItem(pluginPinsStorageKey(operator), JSON.stringify(pins))
+function seedStars(operator: string, stored: { plugins?: string[]; pages?: string[] }) {
+  localStorage.setItem(pluginPinsStorageKey(operator), JSON.stringify(stored))
+}
+
+function pluginsSection() {
+  return screen.getByText('Plugins', { selector: '.nav-section .label' }).closest('div')
+    ?.parentElement as HTMLElement
 }
 
 function renderAt(path: string, opts: { rail?: boolean; open?: boolean; operator?: string } = {}) {
@@ -223,122 +228,159 @@ describe('Spine', () => {
     )
   })
 
-  // Without pins, plugin pages remain in the workspace rather than cluttering
-  // the main spine.
-  it('renders no plugin page entries in the spine without pins', () => {
+  // Without stars, plugins stay in the workspace rather than cluttering the
+  // main spine.
+  it('renders no plugin entries in the spine without stars', () => {
     pluginItems = [memoryPlugin()]
     const { queryClient } = renderAt('/dashboard')
     return pluginsLoaded(queryClient).then(() => {
-      expect(screen.queryByRole('link', { name: /Memories/i })).toBeNull()
+      expect(screen.queryByRole('link', { name: /Memor/i })).toBeNull()
       expect(screen.queryByRole('link', { name: /Setup/i })).toBeNull()
-      expect(screen.queryByText('Memory')).toBeNull()
     })
   })
 
-  it('renders a pinned page in Plugins with its route, icon and no ledger number', async () => {
+  it('renders a starred plugin once, by name, linking to its first page', async () => {
     pluginItems = [memoryPlugin()]
     isAdmin = true
-    seedPins('kim', { pages: ['/p/memory/setup'], plugins: [] })
+    seedStars('kim', { plugins: ['memory'] })
     const { queryClient } = renderAt('/dashboard')
     await pluginsLoaded(queryClient)
 
-    const plugins = screen
-      .getByText('Plugins', { selector: '.nav-section .label' })
-      .closest('div')?.parentElement
-    const setup = within(plugins as HTMLElement).getByRole('link', { name: 'Setup' })
-    expect(setup).toHaveAttribute('href', '/p/memory/setup')
-    expect(setup).toHaveClass('dynamic')
-    expect(setup.querySelector('svg.nav-icon')).not.toBeNull()
-    expect(setup.querySelector('.idx')).toHaveTextContent('')
-  })
-
-  it('renders a whole-plugin pin once when individual page pins are also present', async () => {
-    pluginItems = [memoryPlugin()]
-    isAdmin = true
-    seedPins('kim', {
-      pages: ['/p/memory', '/p/memory/setup'],
-      plugins: ['memory'],
-    })
-    const { queryClient } = renderAt('/dashboard')
-    await pluginsLoaded(queryClient)
-
-    expect(await screen.findByRole('link', { name: 'Memories' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Memories' })).toHaveLength(1)
-    expect(screen.getAllByRole('link', { name: 'Setup' })).toHaveLength(1)
-  })
-
-  it('hides admin-only pinned pages from non-admins', async () => {
-    pluginItems = [memoryPlugin()]
-    seedPins('kim', { pages: ['/p/memory', '/p/memory/setup'], plugins: [] })
-    const { queryClient } = renderAt('/dashboard')
-    await pluginsLoaded(queryClient)
-
-    expect(await screen.findByRole('link', { name: 'Memories' })).toBeInTheDocument()
+    const entry = await within(pluginsSection()).findByRole('link', { name: 'Memory' })
+    expect(entry).toHaveAttribute('href', '/p/memory')
+    expect(entry).toHaveClass('dynamic')
+    expect(entry.querySelector('svg.nav-icon')).not.toBeNull()
+    expect(entry.querySelector('.idx')).toHaveTextContent('')
+    // One entry for the plugin, never one per page.
+    expect(within(pluginsSection()).getAllByRole('link')).toHaveLength(2)
     expect(screen.queryByRole('link', { name: 'Setup' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Memories' })).toBeNull()
+  })
+
+  it('keeps the starred plugin active on every one of its pages', async () => {
+    pluginItems = [memoryPlugin()]
+    isAdmin = true
+    seedStars('kim', { plugins: ['memory'] })
+    const { queryClient } = renderAt('/p/memory/setup/42')
+    await pluginsLoaded(queryClient)
+
+    expect(await screen.findByRole('link', { name: 'Memory' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Plugins' })).not.toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('links a non-admin to the first page they may see', async () => {
+    pluginItems = [
+      memoryPlugin({
+        manifest: {
+          ...memoryPlugin().manifest!,
+          ui: {
+            entry: '/static/ui/index.js',
+            pages: [
+              { path: '/setup', label: 'Setup', visibility: 'admin' },
+              { path: '/memories', label: 'Memories', icon: 'docs' },
+            ],
+          },
+        },
+      }),
+    ]
+    seedStars('kim', { plugins: ['memory'] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+
+    expect(await screen.findByRole('link', { name: 'Memory' })).toHaveAttribute(
+      'href',
+      '/p/memory/memories',
+    )
+  })
+
+  it('shows nothing for a starred plugin with no page the caller may see', async () => {
+    pluginItems = [
+      memoryPlugin({
+        manifest: {
+          ...memoryPlugin().manifest!,
+          ui: {
+            entry: '/static/ui/index.js',
+            pages: [{ path: '/setup', label: 'Setup', visibility: 'admin' }],
+          },
+        },
+      }),
+    ]
+    seedStars('kim', { plugins: ['memory'] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+    expect(screen.queryByRole('link', { name: 'Memory' })).toBeNull()
   })
 
   it.each([
     ['not Ready', { ready: false }],
     ['disabled', { disabled: true }],
-  ])('drops a pinned page when its plugin is %s', async (_label, overrides) => {
+  ])('drops a starred plugin when it is %s', async (_label, overrides) => {
     pluginItems = [memoryPlugin(overrides)]
-    seedPins('kim', { pages: ['/p/memory'], plugins: [] })
+    seedStars('kim', { plugins: ['memory'] })
     const { queryClient } = renderAt('/dashboard')
     await pluginsLoaded(queryClient)
-    expect(screen.queryByRole('link', { name: 'Memories' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Memory' })).toBeNull()
   })
 
-  it('drops pins for an uninstalled plugin without a dead link', async () => {
-    seedPins('kim', { pages: ['/p/memory'], plugins: ['memory'] })
+  it('drops a star for an uninstalled plugin without a dead link', async () => {
+    seedStars('kim', { plugins: ['memory'] })
     const { queryClient } = renderAt('/dashboard')
     await pluginsLoaded(queryClient)
-    expect(screen.queryByRole('link', { name: 'Memories' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Memory' })).toBeNull()
   })
 
-  it('keeps pins isolated by operator', async () => {
+  it('turns a page star from the earlier per-page stars into a star for its plugin', async () => {
     pluginItems = [memoryPlugin()]
-    seedPins('kim', { pages: ['/p/memory'], plugins: [] })
-    seedPins('other', { pages: ['/p/memory/setup'], plugins: [] })
+    isAdmin = true
+    seedStars('kim', { pages: ['/p/memory/setup'], plugins: [] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+
+    expect(await screen.findByRole('link', { name: 'Memory' })).toHaveAttribute('href', '/p/memory')
+    expect(within(pluginsSection()).getAllByRole('link')).toHaveLength(2)
+  })
+
+  it('keeps stars isolated by operator', async () => {
+    pluginItems = [memoryPlugin()]
+    seedStars('other', { plugins: ['memory'] })
     const { queryClient } = renderAt('/dashboard', { operator: 'kim' })
     await pluginsLoaded(queryClient)
-
-    expect(await screen.findByRole('link', { name: 'Memories' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Setup' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Memory' })).toBeNull()
   })
 
-  it('ignores malformed pin preferences', async () => {
+  it('ignores malformed star preferences', async () => {
     pluginItems = [memoryPlugin()]
     localStorage.setItem(pluginPinsStorageKey('kim'), '{not json')
     const { queryClient } = renderAt('/dashboard')
     await pluginsLoaded(queryClient)
-    expect(screen.queryByRole('link', { name: 'Memories' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Memory' })).toBeNull()
   })
 
-  it('uses the Plugins glyph as the fallback for an unknown page icon', async () => {
-    pluginItems = [memoryPlugin()]
-    isAdmin = true
-    seedPins('kim', { pages: ['/p/memory/setup'], plugins: [] })
+  it('uses the Plugins glyph when the first page has an unknown icon', async () => {
+    pluginItems = [
+      memoryPlugin({
+        manifest: {
+          ...memoryPlugin().manifest!,
+          ui: {
+            entry: '/static/ui/index.js',
+            pages: [{ path: '/', label: 'Memories', icon: 'unknown-glyph' }],
+          },
+        },
+      }),
+    ]
+    seedStars('kim', { plugins: ['memory'] })
     const { queryClient } = renderAt('/dashboard')
     await pluginsLoaded(queryClient)
 
-    const setup = await screen.findByRole('link', { name: 'Setup' })
+    const entry = await screen.findByRole('link', { name: 'Memory' })
     const overview = screen.getByRole('link', { name: 'Plugins' })
-    expect(setup.querySelector('svg')?.innerHTML).toBe(overview.querySelector('svg')?.innerHTML)
-  })
-
-  it('keeps the most specific pinned page active on deep links', async () => {
-    pluginItems = [memoryPlugin()]
-    isAdmin = true
-    seedPins('kim', { pages: ['/p/memory', '/p/memory/setup'], plugins: [] })
-    const { queryClient } = renderAt('/p/memory/setup/42')
-    await pluginsLoaded(queryClient)
-
-    const setup = await screen.findByRole('link', { name: 'Setup' })
-    expect(setup).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Memories' })).not.toHaveAttribute(
-      'aria-current',
-      'page',
-    )
+    expect(entry.querySelector('svg')?.innerHTML).toBe(overview.querySelector('svg')?.innerHTML)
   })
 
   it('keeps the Agents entry highlighted on agent detail paths', () => {
@@ -404,18 +446,18 @@ describe('Spine', () => {
       expect(agents.querySelector('.name')).toBeNull()
     })
 
-    it('shows pinned page icons with accessible names and no number', async () => {
+    it('shows a starred plugin as an icon with an accessible name and no number', async () => {
       pluginItems = [memoryPlugin()]
-      seedPins('kim', { pages: ['/p/memory'], plugins: [] })
+      seedStars('kim', { plugins: ['memory'] })
       const { queryClient } = renderAt('/p/memory', { rail: true })
       await pluginsLoaded(queryClient)
 
-      const memories = await screen.findByRole('link', { name: 'Memories' })
-      expect(memories).toHaveAttribute('aria-label', 'Memories')
-      expect(memories).toHaveAttribute('title', 'Memories')
-      expect(memories.querySelector('svg.nav-icon')).not.toBeNull()
-      expect(memories.querySelector('.name')).toBeNull()
-      expect(memories.querySelector('.idx')).toHaveTextContent('')
+      const memory = await screen.findByRole('link', { name: 'Memory' })
+      expect(memory).toHaveAttribute('aria-label', 'Memory')
+      expect(memory).toHaveAttribute('title', 'Memory')
+      expect(memory.querySelector('svg.nav-icon')).not.toBeNull()
+      expect(memory.querySelector('.name')).toBeNull()
+      expect(memory.querySelector('.idx')).toHaveTextContent('')
     })
 
     it('hides section labels', () => {
