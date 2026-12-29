@@ -8,59 +8,64 @@ import {
   type ReactNode,
 } from 'react'
 
-export type PluginPins = {
-  /** Canonical plugin-page routes, for example `/p/memory/memories`. */
-  pages: string[]
-  /** Whole-plugin pin IDs. */
-  plugins: string[]
-}
-
 type PluginPinsContextValue = {
-  pins: PluginPins
-  togglePage: (pluginId: string, to: string, siblingPages: readonly string[]) => void
-  togglePlugin: (pluginId: string, pageKeys: readonly string[]) => void
+  /** Ids of the plugins the operator starred, in the order they were starred. */
+  starred: string[]
+  isStarred: (pluginId: string) => boolean
+  toggle: (pluginId: string) => void
 }
 
 const PluginPinsContext = createContext<PluginPinsContextValue | null>(null)
 const STORAGE_PREFIX = 'ainsel.plugin-pins.'
-const EMPTY_PINS: PluginPins = { pages: [], plugins: [] }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function pluginPinsStorageKey(operator: string): string {
   return `${STORAGE_PREFIX}${encodeURIComponent(operator)}`
 }
 
-function stringArray(value: unknown): string[] {
+function strings(value: unknown): string[] {
   if (!Array.isArray(value)) return []
-  return [...new Set(value.filter((entry): entry is string => typeof entry === 'string'))]
+  return value.filter((entry): entry is string => typeof entry === 'string')
 }
 
-function readPins(operator: string): PluginPins {
+// A page route `/p/<id>` or `/p/<id>/<path>` names its plugin.
+function pluginOfPage(route: string): string | undefined {
+  const match = /^\/p\/([^/]+)/.exec(route)
+  return match?.[1]
+}
+
+/**
+ * The starred plugins for one operator. Stars used to be kept per page as
+ * well (`pages`); a starred page now stars its plugin, so nobody loses one.
+ */
+function readStarred(operator: string): string[] {
   try {
     const raw = localStorage.getItem(pluginPinsStorageKey(operator))
-    if (!raw) return EMPTY_PINS
+    if (!raw) return []
     const value: unknown = JSON.parse(raw)
-    if (!value || typeof value !== 'object') return EMPTY_PINS
+    if (!value || typeof value !== 'object') return []
     const record = value as Record<string, unknown>
-    return { pages: stringArray(record.pages), plugins: stringArray(record.plugins) }
+    const fromPages = strings(record.pages).flatMap((route) => pluginOfPage(route) ?? [])
+    return [...new Set([...strings(record.plugins), ...fromPages])]
   } catch {
     // Malformed JSON and unavailable storage must not break the console.
-    return EMPTY_PINS
+    return []
   }
 }
 
-function writePins(operator: string, pins: PluginPins): void {
+function writeStarred(operator: string, starred: string[]): void {
   try {
-    localStorage.setItem(pluginPinsStorageKey(operator), JSON.stringify(pins))
+    localStorage.setItem(pluginPinsStorageKey(operator), JSON.stringify({ plugins: starred }))
   } catch {
     // Keep the in-memory preference working when storage is unavailable.
   }
 }
 
 /**
- * Per-browser, per-operator plugin pins shared by the spine and workspace tabs.
- * The provider lives above both surfaces so pinning a page updates the spine
- * immediately, without a server preference API.
+ * Per-browser, per-operator plugin stars shared by the spine and the plugin
+ * tab strip. A star is for a whole plugin: a starred plugin gets one entry in
+ * the spine's Plugins section. The provider lives above both surfaces so
+ * starring updates the spine at once, without a server preference API.
  */
 export function PluginPinsProvider({
   operator,
@@ -69,76 +74,33 @@ export function PluginPinsProvider({
   operator: string
   children: ReactNode
 }) {
-  const [pins, setPins] = useState<PluginPins>(() => readPins(operator))
+  const [starred, setStarred] = useState<string[]>(() => readStarred(operator))
 
   useEffect(() => {
-    setPins(readPins(operator))
+    setStarred(readStarred(operator))
     const onStorage = (event: StorageEvent) => {
-      if (event.key === pluginPinsStorageKey(operator)) setPins(readPins(operator))
+      if (event.key === pluginPinsStorageKey(operator)) setStarred(readStarred(operator))
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [operator])
 
-  const update = useCallback(
-    (updater: (current: PluginPins) => PluginPins) => {
-      setPins((current) => {
-        const next = updater(current)
-        writePins(operator, next)
+  const toggle = useCallback(
+    (pluginId: string) => {
+      setStarred((current) => {
+        const next = current.includes(pluginId)
+          ? current.filter((id) => id !== pluginId)
+          : [...current, pluginId]
+        writeStarred(operator, next)
         return next
       })
     },
     [operator],
   )
 
-  const togglePage = useCallback(
-    (pluginId: string, to: string, siblingPages: readonly string[]) => {
-      update((current) => {
-        const groupPinned = current.plugins.includes(pluginId)
-        const pagePinned = groupPinned || current.pages.includes(to)
-        if (!pagePinned) return { ...current, pages: [...current.pages, to] }
+  const isStarred = useCallback((pluginId: string) => starred.includes(pluginId), [starred])
 
-        if (!groupPinned) {
-          return { ...current, pages: current.pages.filter((key) => key !== to) }
-        }
-
-        // Unpinning one page from a whole-plugin pin converts the other pages
-        // to individual pins, so they stay pinned while this one is removed.
-        const pages = new Set(current.pages.filter((key) => key !== to))
-        for (const sibling of siblingPages) {
-          if (sibling !== to) pages.add(sibling)
-        }
-        return {
-          pages: [...pages],
-          plugins: current.plugins.filter((id) => id !== pluginId),
-        }
-      })
-    },
-    [update],
-  )
-
-  const togglePlugin = useCallback(
-    (pluginId: string, pageKeys: readonly string[]) => {
-      update((current) => {
-        const pinned = current.plugins.includes(pluginId)
-        if (pinned) {
-          const keysToRemove = new Set(pageKeys)
-          return {
-            ...current,
-            pages: current.pages.filter((key) => !keysToRemove.has(key)),
-            plugins: current.plugins.filter((id) => id !== pluginId),
-          }
-        }
-        return { ...current, plugins: [...current.plugins, pluginId] }
-      })
-    },
-    [update],
-  )
-
-  const value = useMemo(
-    () => ({ pins, togglePage, togglePlugin }),
-    [pins, togglePage, togglePlugin],
-  )
+  const value = useMemo(() => ({ starred, isStarred, toggle }), [starred, isStarred, toggle])
 
   return <PluginPinsContext.Provider value={value}>{children}</PluginPinsContext.Provider>
 }
