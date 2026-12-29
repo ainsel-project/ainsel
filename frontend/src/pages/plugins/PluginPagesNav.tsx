@@ -9,6 +9,29 @@ type PluginPagesNavProps = {
   isAdmin: boolean
 }
 
+type PluginPinToggleProps = {
+  label: string
+  pinned: boolean
+  onClick: () => void
+  className?: string
+}
+
+function PluginPinToggle({ label, pinned, onClick, className }: PluginPinToggleProps) {
+  const action = `${pinned ? 'Unpin' : 'Pin'} ${label}`
+  return (
+    <button
+      type="button"
+      className={['plugin-pin-toggle', className].filter(Boolean).join(' ')}
+      aria-label={action}
+      aria-pressed={pinned}
+      title={action}
+      onClick={onClick}
+    >
+      <span aria-hidden="true">{pinned ? '★' : '☆'}</span>
+    </button>
+  )
+}
+
 /**
  * The tab strip of one plugin's area — its own pages plus, for admins, a
  * built-in `Plugin` tab back to the plugin's detail page. Rendered at the
@@ -24,11 +47,12 @@ export function PluginPagesNav({ plugin, isAdmin }: PluginPagesNavProps) {
   const { pins, togglePage, togglePlugin } = usePluginPinsContext()
   const entries = pluginTabs(plugin, isAdmin)
   const pages = pluginPages(plugin, isAdmin)
+  const allPages = pluginPages(plugin, true)
   if (entries.length === 0) return null
   const activePath = activeNavPath(entries, location.pathname)
   const pluginName = plugin.manifest.displayName || plugin.id
   const wholePinned = pins.plugins.includes(plugin.id)
-  const pageKeys = pages.map((entry) => entry.to)
+  const pageKeys = allPages.map((entry) => entry.to)
 
   return (
     <div className="tabs plugin-tabs" role="tablist" aria-label="Plugin sections">
@@ -47,31 +71,22 @@ export function PluginPagesNav({ plugin, isAdmin }: PluginPagesNavProps) {
               {entry.label}
             </Link>
             {entry.pagePath !== undefined ? (
-              <button
-                type="button"
-                className="plugin-pin-toggle"
-                aria-label={`${pagePinned ? 'Unpin' : 'Pin'} ${pageName} page`}
-                aria-pressed={pagePinned}
-                title={`${pagePinned ? 'Unpin' : 'Pin'} ${pageName} page`}
+              <PluginPinToggle
+                label={`${pageName} page`}
+                pinned={pagePinned}
                 onClick={() => togglePage(entry.pluginId, entry.to, pageKeys)}
-              >
-                <span aria-hidden="true">{pagePinned ? '★' : '☆'}</span>
-              </button>
+              />
             ) : null}
           </div>
         )
       })}
       {pages.length > 0 ? (
-        <button
-          type="button"
-          className="plugin-pin-toggle plugin-pin-all"
-          aria-label={`${wholePinned ? 'Unpin' : 'Pin'} all ${pluginName} pages`}
-          aria-pressed={wholePinned}
-          title={`${wholePinned ? 'Unpin' : 'Pin'} all ${pluginName} pages`}
+        <PluginPinToggle
+          className="plugin-pin-all"
+          label={`all ${pluginName} pages`}
+          pinned={wholePinned}
           onClick={() => togglePlugin(plugin.id)}
-        >
-          <span aria-hidden="true">{wholePinned ? '★' : '☆'}</span>
-        </button>
+        />
       ) : null}
     </div>
   )
