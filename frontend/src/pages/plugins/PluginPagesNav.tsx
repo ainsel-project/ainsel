@@ -85,7 +85,7 @@ export function PluginPagesNav({ plugin, isAdmin }: PluginPagesNavProps) {
           className="plugin-pin-all"
           label={`all ${pluginName} pages`}
           pinned={wholePinned}
-          onClick={() => togglePlugin(plugin.id)}
+          onClick={() => togglePlugin(plugin.id, pageKeys)}
         />
       ) : null}
     </div>

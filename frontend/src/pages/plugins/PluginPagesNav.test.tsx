@@ -120,6 +120,19 @@ describe('PluginPagesNav', () => {
     expect(stored.plugins).not.toContain('memory')
   })
 
+  it('unpins individual pages together with a whole-plugin pin', async () => {
+    renderNav('/p/memory', true)
+    await userEvent.click(screen.getByRole('button', { name: 'Pin Memories page' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pin Setup page' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pin all Memory pages' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Unpin all Memory pages' }))
+
+    const stored = JSON.parse(localStorage.getItem(pluginPinsStorageKey('testuser')) ?? '{}')
+    expect(stored.plugins).not.toContain('memory')
+    expect(stored.pages).not.toContain('/p/memory')
+    expect(stored.pages).not.toContain('/p/memory/setup')
+  })
+
   it('keeps sibling pages pinned when one page is unpinned from a whole-plugin pin', async () => {
     renderNav('/p/memory', true)
     await userEvent.click(screen.getByRole('button', { name: 'Pin all Memory pages' }))

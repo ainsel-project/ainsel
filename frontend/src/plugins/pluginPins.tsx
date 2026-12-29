@@ -18,7 +18,7 @@ export type PluginPins = {
 type PluginPinsContextValue = {
   pins: PluginPins
   togglePage: (pluginId: string, to: string, siblingPages: readonly string[]) => void
-  togglePlugin: (pluginId: string) => void
+  togglePlugin: (pluginId: string, pageKeys: readonly string[]) => void
 }
 
 const PluginPinsContext = createContext<PluginPinsContextValue | null>(null)
@@ -118,15 +118,18 @@ export function PluginPinsProvider({
   )
 
   const togglePlugin = useCallback(
-    (pluginId: string) => {
+    (pluginId: string, pageKeys: readonly string[]) => {
       update((current) => {
         const pinned = current.plugins.includes(pluginId)
-        return {
-          ...current,
-          plugins: pinned
-            ? current.plugins.filter((id) => id !== pluginId)
-            : [...current.plugins, pluginId],
+        if (pinned) {
+          const keysToRemove = new Set(pageKeys)
+          return {
+            ...current,
+            pages: current.pages.filter((key) => !keysToRemove.has(key)),
+            plugins: current.plugins.filter((id) => id !== pluginId),
+          }
         }
+        return { ...current, plugins: [...current.plugins, pluginId] }
       })
     },
     [update],
