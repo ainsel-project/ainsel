@@ -128,6 +128,14 @@ const GLYPHS: Record<NavIconName, ReactNode> = {
   ),
 }
 
+/** Resolve a manifest's free-form icon name to a known glyph, with a safe fallback. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function navIconName(name: string | undefined): NavIconName {
+  return name && Object.prototype.hasOwnProperty.call(GLYPHS, name)
+    ? (name as NavIconName)
+    : 'plugins'
+}
+
 export function NavIcon({ name }: { name: NavIconName }) {
   return (
     <svg

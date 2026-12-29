@@ -190,14 +190,17 @@ Reading the fixture line by line:
   `1.2`; the rule is *same major, minor not newer* (see
   [Versioning](plugin-reference.md#versioning)).
 - `ui.pages[]` — two pages: the default at `/p/hello`, and an admin-only one at
-  `/p/hello/admin` rendering the named export `AdminPage`. Plugin navigation
-  lives in the Plugins sidebar: the main spine's single **Plugins** button
-  opens the plugins workspace, whose roster lists every active plugin; a
-  plugin's own pages are linked from a tab strip at the top of its area,
-  which also carries a built-in **Plugin** tab back to the plugin's detail
-  page (admins only). `section`
-  is the heading shown in the page's breadcrumb (its title block); without a
-  section the plugin's display name is used there. The console frames each
+  `/p/hello/admin` rendering the named export `AdminPage`. The main spine has
+  a dedicated **Plugins** section: its **Plugins** button opens the plugins
+  workspace, whose roster lists every active plugin. A plugin's own pages are
+  linked from a tab strip at the top of its area, which also carries a
+  built-in **Plugin** tab back to the plugin's detail page (admins only).
+  Pin a page or the whole plugin with the adjacent pin controls to add it to
+  that Plugins section; pins are stored locally for the current operator and
+  browser. `section` is the heading shown in the page's breadcrumb (its title
+  block), not an additional spine heading; without a section the plugin's
+  display name is used there. A pinned page's optional `icon` selects a known
+  console glyph, with the Plugins glyph as a fallback. The console frames each
   page like its own: a title block with the section and the `label` above a
   padded body, so a page renders only its content, with no title or outer margin of
   its own.

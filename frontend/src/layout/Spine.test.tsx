@@ -1,7 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, vi } from 'vitest'
+import type { PluginListItem } from '../api/plugins'
+import { PluginPinsProvider, pluginPinsStorageKey } from '../plugins/pluginPins'
 import { Spine } from './Spine'
 
 function emptyAgentsResponse() {
@@ -11,32 +13,83 @@ function emptyAgentsResponse() {
   )
 }
 
-function renderAt(path: string, opts: { rail?: boolean; open?: boolean } = {}) {
+let pluginItems: PluginListItem[] = []
+let isAdmin = false
+
+function memoryPlugin(overrides: Partial<PluginListItem> = {}): PluginListItem {
+  return {
+    id: 'memory',
+    displayName: 'Memory',
+    ready: true,
+    manifest: {
+      id: 'memory',
+      displayName: 'Memory',
+      version: '1.0.0',
+      pluginApi: '1.1',
+      ui: {
+        entry: '/static/ui/index.js',
+        pages: [
+          { path: '/', label: 'Memories', section: 'Memory', icon: 'docs' },
+          {
+            path: '/setup',
+            label: 'Setup',
+            section: 'Memory',
+            visibility: 'admin',
+            icon: 'unknown-glyph',
+          },
+        ],
+      },
+    },
+    ...overrides,
+  }
+}
+
+function seedPins(operator: string, pins: { pages: string[]; plugins: string[] }) {
+  localStorage.setItem(pluginPinsStorageKey(operator), JSON.stringify(pins))
+}
+
+function renderAt(path: string, opts: { rail?: boolean; open?: boolean; operator?: string } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
   })
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <Spine
-          operator="kim"
-          rail={opts.rail}
-          open={opts.open}
-          onClose={opts.open ? () => {} : undefined}
-        />
-      </MemoryRouter>
+      <PluginPinsProvider operator={opts.operator ?? 'kim'}>
+        <MemoryRouter initialEntries={[path]}>
+          <Spine
+            operator={opts.operator ?? 'kim'}
+            rail={opts.rail}
+            open={opts.open}
+            onClose={opts.open ? () => {} : undefined}
+          />
+        </MemoryRouter>
+      </PluginPinsProvider>
     </QueryClientProvider>,
   )
+  return { ...result, queryClient }
+}
+
+async function pluginsLoaded(queryClient: QueryClient) {
+  await waitFor(() => expect(queryClient.getQueryData(['plugins'])).toEqual(pluginItems))
 }
 
 beforeEach(() => {
+  pluginItems = []
+  isAdmin = false
+  localStorage.clear()
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
       if (url.includes('/plugins')) {
         return Promise.resolve(
           new Response(
-            JSON.stringify({ items: [], total: 0, page: 1, pageSize: 200, totalPages: 0 }),
+            JSON.stringify({
+              items: pluginItems,
+              total: pluginItems.length,
+              page: 1,
+              pageSize: 200,
+              totalPages: 1,
+            }),
             { status: 200 },
           ),
         )
@@ -45,7 +98,7 @@ beforeEach(() => {
         return Promise.resolve(
           new Response(
             JSON.stringify({
-              isAdmin: false,
+              isAdmin,
               sub: 'user-1',
               username: 'testuser',
               groups: [],
@@ -59,6 +112,7 @@ beforeEach(() => {
   )
 })
 afterEach(() => {
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -124,7 +178,6 @@ describe('Spine', () => {
       ).toBeInTheDocument()
     }
 
-    // The old Setup section is gone: its entries moved into Library.
     expect(screen.queryByText('Setup')).not.toBeInTheDocument()
   })
 
@@ -144,47 +197,151 @@ describe('Spine', () => {
     expect(screen.queryByRole('link', { name: /^Triggers$/i })).toBeNull()
   })
 
-  it('renders exactly one Plugins entry, pointing at the plugins workspace', () => {
+  it('renders exactly one Plugins overview entry, pointing at the plugins workspace', () => {
     renderAt('/dashboard')
     const links = screen.getAllByRole('link', { name: /Plugins/i })
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAttribute('href', '/plugins')
   })
 
-  // Issue #291: plugins are used day to day, so the entry belongs to the
-  // Operations block; Admin keeps only platform-configuration entries.
-  it('groups Plugins under Operations instead of Admin', () => {
+  it('puts Plugins in its own section immediately after Operations', () => {
     renderAt('/dashboard')
+    const labels = Array.from(
+      document.querySelectorAll('.nav > div > .nav-section .label'),
+      (element) => element.textContent,
+    )
+    expect(labels).toEqual(['Operations', 'Plugins', 'Fleet', 'Library', 'Docs', 'Admin'])
 
     const operations = screen.getByText('Operations').closest('div')?.parentElement
-    expect(operations).not.toBeNull()
-    expect(
-      within(operations as HTMLElement).getByRole('link', { name: /Plugins/i }),
-    ).toBeInTheDocument()
-
-    const admin = screen.getByText('Admin').closest('div')?.parentElement
-    expect(admin).not.toBeNull()
-    expect(
-      within(admin as HTMLElement).queryByRole('link', { name: /Plugins/i }),
-    ).not.toBeInTheDocument()
-    for (const name of ['Users', 'Groups', 'Connectors', 'Audit']) {
-      expect(
-        within(admin as HTMLElement).getByRole('link', { name: new RegExp(name, 'i') }),
-      ).toBeInTheDocument()
-    }
+    const plugins = screen
+      .getByText('Plugins', { selector: '.nav-section .label' })
+      .closest('div')?.parentElement
+    expect(within(operations as HTMLElement).queryByRole('link', { name: 'Plugins' })).toBeNull()
+    expect(within(plugins as HTMLElement).getByRole('link', { name: 'Plugins' })).toHaveAttribute(
+      'href',
+      '/plugins',
+    )
   })
 
-  // Plugin navigation lives in the plugins workspace sidebar now (issue #211):
-  // the spine renders built-in entries only, even with active plugins that
-  // declare pages.
-  it('renders no plugin page entries in the spine', () => {
-    renderAt('/dashboard')
-    expect(screen.queryByRole('link', { name: /Memories/i })).toBeNull()
-    expect(screen.queryByRole('link', { name: /Setup/i })).toBeNull()
-    expect(screen.queryByText('Memory')).toBeNull()
+  // Without pins, plugin pages remain in the workspace rather than cluttering
+  // the main spine.
+  it('renders no plugin page entries in the spine without pins', () => {
+    pluginItems = [memoryPlugin()]
+    const { queryClient } = renderAt('/dashboard')
+    return pluginsLoaded(queryClient).then(() => {
+      expect(screen.queryByRole('link', { name: /Memories/i })).toBeNull()
+      expect(screen.queryByRole('link', { name: /Setup/i })).toBeNull()
+      expect(screen.queryByText('Memory')).toBeNull()
+    })
   })
 
-  it('keeps the Agents entry highlighted on agent detail paths', async () => {
+  it('renders a pinned page in Plugins with its route, icon and no ledger number', async () => {
+    pluginItems = [memoryPlugin()]
+    isAdmin = true
+    seedPins('kim', { pages: ['/p/memory/setup'], plugins: [] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+
+    const plugins = screen
+      .getByText('Plugins', { selector: '.nav-section .label' })
+      .closest('div')?.parentElement
+    const setup = within(plugins as HTMLElement).getByRole('link', { name: 'Setup' })
+    expect(setup).toHaveAttribute('href', '/p/memory/setup')
+    expect(setup).toHaveClass('dynamic')
+    expect(setup.querySelector('svg.nav-icon')).not.toBeNull()
+    expect(setup.querySelector('.idx')).toHaveTextContent('')
+  })
+
+  it('renders a whole-plugin pin once when individual page pins are also present', async () => {
+    pluginItems = [memoryPlugin()]
+    isAdmin = true
+    seedPins('kim', {
+      pages: ['/p/memory', '/p/memory/setup'],
+      plugins: ['memory'],
+    })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+
+    expect(await screen.findByRole('link', { name: 'Memories' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Memories' })).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: 'Setup' })).toHaveLength(1)
+  })
+
+  it('hides admin-only pinned pages from non-admins', async () => {
+    pluginItems = [memoryPlugin()]
+    seedPins('kim', { pages: ['/p/memory', '/p/memory/setup'], plugins: [] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+
+    expect(await screen.findByRole('link', { name: 'Memories' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Setup' })).toBeNull()
+  })
+
+  it.each([
+    ['not Ready', { ready: false }],
+    ['disabled', { disabled: true }],
+  ])('drops a pinned page when its plugin is %s', async (_label, overrides) => {
+    pluginItems = [memoryPlugin(overrides)]
+    seedPins('kim', { pages: ['/p/memory'], plugins: [] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+    expect(screen.queryByRole('link', { name: 'Memories' })).toBeNull()
+  })
+
+  it('drops pins for an uninstalled plugin without a dead link', async () => {
+    seedPins('kim', { pages: ['/p/memory'], plugins: ['memory'] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+    expect(screen.queryByRole('link', { name: 'Memories' })).toBeNull()
+  })
+
+  it('keeps pins isolated by operator', async () => {
+    pluginItems = [memoryPlugin()]
+    seedPins('kim', { pages: ['/p/memory'], plugins: [] })
+    seedPins('other', { pages: ['/p/memory/setup'], plugins: [] })
+    const { queryClient } = renderAt('/dashboard', { operator: 'kim' })
+    await pluginsLoaded(queryClient)
+
+    expect(await screen.findByRole('link', { name: 'Memories' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Setup' })).toBeNull()
+  })
+
+  it('ignores malformed pin preferences', async () => {
+    pluginItems = [memoryPlugin()]
+    localStorage.setItem(pluginPinsStorageKey('kim'), '{not json')
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+    expect(screen.queryByRole('link', { name: 'Memories' })).toBeNull()
+  })
+
+  it('uses the Plugins glyph as the fallback for an unknown page icon', async () => {
+    pluginItems = [memoryPlugin()]
+    isAdmin = true
+    seedPins('kim', { pages: ['/p/memory/setup'], plugins: [] })
+    const { queryClient } = renderAt('/dashboard')
+    await pluginsLoaded(queryClient)
+
+    const setup = await screen.findByRole('link', { name: 'Setup' })
+    const overview = screen.getByRole('link', { name: 'Plugins' })
+    expect(setup.querySelector('svg')?.innerHTML).toBe(overview.querySelector('svg')?.innerHTML)
+  })
+
+  it('keeps the most specific pinned page active on deep links', async () => {
+    pluginItems = [memoryPlugin()]
+    isAdmin = true
+    seedPins('kim', { pages: ['/p/memory', '/p/memory/setup'], plugins: [] })
+    const { queryClient } = renderAt('/p/memory/setup/42')
+    await pluginsLoaded(queryClient)
+
+    const setup = await screen.findByRole('link', { name: 'Setup' })
+    expect(setup).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Memories' })).not.toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('keeps the Agents entry highlighted on agent detail paths', () => {
     renderAt('/agents/a-1')
 
     const agents = screen.getByRole('link', { name: 'Agents' })
@@ -192,7 +349,7 @@ describe('Spine', () => {
     expect(agents).toHaveClass('active')
   })
 
-  it('numbers the entries sequentially and marks the numbers decorative', () => {
+  it('numbers the static entries sequentially and marks the numbers decorative', () => {
     renderAt('/dashboard')
     const numbers = Array.from(document.querySelectorAll('.nav-link .idx'))
     expect(numbers.map((el) => el.textContent)).toEqual([
@@ -212,7 +369,6 @@ describe('Spine', () => {
       '14',
       '15',
     ])
-    // The number is decoration, never a label.
     for (const el of numbers) {
       expect(el).toHaveAttribute('aria-hidden', 'true')
     }
@@ -225,14 +381,11 @@ describe('Spine', () => {
     for (const link of links) {
       const icon = link.querySelector('svg.nav-icon')
       expect(icon).not.toBeNull()
-      // Decorative: the link is named by its text, not by the glyph.
       expect(icon).toHaveAttribute('aria-hidden', 'true')
     }
   })
 
   it('keeps the number out of the accessible name', () => {
-    // The idx is aria-hidden, so the expanded link is named by its text alone —
-    // "Dashboard", not "01Dashboard".
     renderAt('/dashboard')
     expect(screen.getByRole('link', { name: /^Dashboard$/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Users$/ })).toBeInTheDocument()
@@ -248,21 +401,31 @@ describe('Spine', () => {
       const icon = agents.querySelector('svg.nav-icon')
       expect(icon).not.toBeNull()
       expect(icon).toHaveAttribute('aria-hidden', 'true')
-      // The name text is not rendered in the rail: the icon is the only visible
-      // mark (the idx stays in the DOM but `.spine.rail .nav-link .idx` hides it).
       expect(agents.querySelector('.name')).toBeNull()
+    })
+
+    it('shows pinned page icons with accessible names and no number', async () => {
+      pluginItems = [memoryPlugin()]
+      seedPins('kim', { pages: ['/p/memory'], plugins: [] })
+      const { queryClient } = renderAt('/p/memory', { rail: true })
+      await pluginsLoaded(queryClient)
+
+      const memories = await screen.findByRole('link', { name: 'Memories' })
+      expect(memories).toHaveAttribute('aria-label', 'Memories')
+      expect(memories).toHaveAttribute('title', 'Memories')
+      expect(memories.querySelector('svg.nav-icon')).not.toBeNull()
+      expect(memories.querySelector('.name')).toBeNull()
+      expect(memories.querySelector('.idx')).toHaveTextContent('')
     })
 
     it('hides section labels', () => {
       renderAt('/dashboard', { rail: true })
-      for (const label of ['Operations', 'Fleet', 'Library', 'Docs', 'Admin']) {
+      for (const label of ['Operations', 'Plugins', 'Fleet', 'Library', 'Docs', 'Admin']) {
         expect(screen.queryByText(label)).toBeNull()
       }
     })
 
     it('keeps the full menu while the mobile drawer is open', () => {
-      // Rail mode is a desktop-canvas concern; opening the drawer on mobile
-      // must still give the full navigation, names and all.
       renderAt('/agents', { rail: true, open: true })
       const spine = document.querySelector('.spine')
       expect(spine).toHaveClass('open')

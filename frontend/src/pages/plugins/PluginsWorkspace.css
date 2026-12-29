@@ -117,3 +117,30 @@
     flex-direction: column;
   }
 }
+
+/* Plugin page tabs keep their links and pin buttons as siblings. */
+.plugin-tab {
+  display: contents;
+}
+.plugin-pin-toggle {
+  appearance: none;
+  align-self: center;
+  margin: 4px 6px 4px 0;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.plugin-pin-toggle:hover,
+.plugin-pin-toggle:focus-visible {
+  color: var(--ink);
+}
+.plugin-pin-toggle[aria-pressed='true'] {
+  color: var(--signal);
+}
+.plugin-pin-all {
+  margin-left: 8px;
+}

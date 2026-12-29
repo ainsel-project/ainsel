@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { Route, Routes } from 'react-router-dom'
 import { RuntimeSettings } from './RuntimeSettings'
 import { LegacyEditRedirect } from './sectionPages'
 import type { AgentResponse } from '../../../api/agents'
@@ -57,14 +56,9 @@ function renderMutable(initial: AgentResponse) {
   const view = renderWithProviders(<RuntimeSettings agent={initial} />, {
     route: '/agents/a1/runtime',
   })
-  const rerenderWith = (next: AgentResponse) =>
-    view.rerender(
-      <QueryClientProvider client={view.queryClient}>
-        <MemoryRouter initialEntries={['/agents/a1/runtime']}>
-          <RuntimeSettings agent={next} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+  // rerender keeps renderWithProviders' providers (its wrapper), so only the
+  // component under test gets the new agent, as on a real refetch.
+  const rerenderWith = (next: AgentResponse) => view.rerender(<RuntimeSettings agent={next} />)
   return { ...view, rerenderWith }
 }
 
