@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { PluginManifest } from '@ainsel/plugin-sdk'
 import { PluginPagesNav } from './PluginPagesNav'
 
@@ -29,13 +30,16 @@ const barePlugin = {
   },
 } as unknown as { id: string; manifest: PluginManifest }
 
-function renderNav(path: string, isAdmin: boolean, p = plugin) {
+function renderNav(path: string, isAdmin: boolean, p = plugin, operator?: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <PluginPagesNav plugin={p} isAdmin={isAdmin} />
+      <PluginPagesNav plugin={p} isAdmin={isAdmin} operator={operator} />
     </MemoryRouter>,
   )
 }
+
+beforeEach(() => localStorage.clear())
+afterEach(() => localStorage.clear())
 
 describe('PluginPagesNav', () => {
   it('renders a labelled tablist of link-backed tabs', () => {
@@ -93,5 +97,38 @@ describe('PluginPagesNav', () => {
   it('renders nothing for a zero-page plugin as a non-admin', () => {
     const { container } = renderNav('/p/bare', false, barePlugin)
     expect(container).toBeEmptyDOMElement()
+  })
+  it('pins one canonical page and updates the control', async () => {
+    renderNav('/p/memory', false)
+    await userEvent.click(screen.getByRole('button', { name: 'Pin Memories in sidebar' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'Unpin Memories in sidebar' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(JSON.parse(localStorage.getItem('ainsel.plugin-pins.anon')!)).toEqual({
+      pages: ['/p/memory'],
+      plugins: [],
+    })
+  })
+
+  it('pins the whole plugin and can unpin one page without unpinning the others', async () => {
+    renderNav('/p/memory', true)
+    await userEvent.click(screen.getByRole('button', { name: 'Pin Memory plugin in sidebar' }))
+    await screen.findByRole('button', { name: 'Unpin Memories in sidebar' })
+    expect(screen.getByRole('button', { name: 'Unpin Setup in sidebar' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Unpin Memories in sidebar' }))
+    await screen.findByRole('button', { name: 'Pin Memories in sidebar' })
+    expect(screen.getByRole('button', { name: 'Unpin Setup in sidebar' })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('ainsel.plugin-pins.anon')!)).toEqual({
+      pages: ['/p/memory/setup'],
+      plugins: [],
+    })
+  })
+
+  it('offers pin controls on the plugin detail surface for non-admins', () => {
+    renderNav('/plugins/memory', false)
+    expect(screen.getByRole('button', { name: 'Pin Memory plugin in sidebar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pin Memories in sidebar' })).toBeInTheDocument()
   })
 })

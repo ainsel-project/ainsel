@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { activeNavPath } from '../plugins/registry'
-import { NavIcon, type NavIconName } from './SpineIcons'
+import { activeNavPath, activePlugins, pinnedNavEntries } from '../plugins/registry'
+import { usePluginCallerContext, usePlugins } from '../api/plugins'
+import { usePluginPins } from '../plugins/pins'
+import { NavIcon } from './SpineIcons'
 import './Spine.css'
 
-type NavItem = { name: string; to: string; tag?: string; icon: NavIconName }
+type NavItem = { name: string; to: string; tag?: string; icon: string }
 
 const SECTIONS: { label: string; items: NavItem[] }[] = [
   {
@@ -14,10 +16,13 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
       { name: 'Channels', to: '/channels', icon: 'channels' },
       { name: 'Activity', to: '/activity', icon: 'activity' },
       { name: 'Observability', to: '/observability', icon: 'observability' },
-      // Installed plugins are used day to day (browse, run, watch), so they sit
-      // with the day-to-day pages rather than under platform administration.
-      { name: 'Plugins', to: '/plugins', icon: 'plugins' },
     ],
+  },
+  {
+    // Installed plugins have their own top-level section. Pinned plugin pages
+    // are appended to this section dynamically below.
+    label: 'Plugins',
+    items: [{ name: 'Plugins', to: '/plugins', icon: 'plugins' }],
   },
   {
     label: 'Fleet',
@@ -49,17 +54,6 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
   },
 ]
 
-// The ledger numbers are decoration (issue #279): they are aria-hidden, and the
-// rail hides them in favour of the icon. They used to be hand-written per entry
-// and went stale every time an entry moved, so they are derived from the
-// flattened order instead — the numbering cannot drift again.
-const INDEX_BY_PATH = new Map<string, string>()
-for (const section of SECTIONS) {
-  for (const item of section.items) {
-    INDEX_BY_PATH.set(item.to, String(INDEX_BY_PATH.size + 1).padStart(2, '0'))
-  }
-}
-
 type SpineProps = {
   operator: string
   /** Mobile drawer state; on desktop the spine is always visible. */
@@ -90,15 +84,16 @@ function EntryLink({
   icon,
   active,
   collapsed,
+  idx,
 }: {
   to: string
   name: string
   tag?: string
-  icon: NavIconName
+  icon: string
   active: boolean
   collapsed: boolean
+  idx: string
 }) {
-  const idx = INDEX_BY_PATH.get(to) ?? ''
   return (
     <Link
       to={to}
@@ -126,6 +121,35 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
   // The rail is a desktop-canvas affordance: with the mobile drawer open the
   // user has explicitly asked for the full navigation, so never collapse it.
   const collapsed = rail && !open
+  const { data: pluginItems } = usePlugins()
+  const { data: callerContext } = usePluginCallerContext()
+  const plugins = useMemo(() => activePlugins(pluginItems ?? []), [pluginItems])
+  const { pagePins, pluginPins } = usePluginPins(operator)
+  const pinnedEntries = useMemo(
+    () =>
+      pinnedNavEntries(plugins, callerContext?.isAdmin === true, {
+        pages: pagePins,
+        plugins: pluginPins,
+      }),
+    [plugins, callerContext?.isAdmin, pagePins, pluginPins],
+  )
+  const sections = useMemo(() => {
+    const result: { label: string; items: NavItem[] }[] = SECTIONS.map((section) => ({
+      ...section,
+      items:
+        section.label === 'Plugins'
+          ? [
+              ...section.items,
+              ...pinnedEntries.map((entry) => ({
+                name: entry.label,
+                to: entry.to,
+                icon: entry.icon ?? 'plugins',
+              })),
+            ]
+          : section.items,
+    }))
+    return result
+  }, [pinnedEntries])
 
   // Most-specific-match-wins: NavLink's default prefix matching reports
   // *every* prefix as active, which would light up a root page on every
@@ -134,16 +158,26 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
   const activePath = useMemo(
     () =>
       activeNavPath(
-        SECTIONS.flatMap((section) => section.items),
+        sections.flatMap((section) => section.items),
         location.pathname,
       ),
-    [location.pathname],
+    [sections, location.pathname],
   )
+
+  // Ledger numbers are derived from the complete flattened order, including
+  // pinned plugin pages, so dynamically added entries cannot drift out of sync
+  // (issue #279). The map is rebuilt whenever the sections change.
+  const ledgerIndexes = new Map<string, string>()
+  for (const section of sections) {
+    for (const item of section.items) {
+      ledgerIndexes.set(item.to, String(ledgerIndexes.size + 1).padStart(2, '0'))
+    }
+  }
 
   const renderSections = () => {
     const sectionElements: React.ReactNode[] = []
 
-    for (const section of SECTIONS) {
+    for (const section of sections) {
       sectionElements.push(
         <div key={section.label}>
           {collapsed ? null : (
@@ -162,6 +196,7 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
                   icon={item.icon}
                   active={active}
                   collapsed={collapsed}
+                  idx={ledgerIndexes.get(item.to) ?? ''}
                 />
               </div>
             )

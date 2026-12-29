@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 
 vi.mock('../auth/AuthProvider', () => ({
+  useOptionalAuth: () => null,
   useAuth: () => ({
     token: 'test-token',
     user: { username: 'kim', email: 'kim@example.com' },

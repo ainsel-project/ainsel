@@ -1,0 +1,15 @@
+.plugin-pin-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.tabs .tab-with-action {
+  display: flex;
+  align-items: center;
+}
+
+.tabs .tab-with-action .tab-action {
+  margin: 4px 8px 4px 0;
+  white-space: nowrap;
+}

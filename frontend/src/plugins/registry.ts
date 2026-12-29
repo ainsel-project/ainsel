@@ -23,18 +23,25 @@ export function activePlugins(items: PluginListItem[]): ActivePlugin[] {
     .sort((a, b) => a.id.localeCompare(b.id))
 }
 
+export type NavEntry = {
+  section: string
+  label: string
+  to: string
+  icon?: string
+}
+
 /**
- * Compute navigation entries for active plugins.
- * Pages appear under their declared section: a built-in one (Operations,
- * Fleet, Library, Docs, Admin) or a heading of the plugin's own, such as
- * "Forgejo". A page without a section goes under Plugins.
- * Admin pages are omitted when isAdmin is false.
+ * Compute the tab navigation entries for active plugins. Pages retain their
+ * declared section here: this is the plugin workspace's tab strip, not the
+ * global sidebar. A page without a section goes under Plugins. Admin pages are
+ * omitted when isAdmin is false. Pinned global sidebar entries are derived by
+ * pinnedNavEntries(), which always places them in the Plugins section.
  */
 export function navEntries(
   plugins: readonly { id: string; manifest: PluginManifest }[],
   isAdmin: boolean,
-) {
-  const entries: { section: string; label: string; to: string }[] = []
+): NavEntry[] {
+  const entries: NavEntry[] = []
 
   for (const plugin of plugins) {
     const pages = plugin.manifest.ui?.pages ?? []
@@ -48,6 +55,7 @@ export function navEntries(
         section,
         label: page.label,
         to: path,
+        ...(page.icon ? { icon: page.icon } : {}),
       })
     }
   }
@@ -63,7 +71,7 @@ export function navEntries(
 export function pluginPages(
   plugin: { id: string; manifest: PluginManifest },
   isAdmin: boolean,
-): { section: string; label: string; to: string }[] {
+): NavEntry[] {
   return navEntries([plugin], isAdmin)
 }
 
@@ -79,10 +87,38 @@ export function pluginPages(
 export function pluginTabs(
   plugin: { id: string; manifest: PluginManifest },
   isAdmin: boolean,
-): { section: string; label: string; to: string }[] {
+): NavEntry[] {
   const pages = pluginPages(plugin, isAdmin)
   if (!isAdmin) return pages
   return [{ section: '', label: 'Plugin', to: `/plugins/${plugin.id}` }, ...pages]
+}
+
+/**
+ * Derive the global Plugins sidebar items from pins. A whole-plugin pin selects
+ * all currently declared, visible pages; an individual pin selects its canonical
+ * route. Both kinds are deduplicated by route, and admin-only pages remain
+ * hidden from non-admin operators.
+ */
+export function pinnedNavEntries(
+  plugins: readonly ActivePlugin[],
+  isAdmin: boolean,
+  pins: { pages: readonly string[]; plugins: readonly string[] },
+): NavEntry[] {
+  const pluginPins = new Set(pins.plugins)
+  const pagePins = new Set(pins.pages)
+  const seen = new Set<string>()
+  const entries: NavEntry[] = []
+
+  for (const plugin of plugins) {
+    const wholePluginPinned = pluginPins.has(plugin.id)
+    for (const entry of pluginPages(plugin, isAdmin)) {
+      if (!wholePluginPinned && !pagePins.has(entry.to)) continue
+      if (seen.has(entry.to)) continue
+      seen.add(entry.to)
+      entries.push({ ...entry, section: 'Plugins' })
+    }
+  }
+  return entries
 }
 
 /**

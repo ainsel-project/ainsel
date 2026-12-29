@@ -8,6 +8,7 @@ import {
   pluginTabs,
   findPage,
   activeNavPath,
+  pinnedNavEntries,
   slotContributions,
   moduleUrl,
 } from './registry'
@@ -241,6 +242,42 @@ describe('registry', () => {
         }),
       }
       expect(pluginTabs(ordered, true).map((e) => e.label)).toEqual(['Plugin', 'B', 'A'])
+    })
+  })
+
+  describe('pinnedNavEntries', () => {
+    const pinnedPlugin = () =>
+      activePlugins([
+        mockItem({
+          manifest: mockManifest({
+            ui: {
+              entry: '/ui/index.js',
+              pages: [
+                { path: '/', label: 'Memories', section: 'Memory', icon: 'plugins' },
+                { path: '/setup', label: 'Setup', visibility: 'admin' },
+              ],
+            },
+          }),
+        }),
+      ])
+
+    it('deduplicates whole-plugin and individual page pins and keeps page icons', () => {
+      const entries = pinnedNavEntries(pinnedPlugin(), true, {
+        pages: ['/p/test'],
+        plugins: ['test'],
+      })
+      expect(entries).toEqual([
+        { section: 'Plugins', label: 'Memories', to: '/p/test', icon: 'plugins' },
+        { section: 'Plugins', label: 'Setup', to: '/p/test/setup' },
+      ])
+    })
+
+    it('keeps admin-only pinned pages hidden from non-admins', () => {
+      const entries = pinnedNavEntries(pinnedPlugin(), false, {
+        pages: [],
+        plugins: ['test'],
+      })
+      expect(entries.map((entry) => entry.label)).toEqual(['Memories'])
     })
   })
 

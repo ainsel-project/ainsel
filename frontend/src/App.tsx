@@ -144,8 +144,8 @@ export default function App() {
                 <Route path="mcp-servers/:name" element={<MCPServerForm />} />
               </Route>
               {/* All plugin surfaces share the roster-sidebar workspace
-                  (issue #211): the Plugins spine button opens it, and the
-                  roster survives deep links into plugin pages. */}
+                  (issue #211): the dedicated Plugins spine section links to
+                  it, and pinned plugin pages link directly to their routes. */}
               <Route element={<PluginsWorkspace />}>
                 <Route path="/plugins" element={<PluginList />} />
                 <Route path="/plugins/:id" element={<PluginDetail />} />

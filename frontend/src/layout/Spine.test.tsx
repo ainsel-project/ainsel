@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, vi } from 'vitest'
+import type { PluginListItem } from '../api/plugins'
 import { Spine } from './Spine'
 
 function emptyAgentsResponse() {
@@ -11,7 +12,39 @@ function emptyAgentsResponse() {
   )
 }
 
-function renderAt(path: string, opts: { rail?: boolean; open?: boolean } = {}) {
+const pluginManifest = {
+  id: 'memory',
+  displayName: 'Memory',
+  version: '1.0.0',
+  pluginApi: '1.1',
+  ui: {
+    entry: '/static/ui/index.js',
+    pages: [
+      { path: '/', label: 'Memories', section: 'Memory', icon: 'plugins' },
+      { path: '/setup', label: 'Setup', section: 'Admin', visibility: 'admin' as const },
+    ],
+  },
+}
+
+function pluginItem(overrides: Partial<PluginListItem> = {}): PluginListItem {
+  return {
+    id: 'memory',
+    displayName: 'Memory',
+    ready: true,
+    manifest: pluginManifest,
+    ...overrides,
+  }
+}
+
+let mockPlugins: PluginListItem[] = []
+let mockIsAdmin = false
+
+function renderAt(
+  path: string,
+  opts: { rail?: boolean; open?: boolean; plugins?: PluginListItem[]; isAdmin?: boolean } = {},
+) {
+  mockPlugins = opts.plugins ?? []
+  mockIsAdmin = opts.isAdmin ?? false
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } },
   })
@@ -30,13 +63,20 @@ function renderAt(path: string, opts: { rail?: boolean; open?: boolean } = {}) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
       if (url.includes('/plugins')) {
         return Promise.resolve(
           new Response(
-            JSON.stringify({ items: [], total: 0, page: 1, pageSize: 200, totalPages: 0 }),
+            JSON.stringify({
+              items: mockPlugins,
+              total: mockPlugins.length,
+              page: 1,
+              pageSize: 200,
+              totalPages: 0,
+            }),
             { status: 200 },
           ),
         )
@@ -45,7 +85,7 @@ beforeEach(() => {
         return Promise.resolve(
           new Response(
             JSON.stringify({
-              isAdmin: false,
+              isAdmin: mockIsAdmin,
               sub: 'user-1',
               username: 'testuser',
               groups: [],
@@ -59,6 +99,7 @@ beforeEach(() => {
   )
 })
 afterEach(() => {
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -151,16 +192,21 @@ describe('Spine', () => {
     expect(links[0]).toHaveAttribute('href', '/plugins')
   })
 
-  // Issue #291: plugins are used day to day, so the entry belongs to the
-  // Operations block; Admin keeps only platform-configuration entries.
-  it('groups Plugins under Operations instead of Admin', () => {
+  it('places the Plugins overview in its own top-level section', () => {
     renderAt('/dashboard')
 
     const operations = screen.getByText('Operations').closest('div')?.parentElement
     expect(operations).not.toBeNull()
     expect(
-      within(operations as HTMLElement).getByRole('link', { name: /Plugins/i }),
-    ).toBeInTheDocument()
+      within(operations as HTMLElement).queryByRole('link', { name: /Plugins/i }),
+    ).not.toBeInTheDocument()
+
+    const pluginsLabel = screen.getByText('Plugins', { selector: '.nav-section .label' })
+    const pluginsSection = pluginsLabel.closest('div')?.parentElement
+    expect(pluginsSection).not.toBeNull()
+    expect(
+      within(pluginsSection as HTMLElement).getByRole('link', { name: /Plugins/i }),
+    ).toHaveAttribute('href', '/plugins')
 
     const admin = screen.getByText('Admin').closest('div')?.parentElement
     expect(admin).not.toBeNull()
@@ -238,6 +284,62 @@ describe('Spine', () => {
     expect(screen.getByRole('link', { name: /^Users$/ })).toBeInTheDocument()
   })
 
+  it('shows a pinned page in Plugins with its canonical route and derived ledger number', async () => {
+    localStorage.setItem(
+      'ainsel.plugin-pins.kim',
+      JSON.stringify({ pages: ['/p/memory'], plugins: [] }),
+    )
+    renderAt('/dashboard', { plugins: [pluginItem()], isAdmin: true })
+
+    const link = await screen.findByRole('link', { name: 'Memories' })
+    expect(link).toHaveAttribute('href', '/p/memory')
+    const section = screen
+      .getByText('Plugins', { selector: '.nav-section .label' })
+      .closest('div')?.parentElement
+    expect(within(section as HTMLElement).getByRole('link', { name: 'Memories' })).toBe(link)
+    expect(link.querySelector('.idx')).toHaveTextContent('06')
+  })
+
+  it('pins every visible page for a whole-plugin pin and hides admin pages from non-admins', async () => {
+    localStorage.setItem(
+      'ainsel.plugin-pins.kim',
+      JSON.stringify({ pages: ['/p/memory'], plugins: ['memory'] }),
+    )
+    renderAt('/dashboard', { plugins: [pluginItem()], isAdmin: false })
+
+    expect(await screen.findByRole('link', { name: 'Memories' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Setup' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Memories' })).toHaveLength(1)
+  })
+
+  it('omits pinned pages for plugins that are not active', async () => {
+    localStorage.setItem(
+      'ainsel.plugin-pins.kim',
+      JSON.stringify({ pages: [], plugins: ['memory'] }),
+    )
+    renderAt('/dashboard', {
+      plugins: [pluginItem({ ready: false }), pluginItem({ id: 'disabled', disabled: true })],
+    })
+
+    await screen.findByRole('link', { name: 'Plugins' })
+    expect(screen.queryByRole('link', { name: 'Memories' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Setup' })).not.toBeInTheDocument()
+  })
+
+  it('uses page labels and icons for pinned entries in rail mode', async () => {
+    localStorage.setItem(
+      'ainsel.plugin-pins.kim',
+      JSON.stringify({ pages: ['/p/memory'], plugins: [] }),
+    )
+    renderAt('/dashboard', { rail: true, plugins: [pluginItem()] })
+
+    const link = await screen.findByRole('link', { name: 'Memories' })
+    expect(link).toHaveAttribute('title', 'Memories')
+    expect(link).toHaveAttribute('aria-label', 'Memories')
+    expect(link.querySelector('svg.nav-icon')).not.toBeNull()
+    expect(link.querySelector('.name')).toBeNull()
+  })
+
   describe('rail mode', () => {
     it('shows the icon and exposes the name as title and aria-label', () => {
       renderAt('/dashboard', { rail: true })
@@ -255,7 +357,7 @@ describe('Spine', () => {
 
     it('hides section labels', () => {
       renderAt('/dashboard', { rail: true })
-      for (const label of ['Operations', 'Fleet', 'Library', 'Docs', 'Admin']) {
+      for (const label of ['Operations', 'Plugins', 'Fleet', 'Library', 'Docs', 'Admin']) {
         expect(screen.queryByText(label)).toBeNull()
       }
     })

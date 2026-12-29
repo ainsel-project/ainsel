@@ -5,8 +5,10 @@ import type { ReactNode } from 'react'
  *
  * In rail mode the spine is 48px wide and the entry name is not rendered, so
  * the icon is what makes the navigation readable. Every nav entry therefore
- * carries one of these, and the rail shows it while the expanded spine keeps
- * the ledger number (see `.nav-icon` / `.spine.rail` in Spine.css).
+ * carries one of these (plugin pages may supply a manifest icon name), and
+ * the rail shows it while the expanded spine keeps the ledger number. Unknown
+ * plugin icon names fall back to the Plugins glyph (see `.nav-icon` /
+ * `.spine.rail` in Spine.css).
  *
  * They are inline `currentColor` SVGs — the same approach as the edit glyph in
  * `pages/agents/workspace/OverviewSection.tsx` — rather than an icon package:
@@ -128,7 +130,8 @@ const GLYPHS: Record<NavIconName, ReactNode> = {
   ),
 }
 
-export function NavIcon({ name }: { name: NavIconName }) {
+export function NavIcon({ name }: { name: string }) {
+  const glyph = GLYPHS[name as NavIconName] ?? GLYPHS.plugins
   return (
     <svg
       className="nav-icon"
@@ -143,7 +146,7 @@ export function NavIcon({ name }: { name: NavIconName }) {
       aria-hidden="true"
       focusable="false"
     >
-      {GLYPHS[name]}
+      {glyph}
     </svg>
   )
 }
