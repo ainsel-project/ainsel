@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { usePluginContext } from '@ainsel/plugin-sdk'
 import { PluginSlot } from './PluginSlot'
 import { PluginPage } from './PluginPage'
+import { PluginPinsProvider } from './pluginPins'
 import type { ActivePlugin } from './registry'
 
 vi.mock('./loader', () => ({ loadPluginModule: vi.fn() }))
@@ -36,15 +37,17 @@ const active = (id: string): ActivePlugin => ({
 function wrap(ui: React.ReactElement, route = '/') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[route]}>
-        <Routes>
-          <Route path="/p/:pluginId/*" element={<PluginPage />} />
-          <Route path="/dashboard" element={<div>Dashboard</div>} />
-          <Route path="*" element={ui} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <PluginPinsProvider operator="testuser">
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[route]}>
+          <Routes>
+            <Route path="/p/:pluginId/*" element={<PluginPage />} />
+            <Route path="/dashboard" element={<div>Dashboard</div>} />
+            <Route path="*" element={ui} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </PluginPinsProvider>,
   )
 }
 

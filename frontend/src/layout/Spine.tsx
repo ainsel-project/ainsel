@@ -1,12 +1,16 @@
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { activeNavPath } from '../plugins/registry'
-import { NavIcon, type NavIconName } from './SpineIcons'
+import { usePlugins, usePluginCallerContext } from '../api/plugins'
+import { activeNavPath, activePlugins, navEntries } from '../plugins/registry'
+import { usePluginPinsContext } from '../plugins/pluginPins'
+import { NavIcon, navIconName, type NavIconName } from './SpineIcons'
 import './Spine.css'
 
-type NavItem = { name: string; to: string; tag?: string; icon: NavIconName }
+type NavItem = { name: string; to: string; tag?: string; icon: NavIconName; dynamic?: boolean }
 
-const SECTIONS: { label: string; items: NavItem[] }[] = [
+type NavSection = { label: string; items: NavItem[] }
+
+const SECTIONS: NavSection[] = [
   {
     label: 'Operations',
     items: [
@@ -14,10 +18,11 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
       { name: 'Channels', to: '/channels', icon: 'channels' },
       { name: 'Activity', to: '/activity', icon: 'activity' },
       { name: 'Observability', to: '/observability', icon: 'observability' },
-      // Installed plugins are used day to day (browse, run, watch), so they sit
-      // with the day-to-day pages rather than under platform administration.
-      { name: 'Plugins', to: '/plugins', icon: 'plugins' },
     ],
+  },
+  {
+    label: 'Plugins',
+    items: [{ name: 'Plugins', to: '/plugins', icon: 'plugins' }],
   },
   {
     label: 'Fleet',
@@ -52,7 +57,8 @@ const SECTIONS: { label: string; items: NavItem[] }[] = [
 // The ledger numbers are decoration (issue #279): they are aria-hidden, and the
 // rail hides them in favour of the icon. They used to be hand-written per entry
 // and went stale every time an entry moved, so they are derived from the
-// flattened order instead — the numbering cannot drift again.
+// flattened static order instead. Pinned entries have no number: they use the
+// plugin page icon and never renumber the static entries.
 const INDEX_BY_PATH = new Map<string, string>()
 for (const section of SECTIONS) {
   for (const item of section.items) {
@@ -78,10 +84,10 @@ type SpineProps = {
 /**
  * One top-level nav entry. Both the icon and the idx are always in the DOM and
  * CSS decides which one is visible: the expanded spine shows the number, the
- * rail shows the icon (see Spine.css). Neither is a label — the idx is
- * aria-hidden and the icon is a decorative SVG — so the accessible name is the
- * entry name, read from `.name` when expanded and from `title` + `aria-label`
- * in the rail, where no name text is rendered.
+ * rail shows the icon (see Spine.css). Pinned entries have no number, so their
+ * plugin icon is shown in both modes. Neither the idx nor the icon is a label —
+ * the accessible name is the entry name, read from `.name` when expanded and
+ * from `title` + `aria-label` in the rail.
  */
 function EntryLink({
   to,
@@ -90,6 +96,7 @@ function EntryLink({
   icon,
   active,
   collapsed,
+  dynamic = false,
 }: {
   to: string
   name: string
@@ -97,12 +104,15 @@ function EntryLink({
   icon: NavIconName
   active: boolean
   collapsed: boolean
+  dynamic?: boolean
 }) {
   const idx = INDEX_BY_PATH.get(to) ?? ''
   return (
     <Link
       to={to}
-      className={active ? 'nav-link active' : 'nav-link'}
+      className={['nav-link', active ? 'active' : null, dynamic ? 'dynamic' : null]
+        .filter(Boolean)
+        .join(' ')}
       aria-current={active ? 'page' : undefined}
       aria-label={collapsed ? name : undefined}
       title={collapsed ? name : undefined}
@@ -123,9 +133,32 @@ function EntryLink({
 
 export function Spine({ operator, open = false, onClose, rail = false }: SpineProps) {
   const location = useLocation()
+  const { data: pluginItems } = usePlugins()
+  const { data: callerContext } = usePluginCallerContext()
+  const { pins } = usePluginPinsContext()
   // The rail is a desktop-canvas affordance: with the mobile drawer open the
   // user has explicitly asked for the full navigation, so never collapse it.
   const collapsed = rail && !open
+
+  const plugins = useMemo(() => activePlugins(pluginItems ?? []), [pluginItems])
+  const isAdmin = callerContext?.isAdmin === true
+  const pinnedEntries = useMemo(
+    () =>
+      navEntries(plugins, isAdmin).filter(
+        (entry) => pins.plugins.includes(entry.pluginId) || pins.pages.includes(entry.to),
+      ),
+    [plugins, isAdmin, pins],
+  )
+  const pinnedItems = useMemo<NavItem[]>(
+    () =>
+      pinnedEntries.map((entry) => ({
+        name: entry.label,
+        to: entry.to,
+        icon: navIconName(entry.icon),
+        dynamic: true,
+      })),
+    [pinnedEntries],
+  )
 
   // Most-specific-match-wins: NavLink's default prefix matching reports
   // *every* prefix as active, which would light up a root page on every
@@ -134,16 +167,17 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
   const activePath = useMemo(
     () =>
       activeNavPath(
-        SECTIONS.flatMap((section) => section.items),
+        [...SECTIONS.flatMap((section) => section.items), ...pinnedEntries],
         location.pathname,
       ),
-    [location.pathname],
+    [location.pathname, pinnedEntries],
   )
 
   const renderSections = () => {
     const sectionElements: React.ReactNode[] = []
 
     for (const section of SECTIONS) {
+      const items = section.label === 'Plugins' ? [...section.items, ...pinnedItems] : section.items
       sectionElements.push(
         <div key={section.label}>
           {collapsed ? null : (
@@ -151,7 +185,7 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
               <span className="label">{section.label}</span>
             </div>
           )}
-          {section.items.map((item) => {
+          {items.map((item) => {
             const active = item.to === activePath
             return (
               <div key={item.to}>
@@ -162,6 +196,7 @@ export function Spine({ operator, open = false, onClose, rail = false }: SpinePr
                   icon={item.icon}
                   active={active}
                   collapsed={collapsed}
+                  dynamic={item.dynamic}
                 />
               </div>
             )

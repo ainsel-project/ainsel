@@ -137,6 +137,15 @@
   height: 16px;
   flex-shrink: 0;
 }
+/* Pinned plugin pages have no ledger number; their manifest icon is the
+   leading mark in the expanded spine too. Unknown names use the Plugins
+   fallback in navIconName. */
+.nav-link.dynamic .nav-icon {
+  display: block;
+}
+.nav-link.dynamic .idx {
+  display: none;
+}
 .nav-link .name {
   font: inherit;
   text-transform: none;

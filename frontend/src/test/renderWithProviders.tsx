@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions } from '@testing-library/react'
 import { MemoryRouter, type MemoryRouterProps } from 'react-router-dom'
+import { PluginPinsProvider } from '../plugins/pluginPins'
 import type { ReactElement } from 'react'
 
 type Opts = {
@@ -20,11 +21,13 @@ export function renderWithProviders(ui: ReactElement, opts: Opts = {}) {
     })
 
   const wrapped = (
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[opts.route ?? '/']} {...opts.routerProps}>
-        {ui}
-      </MemoryRouter>
-    </QueryClientProvider>
+    <PluginPinsProvider operator="testuser">
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[opts.route ?? '/']} {...opts.routerProps}>
+          {ui}
+        </MemoryRouter>
+      </QueryClientProvider>
+    </PluginPinsProvider>
   )
 
   return { queryClient, ...render(wrapped, opts.renderOptions) }

@@ -108,9 +108,33 @@ describe('registry', () => {
       ]
       const entries = navEntries(plugins, true)
       expect(entries).toEqual([
-        { section: 'Library', label: 'Home', to: '/p/mem0' },
-        { section: 'Library', label: 'Memories', to: '/p/mem0/memories' },
+        expect.objectContaining({ section: 'Library', label: 'Home', to: '/p/mem0' }),
+        expect.objectContaining({
+          section: 'Library',
+          label: 'Memories',
+          to: '/p/mem0/memories',
+        }),
       ])
+    })
+
+    it('carries plugin identity, manifest path and page icon for pin controls', () => {
+      const plugins = [
+        {
+          id: 'mem0',
+          manifest: mockManifest({
+            ui: {
+              entry: '/static/ui/index.js',
+              pages: [{ path: '/', label: 'Home', icon: 'docs' }],
+            },
+          }),
+        },
+      ]
+      expect(navEntries(plugins, true)[0]).toMatchObject({
+        pluginId: 'mem0',
+        pagePath: '/',
+        to: '/p/mem0',
+        icon: 'docs',
+      })
     })
 
     it("keeps a section of the plugin's own and puts pages without one under Plugins", () => {

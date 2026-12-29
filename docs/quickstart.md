@@ -31,7 +31,7 @@ in the hub's PostgreSQL database.
 | **Skill** | A reusable capability an agent can invoke (e.g. forgejo, git, shell). | **Library → Skills** (`/skills`) |
 | **MCP server** | A registry entry for a remote MCP server agents can connect to. | **Library → MCPs** (`/settings`) |
 
-The sidebar mirrors this: **Fleet** holds the agents you operate, **Library** holds the shared building blocks they draw from, and **Admin** holds users, groups and connectors. Anything an agent owns outright is edited in sections inside that agent's workspace (`/agents/:id`), not in the library.
+The sidebar mirrors this: **Fleet** holds the agents you operate, **Library** holds the shared building blocks they draw from, and **Admin** holds users, groups and connectors. **Plugins** has its own section for the plugin roster; use the pin controls in a plugin's workspace to keep frequently used pages or a whole plugin in that section. Anything an agent owns outright is edited in sections inside that agent's workspace (`/agents/:id`), not in the library.
 
 ## How to get started
 

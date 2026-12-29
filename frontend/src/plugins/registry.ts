@@ -7,6 +7,16 @@ export interface ActivePlugin {
   manifest: PluginManifest
 }
 
+export type PluginNavEntry = {
+  section: string
+  label: string
+  to: string
+  pluginId: string
+  /** Manifest page path; absent for the synthetic Plugin home tab. */
+  pagePath?: string
+  icon?: string
+}
+
 /**
  * Filter plugins to those that are ready and enabled.
  * Sorted by plugin id.
@@ -24,17 +34,17 @@ export function activePlugins(items: PluginListItem[]): ActivePlugin[] {
 }
 
 /**
- * Compute navigation entries for active plugins.
- * Pages appear under their declared section: a built-in one (Operations,
- * Fleet, Library, Docs, Admin) or a heading of the plugin's own, such as
- * "Forgejo". A page without a section goes under Plugins.
- * Admin pages are omitted when isAdmin is false.
+ * Compute navigation entries for active plugins. `section` is workspace
+ * breadcrumb/tab grouping metadata; pinned spine entries are always grouped
+ * under Plugins. Admin pages are omitted when isAdmin is false. The plugin
+ * identity, manifest page path and optional icon travel with each entry so
+ * the workspace pin controls and pinned spine links use the same metadata.
  */
 export function navEntries(
   plugins: readonly { id: string; manifest: PluginManifest }[],
   isAdmin: boolean,
-) {
-  const entries: { section: string; label: string; to: string }[] = []
+): PluginNavEntry[] {
+  const entries: PluginNavEntry[] = []
 
   for (const plugin of plugins) {
     const pages = plugin.manifest.ui?.pages ?? []
@@ -48,6 +58,9 @@ export function navEntries(
         section,
         label: page.label,
         to: path,
+        pluginId: plugin.id,
+        pagePath: page.path,
+        icon: page.icon,
       })
     }
   }
@@ -63,7 +76,7 @@ export function navEntries(
 export function pluginPages(
   plugin: { id: string; manifest: PluginManifest },
   isAdmin: boolean,
-): { section: string; label: string; to: string }[] {
+): PluginNavEntry[] {
   return navEntries([plugin], isAdmin)
 }
 
@@ -79,10 +92,13 @@ export function pluginPages(
 export function pluginTabs(
   plugin: { id: string; manifest: PluginManifest },
   isAdmin: boolean,
-): { section: string; label: string; to: string }[] {
+): PluginNavEntry[] {
   const pages = pluginPages(plugin, isAdmin)
   if (!isAdmin) return pages
-  return [{ section: '', label: 'Plugin', to: `/plugins/${plugin.id}` }, ...pages]
+  return [
+    { section: '', label: 'Plugin', to: `/plugins/${plugin.id}`, pluginId: plugin.id },
+    ...pages,
+  ]
 }
 
 /**

@@ -12,6 +12,7 @@ import type { PluginManifest } from '@ainsel/plugin-sdk'
 import { installPluginHost } from './host'
 import { PluginSlot } from './PluginSlot'
 import { PluginPage } from './PluginPage'
+import { PluginPinsProvider } from './pluginPins'
 import type { ActivePlugin } from './registry'
 
 const fixtureDir = join(
@@ -46,15 +47,17 @@ const plugin: ActivePlugin = { id: manifest.id, displayName: manifest.displayNam
 function renderAt(route: string, ui: React.ReactElement = <div />) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[route]}>
-        <Routes>
-          <Route path="/p/:pluginId/*" element={<PluginPage />} />
-          <Route path="/dashboard" element={<div>Dashboard</div>} />
-          <Route path="*" element={ui} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <PluginPinsProvider operator="testuser">
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[route]}>
+          <Routes>
+            <Route path="/p/:pluginId/*" element={<PluginPage />} />
+            <Route path="/dashboard" element={<div>Dashboard</div>} />
+            <Route path="*" element={ui} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </PluginPinsProvider>,
   )
 }
 

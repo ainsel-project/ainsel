@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { PluginPage } from './PluginPage'
+import { PluginPinsProvider } from './pluginPins'
 
 const mockQueryFetch = vi.fn()
 
@@ -59,14 +60,16 @@ function renderPluginPage(initialRoute = '/p/mem0') {
   vi.stubGlobal('fetch', mockQueryFetch)
 
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialRoute]}>
-        <Routes>
-          <Route path="/p/:pluginId/*" element={<PluginPage />} />
-          <Route path="/dashboard" element={<div>Dashboard</div>} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <PluginPinsProvider operator="testuser">
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[initialRoute]}>
+          <Routes>
+            <Route path="/p/:pluginId/*" element={<PluginPage />} />
+            <Route path="/dashboard" element={<div>Dashboard</div>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </PluginPinsProvider>,
   )
 }
 
