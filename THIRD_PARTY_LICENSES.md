@@ -150,7 +150,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Node.js - pi runtime extensions (pi/pi-extensions)
 
-202 packages.
+206 packages.
 
 | Package | License | License texts |
 | --- | --- | --- |
@@ -180,10 +180,12 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `@earendil-works/pi-codemode` | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | `@earendil-works/pi-coding-agent` | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | `@earendil-works/pi-mcp` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@earendil-works/pi-schema` | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | `@earendil-works/pi-telemetry` | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | `@earendil-works/pi-tui` | MIT | [MIT.txt](LICENSES/MIT.txt) |
 | `@google/genai` | Apache-2.0 | [LICENSE](LICENSES/@google+genai/LICENSE) |
 | `@hono/node-server` | MIT | [LICENSE](LICENSES/@hono+node-server/LICENSE) |
+| `@isaacs/nonrecursive-glob-match` | BlueOak-1.0.0 | [LICENSE.md](LICENSES/@isaacs+nonrecursive-glob-match/LICENSE.md) |
 | `@modelcontextprotocol/sdk` | MIT | [LICENSE](LICENSES/@modelcontextprotocol+sdk/LICENSE) |
 | `@opentelemetry/api` | Apache-2.0 | [LICENSE](LICENSES/@opentelemetry+api/LICENSE) |
 | `@protobufjs/aspromise` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+aspromise/LICENSE) |
@@ -288,8 +290,10 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `jwa` | MIT | [LICENSE](LICENSES/jwa/LICENSE) |
 | `jws` | MIT | [LICENSE](LICENSES/jws/LICENSE) |
 | `long` | Apache-2.0 | [LICENSE](LICENSES/long/LICENSE) |
+| `lovely-mermaid` | Apache-2.0 | [LICENSE](LICENSES/lovely-mermaid/LICENSE) |
 | `lru-cache` | BlueOak-1.0.0 | [LICENSE.md](LICENSES/lru-cache/LICENSE.md) |
 | `marked` | MIT | [LICENSE](LICENSES/marked@18.0.11/LICENSE) |
+| `marked-cjk-friendly` | MIT | [LICENSE](LICENSES/marked-cjk-friendly/LICENSE) |
 | `math-intrinsics` | MIT | [LICENSE](LICENSES/math-intrinsics/LICENSE) |
 | `media-typer` | MIT | [LICENSE](LICENSES/media-typer/LICENSE) |
 | `merge-descriptors` | MIT | [license](LICENSES/merge-descriptors/license) |
@@ -337,7 +341,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `side-channel-map` | MIT | [LICENSE](LICENSES/side-channel-map/LICENSE) |
 | `side-channel-weakmap` | MIT | [LICENSE](LICENSES/side-channel-weakmap/LICENSE) |
 | `signal-exit` | ISC | [LICENSE.txt](LICENSES/signal-exit/LICENSE.txt) |
-| `standardwebhooks` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `standardwebhooks` | MIT | [MIT.txt](LICENSES/MIT.txt), [LICENSE](LICENSES/standardwebhooks/LICENSE) |
 | `statuses` | MIT | [LICENSE](LICENSES/statuses/LICENSE) |
 | `tdigest` | MIT | [LICENSE](LICENSES/tdigest/LICENSE) |
 | `toidentifier` | MIT | [LICENSE](LICENSES/toidentifier/LICENSE) |
