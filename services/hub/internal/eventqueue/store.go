@@ -304,7 +304,7 @@ func (s *Store) pruneBatch(ctx context.Context, cutoff time.Time) (int64, error)
 	if err != nil {
 		return 0, fmt.Errorf("delete terminal tasks: %w", err)
 	}
-	var deleted int64 = taskTag.RowsAffected()
+	deleted := taskTag.RowsAffected()
 
 	// An event is eligible only after routing and only when no task still
 	// references it. Thus unmatched routed events are pruned, while unrouted
