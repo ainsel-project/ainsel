@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.5.0](https://github.com/ainsel-project/ainsel/compare/v0.4.0...v0.5.0) (2026-12-30)
+
+
+### Features
+
+* add pinnable plugin sidebar entries ([698bb7f](https://github.com/ainsel-project/ainsel/commit/698bb7f10502f2174219856e26941a0e8df90902))
+* **agents:** per-agent llm.thinkingLevelMap for models that reject pi's levels ([c5cae9f](https://github.com/ainsel-project/ainsel/commit/c5cae9f8e6f69a98152ccf9aa2ed679514afe074))
+* **agents:** per-agent llm.thinkingLevelMap for models that reject pi's levels ([4d68ac1](https://github.com/ainsel-project/ainsel/commit/4d68ac1c2aa2fb7a4d866b6911c0064d97403bdb))
+* **chart:** domain-filtered agent egress proxy (opt-in) ([e61a20e](https://github.com/ainsel-project/ainsel/commit/e61a20e109329293585fbb276bedf8719b600d2c))
+* **chart:** plugins.signing.registryAuthSecrets for registry auth ([701819d](https://github.com/ainsel-project/ainsel/commit/701819de77ff8a4f6d4ac68f1b368e6c124d628c))
+* **event-gateway:** registry auth for plugin signature verification ([b02a31a](https://github.com/ainsel-project/ainsel/commit/b02a31a79dc2eeebbcbc9fac513c64052c20a6c7))
+* **frontend:** admin force-delete confirmation for plugin-managed MCP rows ([d46eefe](https://github.com/ainsel-project/ainsel/commit/d46eefee2d019fd70eee12139ead151203d40a41))
+* **frontend:** make the event detail page readable ([31e857d](https://github.com/ainsel-project/ainsel/commit/31e857db93cea07ee14917f4f31521d63ba0d97c))
+* **frontend:** make the event detail page readable ([f1eef6d](https://github.com/ainsel-project/ainsel/commit/f1eef6dab41ffcc31aaac07334d28ef4658f115b))
+* **frontend:** show event prompts as fields instead of raw text ([e7858b7](https://github.com/ainsel-project/ainsel/commit/e7858b7cec3d065a14802695103f1601ab2ca6a9))
+* **frontend:** show event prompts as fields instead of raw text ([aef0b63](https://github.com/ainsel-project/ainsel/commit/aef0b63cc4aae57a8e1ad310e48b5671db29da65))
+* **hub:** add token_rollups table, rollup sweep and configurable retentions ([b34a78d](https://github.com/ainsel-project/ainsel/commit/b34a78d66b0441a34f3ba517e5867f7a101a74a5))
+* **hub:** admin force-delete for plugin-managed MCP rows ([9b6a8bf](https://github.com/ainsel-project/ainsel/commit/9b6a8bf9551050d4bfbf63373f8b8dfbbd94ecb9))
+* **hub:** extend token endpoints with 30d/90d ranges, from/to windows, groupBy and rollup-backed queries ([e41c9c1](https://github.com/ainsel-project/ainsel/commit/e41c9c1b690359a892dd7d69cd533e34f993e0e7))
+* **hub:** keep token usage and cost history beyond 7 days ([141618a](https://github.com/ainsel-project/ainsel/commit/141618ac05a57cf8f34b715c8e459bae58c49c23))
+* **hub:** serve the skill catalogue over the MCP Skills extension ([284755e](https://github.com/ainsel-project/ainsel/commit/284755ee5b877257f8b2ba8a90d233ddcfa86fe9))
+* **hub:** sign the plugin caller context with a per-plugin key ([e21bcd2](https://github.com/ainsel-project/ainsel/commit/e21bcd2ba1f0a49c9f92096a74a8b3a17641016c))
+* **hub:** sign the plugin caller context with a per-plugin key ([c59a5db](https://github.com/ainsel-project/ainsel/commit/c59a5db9c9296f364aec228908261befcf8c3864))
+* **mcp:** add optional force flag to delete_mcp_server ([e2f7e24](https://github.com/ainsel-project/ainsel/commit/e2f7e24ad1eae98d2405f50e426966a27a83e4e9))
+* **operator:** provision and rotate the per-plugin context key ([1e2bb79](https://github.com/ainsel-project/ainsel/commit/1e2bb79870e5189b62032153332aac9b315e7189))
+* **plugins:** add pinnable plugin sidebar entries ([ce22d34](https://github.com/ainsel-project/ainsel/commit/ce22d341af35d1aba47ad2315736d0c157503eaa))
+* **shared:** per-plugin key Secret contract and host pluginApi 1.2 ([270f38f](https://github.com/ainsel-project/ainsel/commit/270f38f01f3d42bcb0b805bc97a01fad6a21c7e6))
+* **signing:** verify plugin signatures against private registries ([10d4663](https://github.com/ainsel-project/ainsel/commit/10d466393b320628bb93bb27493e028150632e30))
+* **skills:** serve the skill catalogue over the MCP Skills extension ([#401](https://github.com/ainsel-project/ainsel/issues/401)) ([7efd0e6](https://github.com/ainsel-project/ainsel/commit/7efd0e6bce7ca1ec1eac663d1c38517d6ead5a37))
+
+
+### Bug Fixes
+
+* **api:** send the caller context on operator plugin MCP tool calls ([f89fa43](https://github.com/ainsel-project/ainsel/commit/f89fa43c14e3a0c9f66a71247f3831227ede68ce))
+* **chart:** guard the registryAuthSecrets env lookup ([0d40925](https://github.com/ainsel-project/ainsel/commit/0d40925508d612c0160ed08cf8eb435b94b795c4))
+* clear individual pins with whole-plugin pin ([2570dee](https://github.com/ainsel-project/ainsel/commit/2570dee6a14fe2591cd98246523eb0c3e57114ea))
+* **deps:** bump vite, parse5 and semver for published advisories ([9274589](https://github.com/ainsel-project/ainsel/commit/9274589d13de4c7f49d2ba527469dde6c983940f))
+* **deps:** bump vite, parse5 and semver for published advisories ([7d1e868](https://github.com/ainsel-project/ainsel/commit/7d1e868f8d1e7e3d21d3fd423d30470381160bfa))
+* **deps:** patch vite and parse5 security advisories ([af25908](https://github.com/ainsel-project/ainsel/commit/af25908f22cf2f29293cd96926e2877d6bb7c5a8))
+* **deps:** raise the dompurify override to 3.5 for GHSA-hrxw-jjj6-2g2j ([ca52826](https://github.com/ainsel-project/ainsel/commit/ca52826c5795a085c4bcc9643dd8307f48f4a04b))
+* **deps:** raise the dompurify override to 3.5 for GHSA-hrxw-jjj6-2g2j ([e0c146b](https://github.com/ainsel-project/ainsel/commit/e0c146b0cb5d02a20f0d69bbee889232ebce0b93))
+* **event-gateway:** harden registry auth verification ([a969c90](https://github.com/ainsel-project/ainsel/commit/a969c9038a254f9618157f49aedacd43fb4403a6))
+* **frontend:** show the forced password change screen in oidc+local mode ([da05f7e](https://github.com/ainsel-project/ainsel/commit/da05f7e73f805d9ef2308ffc6d4c94e65a99b3a7))
+* **frontend:** show the forced password change screen in oidc+local mode ([1a8d808](https://github.com/ainsel-project/ainsel/commit/1a8d8084cf07502107313487183c5c9a78bbd1f0))
+* **frontend:** star whole plugins only, one spine entry per plugin ([9bfb4d4](https://github.com/ainsel-project/ainsel/commit/9bfb4d4b5b053a51c615532e14dffdf5b6061186))
+* **frontend:** star whole plugins only, one spine entry per plugin ([a284f3f](https://github.com/ainsel-project/ainsel/commit/a284f3fb7c5b4aded10f8bb6b58439fd0f5bc29c))
+* **frontend:** support Select option disabled and focus events ([b29e44d](https://github.com/ainsel-project/ainsel/commit/b29e44db225a9f00651e72d2b574d28e1bd3e631))
+* **hub:** accept union-typed JSON Schema types in MCP tool discovery ([5a93a02](https://github.com/ainsel-project/ainsel/commit/5a93a02a55adbca6e20ff1b7ebf3544f2c03d9a8))
+* **hub:** admin force-delete for plugin-managed MCP rows ([0c87fd2](https://github.com/ainsel-project/ainsel/commit/0c87fd2c8385b5a249d30a15c0fb9c786aa75c9a))
+* **hub:** avoid duplicate delete on forced MCP deletion ([b75154e](https://github.com/ainsel-project/ainsel/commit/b75154eb6a476f253429a08878c4e632103389b7))
+* **hub:** bump mcp-go to v1.9.0 to decode union-typed JSON Schema types ([0621933](https://github.com/ainsel-project/ainsel/commit/062193363eb93f44db995c326f8b1f7f56352713)), refs [#425](https://github.com/ainsel-project/ainsel/issues/425)
+* **hub:** drop dead argN increments and the unused summaryWindow const ([d6ba4ce](https://github.com/ainsel-project/ainsel/commit/d6ba4cea6b93aa1246f037368742d255f8c65bd3))
+* **hub:** make the skills/list cursor a keyset cursor and bound the router probe ([3985b98](https://github.com/ainsel-project/ainsel/commit/3985b9833fed541e2c3ce42d037fc57927c313e1))
+* **hub:** refuse agent MCP routing to opted-in plugins without a signing key ([c5a941b](https://github.com/ainsel-project/ainsel/commit/c5a941b56c6e9674e1ef6acb94c950aba7e3d763))
+* **hub:** render custom token windows as exact PromQL spans ([2e68e53](https://github.com/ainsel-project/ainsel/commit/2e68e53c5877e5cf0a0dcc9f50fceec35a558120))
+* **hub:** send X-Ainsel-Context on operator plugin MCP tool calls ([#414](https://github.com/ainsel-project/ainsel/issues/414)) ([d4fe78c](https://github.com/ainsel-project/ainsel/commit/d4fe78cd12d1219e4f9af054209346745d442459))
+* **lint:** annotate gosec false positives and fix int-to-rune conversion ([fb5a0ff](https://github.com/ainsel-project/ainsel/commit/fb5a0ff86c138696214ced52b04d760514b41af3))
+* **mcp:** page through hub invocation listings instead of reading the first page ([67a27f8](https://github.com/ainsel-project/ainsel/commit/67a27f843a9cb5361f539f19e96e48bcfbe8ff7d))
+* **mcp:** page through hub invocation listings instead of reading the first page ([ebc5efa](https://github.com/ainsel-project/ainsel/commit/ebc5efa7b2045af542e1d3933369dc427168d78c))
+* **mcp:** reject non-boolean force values ([887c253](https://github.com/ainsel-project/ainsel/commit/887c253b2bc78342fa283781fd85cdac684bcadf))
+* **pluginmcp:** stamp X-Ainsel-Context on tool calls that carry one ([6f2f36c](https://github.com/ainsel-project/ainsel/commit/6f2f36c971bf830452774c8f6f319b7985f06445))
+* **runner:** repair malformed tool call names ([acc1404](https://github.com/ainsel-project/ainsel/commit/acc14046d9eb1c4d92ddcee71772acac95950f7d))
+* **runner:** repair malformed tool call names ([586708a](https://github.com/ainsel-project/ainsel/commit/586708aecb3d8dc0f44ab494cefdddc34e699392))
+* share plugin pin controls ([17ba7f5](https://github.com/ainsel-project/ainsel/commit/17ba7f57609d54aed5c8481ea0b4b80079cb158b))
+* support disabled select options and focus events ([3d2b748](https://github.com/ainsel-project/ainsel/commit/3d2b748f5218591e53352b33ddb2fea7a54aebaa))
+
 ## [0.4.0](https://github.com/ainsel-project/ainsel/compare/v0.3.0...v0.4.0) (2026-11-29)
 
 
