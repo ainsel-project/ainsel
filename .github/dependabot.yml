@@ -1,18 +1,19 @@
 # Dependabot version updates. PRs opened by Dependabot trigger the
-# ci-* and dev-image-* workflows via their pull_request triggers.
+# ci-* and dev-image-* workflows via their pull_request triggers, and
+# dependabot-auto-merge.yml merges them once every check is green.
 #
-# target-branch is develop for every ecosystem. Without it Dependabot opens
-# against the default branch, which is main - and this repository merges into
-# main, so a bump that lands on main is never an ancestor of develop and
-# has to be re-synced by hand. That is how main accumulated fifteen commits
-# develop did not have: #184 had to absorb twelve of them, and #186 had to
-# chase the mermaid bump that landed the day after. Bumps now flow through
-# develop and reach main with the next promotion.
+# The repository is trunk-based, so there is no target-branch: Dependabot opens
+# against the default branch, main.
 #
-# Dependabot reads this file from the default branch, so these settings only
-# take effect once this change reaches main.
+# Minor and patch bumps are grouped per ecosystem, so one week's routine bumps
+# arrive as a few PRs instead of one per dependency and directory. Major bumps
+# stay separate PRs, since they are the ones that need a person to look.
+#
+# Dependabot reads this file from the default branch.
+
 version: 2
 updates:
+
   - package-ecosystem: gomod
     directories:
       - /operators/agent
@@ -26,17 +27,23 @@ updates:
       - /shared/testutil
     schedule:
       interval: weekly
-    target-branch: develop
     commit-message:
       prefix: chore(deps)
+    groups:
+      go-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    target-branch: develop
     commit-message:
       prefix: chore(deps)
+    groups:
+      npm-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: docker
     directories:
@@ -50,14 +57,20 @@ updates:
       - /services/webhook-receiver
     schedule:
       interval: weekly
-    target-branch: develop
     commit-message:
       prefix: chore(deps)
+    groups:
+      docker-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    target-branch: develop
     commit-message:
       prefix: ci(deps)
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
