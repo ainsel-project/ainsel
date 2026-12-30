@@ -360,7 +360,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Go modules (services, operators, shared)
 
-193 packages.
+195 packages.
 
 | Package | License | License texts |
 | --- | --- | --- |
@@ -373,6 +373,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `github.com/blang/semver/v4` | MIT | [LICENSE](LICENSES/github.com+blang+semver+v4/LICENSE) |
 | `github.com/cenkalti/backoff/v4` | MIT | [LICENSE](LICENSES/github.com+cenkalti+backoff+v4/LICENSE) |
 | `github.com/cenkalti/backoff/v5` | MIT | [LICENSE](LICENSES/github.com+cenkalti+backoff+v5/LICENSE) |
+| `github.com/cenkalti/backoff/v7` | MIT | [LICENSE](LICENSES/github.com+cenkalti+backoff+v7/LICENSE) |
 | `github.com/cespare/xxhash/v2` | MIT | [LICENSE.txt](LICENSES/github.com+cespare+xxhash+v2/LICENSE.txt) |
 | `github.com/containerd/errdefs` | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+errdefs/LICENSE) |
 | `github.com/containerd/errdefs/pkg` | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+errdefs+pkg/LICENSE) |
@@ -523,6 +524,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `go.yaml.in/yaml/v2` | Apache-2.0 + MIT | [LICENSE](LICENSES/go.yaml.in+yaml+v2/LICENSE), [LICENSE.libyaml](LICENSES/go.yaml.in+yaml+v2/LICENSE.libyaml), [NOTICE](LICENSES/go.yaml.in+yaml+v2/NOTICE) |
 | `go.yaml.in/yaml/v3` | Apache-2.0 | [LICENSE](LICENSES/go.yaml.in+yaml+v3/LICENSE), [NOTICE](LICENSES/go.yaml.in+yaml+v3/NOTICE) |
 | `golang.org/x/crypto` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+crypto/LICENSE) |
+| `golang.org/x/crypto/openpgp` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+crypto+openpgp/LICENSE) |
 | `golang.org/x/exp` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+exp/LICENSE) |
 | `golang.org/x/mod` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+mod/LICENSE) |
 | `golang.org/x/net` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+net/LICENSE) |
