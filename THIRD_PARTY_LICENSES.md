@@ -150,7 +150,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Node.js - pi runtime extensions (pi/pi-extensions)
 
-206 packages.
+203 packages.
 
 | Package | License | License texts |
 | --- | --- | --- |
@@ -204,7 +204,6 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `@smithy/node-http-handler` | Apache-2.0 | [LICENSE](LICENSES/@smithy+node-http-handler/LICENSE) |
 | `@smithy/signature-v4` | Apache-2.0 | [LICENSE](LICENSES/@smithy+signature-v4/LICENSE) |
 | `@smithy/types` | Apache-2.0 | [LICENSE](LICENSES/@smithy+types/LICENSE) |
-| `@stablelib/base64` | MIT | [LICENSE](LICENSES/@stablelib+base64/LICENSE) |
 | `@types/node` | MIT | [LICENSE](LICENSES/@types+node/LICENSE) |
 | `@types/retry` | MIT | [LICENSE](LICENSES/@types+retry/LICENSE) |
 | `accepts` | MIT | [LICENSE](LICENSES/accepts/LICENSE) |
@@ -248,7 +247,6 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `express-rate-limit` | MIT | [license](LICENSES/express-rate-limit/license) |
 | `extend` | MIT | [LICENSE](LICENSES/extend/LICENSE) |
 | `fast-deep-equal` | MIT | [LICENSE](LICENSES/fast-deep-equal/LICENSE) |
-| `fast-sha256` | Unlicense | [LICENSE](LICENSES/fast-sha256/LICENSE) |
 | `fast-uri` | BSD-3-Clause | [LICENSE](LICENSES/fast-uri/LICENSE) |
 | `fetch-blob` | MIT | [LICENSE](LICENSES/fetch-blob/LICENSE) |
 | `finalhandler` | MIT | [LICENSE](LICENSES/finalhandler/LICENSE) |
@@ -265,7 +263,6 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `google-logging-utils` | Apache-2.0 | [LICENSE](LICENSES/google-logging-utils/LICENSE) |
 | `gopd` | MIT | [LICENSE](LICENSES/gopd/LICENSE) |
 | `graceful-fs` | ISC | [LICENSE](LICENSES/graceful-fs/LICENSE) |
-| `grok-mermaid` | Apache-2.0 | [LICENSE](LICENSES/grok-mermaid/LICENSE) |
 | `has-symbols` | MIT | [LICENSE](LICENSES/has-symbols/LICENSE) |
 | `hasown` | MIT | [LICENSE](LICENSES/hasown/LICENSE) |
 | `highlight.js` | BSD-3-Clause | [LICENSE](LICENSES/highlight.js/LICENSE) |
@@ -341,7 +338,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `side-channel-map` | MIT | [LICENSE](LICENSES/side-channel-map/LICENSE) |
 | `side-channel-weakmap` | MIT | [LICENSE](LICENSES/side-channel-weakmap/LICENSE) |
 | `signal-exit` | ISC | [LICENSE.txt](LICENSES/signal-exit/LICENSE.txt) |
-| `standardwebhooks` | MIT | [MIT.txt](LICENSES/MIT.txt), [LICENSE](LICENSES/standardwebhooks/LICENSE) |
+| `standardwebhooks` | MIT | [LICENSE](LICENSES/standardwebhooks/LICENSE) |
 | `statuses` | MIT | [LICENSE](LICENSES/statuses/LICENSE) |
 | `tdigest` | MIT | [LICENSE](LICENSES/tdigest/LICENSE) |
 | `toidentifier` | MIT | [LICENSE](LICENSES/toidentifier/LICENSE) |
