@@ -165,7 +165,8 @@ of one routing decision, and the row is the better witness of the two:
 
 - **A counter restarts at zero with its process.** `sum(hub_events_consumed_total)`
   reads the newest sample, so the KPI cards drop to the new pod's uptime on every
-  hub roll. `events` and `agent_tasks` are not pruned at all, so they keep counting.
+  hub roll. The records retain history for the configured queue retention (30
+  days by default); a wider window reports only the rows still retained.
 - **A scrape is a sample, not a record.** Harmless for the hub, which is a long-lived
   Service a ServiceMonitor watches. It is not harmless for agents: the runtime
   publishes its token and invocation counters from inside the pod, and a run shorter
@@ -176,9 +177,10 @@ of one routing decision, and the row is the better witness of the two:
   `agent_invocations_total`.
 
 Pin the counters with `observability.metricsSource: prometheus` (`HUB_METRICS_SOURCE`)
-if you want them anyway. The one case that argues for it: `task_logs` is pruned after
-7 days, so a `7d` error count read from the records covers only the errors still
-retained, while a counter that predates the pruning remembers all of them.
+if you want them anyway. A window wider than the raw retention is the case that
+argues for it: `task_logs` is pruned after 7 days and the queue tables after 30
+days by default, so a record-backed count covers only the rows still retained,
+while a counter that predates the pruning remembers all of them.
 
 `observability.prometheus.url` is what lights up raw PromQL, and nothing else,
 unless you also pin the source. The token tiles, the token table by subject and

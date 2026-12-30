@@ -141,6 +141,8 @@ spec:
               value: {{ dig "invocationDays" 7 $retention | quote }}
             - name: HUB_TASK_LOG_RETENTION_DAYS
               value: {{ dig "taskLogDays" 7 $retention | quote }}
+            - name: HUB_EVENT_RETENTION_DAYS
+              value: {{ dig "eventDays" 30 $retention | quote }}
             - name: HUB_DB_URL
               valueFrom:
                 secretKeyRef:

@@ -132,6 +132,7 @@ type containerConfig struct {
 	conversationRetentionDays int
 	invocationRetentionDays   int
 	taskLogRetentionDays      int
+	eventRetentionDays        int
 }
 
 // newContainer constructs all hub resources in dependency order.

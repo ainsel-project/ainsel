@@ -442,6 +442,9 @@ hub:
     conversationDays: 7
     invocationDays: 7
     taskLogDays: 7
+    # Finished events and agent_tasks are pruned in bounded batches after
+    # this many days. Open tasks and unrouted events are preserved.
+    eventDays: 30
   extraEnv: []
   extraVolumes: []
   extraVolumeMounts: []

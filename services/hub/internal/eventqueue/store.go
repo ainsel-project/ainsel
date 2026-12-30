@@ -112,6 +112,13 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
+// DefaultRetention is how long finished queue rows are kept by default. It is
+// deliberately longer than the transcript retention: events and tasks are the
+// primary queue history, and open work is never part of this prune.
+const DefaultRetention = 30 * 24 * time.Hour
+
+const pruneBatchSize = 1000
+
 // SetQueueObserver registers a callback fired whenever an agent's queue state
 // may have changed: enqueue, ack, nack and expiry transitions.
 //
@@ -236,6 +243,101 @@ func (s *Store) DueTaskIDs(ctx context.Context, agentName string, limit int) ([]
 // manipulate queue state directly.
 func (s *Store) Pool() *pgxpool.Pool {
 	return s.pool
+}
+
+// Prune deletes finished queue rows older than retention. Terminal tasks are
+// removed first, then routed events with no remaining tasks. Each iteration
+// deletes at most 1,000 rows from each table in one transaction, so a
+// large backlog is drained without one unbounded delete. A non-positive
+// retention is a no-op; callers use retentionOrDefault for the configured
+// fallback.
+//
+// The row locks use SKIP LOCKED. If another hub replica has a batch locked,
+// this sweep skips it and tries again on a later sweep rather than waiting for
+// a long lock. The DELETE predicates are repeated after the locked selection,
+// so a row whose state changed is not deleted merely because it was selected.
+// The returned count includes deleted tasks and events.
+func (s *Store) Prune(ctx context.Context, retention time.Duration) (int64, error) {
+	if retention <= 0 {
+		return 0, nil
+	}
+	cutoff := time.Now().Add(-retention)
+	var deleted int64
+	for {
+		n, err := s.pruneBatch(ctx, cutoff)
+		if err != nil {
+			return deleted, fmt.Errorf("eventqueue.Prune: %w", err)
+		}
+		deleted += n
+		if n == 0 {
+			return deleted, nil
+		}
+	}
+}
+
+// pruneBatch performs one bounded task-then-event pass. The transaction is
+// important: the event selection must see tasks deleted by this batch, while
+// concurrent writers can still be skipped with row locks.
+func (s *Store) pruneBatch(ctx context.Context, cutoff time.Time) (int64, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin prune: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Select and lock terminal tasks first. The outer DELETE re-checks both
+	// eligibility predicates before removing any rows.
+	taskTag, err := tx.Exec(ctx, `
+		WITH batch AS (
+			SELECT id
+			FROM agent_tasks
+			WHERE status IN ('completed', 'failed', 'expired')
+			  AND created_at < $1
+			ORDER BY created_at, id
+			LIMIT $2
+			FOR UPDATE SKIP LOCKED
+		)
+		DELETE FROM agent_tasks
+		WHERE id IN (SELECT id FROM batch)
+		  AND status IN ('completed', 'failed', 'expired')
+		  AND created_at < $1`, cutoff, pruneBatchSize)
+	if err != nil {
+		return 0, fmt.Errorf("delete terminal tasks: %w", err)
+	}
+	deleted := taskTag.RowsAffected()
+
+	// An event is eligible only after routing and only when no task still
+	// references it. Thus unmatched routed events are pruned, while unrouted
+	// events and events with pending/claimed (or newer terminal) tasks remain.
+	eventTag, err := tx.Exec(ctx, `
+		WITH batch AS (
+			SELECT e.id
+			FROM events e
+			WHERE e.routed_at IS NOT NULL
+			  AND e.received_at < $1
+			  AND NOT EXISTS (
+				  SELECT 1 FROM agent_tasks t WHERE t.event_id = e.id
+			  )
+			ORDER BY e.received_at, e.id
+			LIMIT $2
+			FOR UPDATE OF e SKIP LOCKED
+		)
+		DELETE FROM events
+		WHERE id IN (SELECT id FROM batch)
+		  AND routed_at IS NOT NULL
+		  AND received_at < $1
+		  AND NOT EXISTS (
+			  SELECT 1 FROM agent_tasks t WHERE t.event_id = events.id
+		  )`, cutoff, pruneBatchSize)
+	if err != nil {
+		return 0, fmt.Errorf("delete routed events: %w", err)
+	}
+	deleted += eventTag.RowsAffected()
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit prune: %w", err)
+	}
+	return deleted, nil
 }
 
 // InsertEvent stores a new event. Duplicate IDs are silently ignored. The

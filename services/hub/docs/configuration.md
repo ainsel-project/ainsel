@@ -16,6 +16,7 @@
 | `HUB_CONVERSATION_RETENTION_DAYS` | `7` | `task_conversations` (token transcripts and subject rows) older than this many days are pruned. `0` or negative falls back to the built-in default. The token endpoints answer windows reaching past this from `token_rollups`; transcript drill-down (`/conversations`) stays bounded by it. |
 | `HUB_INVOCATION_RETENTION_DAYS` | `7` | `invocations` older than this many days are pruned. `0` or negative falls back to the built-in default. Kept equal to the conversation retention by default so a run is fully readable or gone; widening only affects drill-down links, never the token aggregates. |
 | `HUB_TASK_LOG_RETENTION_DAYS` | `7` | `task_logs` older than this many days are pruned. `0` or negative falls back to the built-in default. |
+| `HUB_EVENT_RETENTION_DAYS` | `30` | Terminal `agent_tasks` (`completed`, `failed`, `expired`) and routed events with no remaining tasks older than this many days are pruned in 1,000-row batches, tasks before events. Open tasks and unrouted events are preserved. `0` or negative falls back to the built-in default. Chart: `hub.retention.eventDays`. |
 | `HUB_DEFAULT_AGENT_IMAGE` | _(unset)_ | Container image of the built-in `AgentImage` `ainsel-standard-pi` ("AInsel Standard (Pi)"). Once the cache is in sync at startup the hub creates that image, or moves its `imageURL` to this value if the hub created it earlier (`spec.managedBy: ainsel`). An image of that name the hub does not manage is never touched. A newly created image is filed under group `legacy` and marked public. Unset disables the seeding; an existing image stays. The chart sets it from `hub.defaultAgentImage`. |
 
 ### Webhook connectors
@@ -153,6 +154,8 @@ hub:
   authEvents:
     retentionDays: 90
     maxRows: 100000
+  retention:
+    eventDays: 30
 ```
 
 ## Kubernetes RBAC
