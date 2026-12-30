@@ -13,13 +13,13 @@ Only the latest release of ainsel is supported with security fixes. We do not ba
 
 **Do not open a public issue for security vulnerabilities.**
 
-Please report security issues by emailing the maintainers at the address listed in the repository's package or commit history. Include:
+Please report security issues through [GitHub's private vulnerability reporting](https://github.com/ainsel-project/ainsel/security/advisories/new). Include:
 
 - A description of the vulnerability and its potential impact
 - Steps to reproduce the issue
 - Any suggested mitigations you have identified
 
-You should receive an acknowledgement within 72 hours. We aim to provide a fix or mitigation within 90 days of disclosure, and will coordinate a public disclosure date with you.
+We aim to acknowledge security reports within 5 business days. We will coordinate a public disclosure date with you.
 
 ## Security Architecture
 
