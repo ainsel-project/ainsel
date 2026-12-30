@@ -55,6 +55,31 @@ These controls protect against:
 - **Lateral movement:** NetworkPolicy egress rules restrict agent pods to only the services they need. A compromised agent cannot freely scan or attack other pods in the cluster.
 - **Seccomp filtering:** The default seccomp profile blocks dangerous syscalls (e.g. `mount`, `reboot`, `ptrace`) that are not needed by the agent runtime.
 
+## Verifying a Release Image Signature
+
+Release images are built with SBOM and SLSA provenance attestations and signed
+keyless with cosign. Before installing an image, verify the signature for its
+immutable digest rather than a mutable tag. The normal push-to-`main` release
+path uses this certificate identity and Sigstore OIDC issuer:
+
+```text
+https://github.com/ainsel-project/ainsel/.github/workflows/release.yml@refs/heads/main
+https://token.actions.githubusercontent.com
+```
+
+Replace `<digest-from-release>` with the full digest reported for the image,
+then run:
+
+```bash
+cosign verify \
+  --certificate-identity 'https://github.com/ainsel-project/ainsel/.github/workflows/release.yml@refs/heads/main' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+  'ghcr.io/ainsel-project/ainsel-hub-backend@sha256:<digest-from-release>'
+```
+
+The command must succeed before the image is installed or deployed. An
+unexpected identity, issuer, or digest makes verification fail.
+
 ## What Is NOT Covered Yet
 
 The following are not part of this initial hardening:

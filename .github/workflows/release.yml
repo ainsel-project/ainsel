@@ -195,6 +195,10 @@ jobs:
     needs: [release-please, prepare]
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -299,15 +303,43 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: true
-          provenance: false
-          sbom: false
+          provenance: mode=max
+          sbom: true
           build-args: ${{ steps.meta.outputs.args }}
           tags: ${{ steps.meta.outputs.tags }}
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.68.2
+
+      - name: Sign the pushed image digest
+        env:
+          IMAGE: ${{ needs.prepare.outputs.image_namespace }}/${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Scan the pushed image digest for vulnerabilities
+        env:
+          IMAGE: ${{ needs.prepare.outputs.image_namespace }}/${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          trivy image \
+            --ignorefile .trivyignore \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            "${IMAGE}@${DIGEST}"
 
       - name: Record what was published
         run: |
@@ -325,6 +357,10 @@ jobs:
     needs: [release-please, prepare, images]
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -381,17 +417,45 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Build and push the ${{ matrix.variant }} variant
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: pi
           file: ${{ matrix.file }}
           push: true
-          provenance: false
-          sbom: false
+          provenance: mode=max
+          sbom: true
           build-args: |
             BASE_IMAGE=${{ needs.prepare.outputs.image_namespace }}/ainsel-pi
             BASE_TAG=${{ needs.prepare.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.68.2
+
+      - name: Sign the pushed image digest
+        env:
+          IMAGE: ${{ needs.prepare.outputs.image_namespace }}/${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      - name: Scan the pushed image digest for vulnerabilities
+        env:
+          IMAGE: ${{ needs.prepare.outputs.image_namespace }}/${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          trivy image \
+            --ignorefile .trivyignore \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --exit-code 1 \
+            "${IMAGE}@${DIGEST}"
 
   # --------------------------------------------------------------------------
   # Package the chart, push it to GHCR, and attach the .tgz to the Release
