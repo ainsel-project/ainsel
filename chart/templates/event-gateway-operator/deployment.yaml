@@ -90,8 +90,8 @@ spec:
             - name: HUB_INTERNAL_VALIDATE_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ $internalValidate.name }}
-                  key: {{ $internalValidate.key }}
+                  name: {{ $internalValidate.name | quote }}
+                  key: {{ $internalValidate.key | quote }}
             {{- end }}
             - name: CONNECTOR_IMAGE_PULL_POLICY
               value: {{ .Values.eventGatewayOperator.connectorImagePullPolicy | default "IfNotPresent" | quote }}

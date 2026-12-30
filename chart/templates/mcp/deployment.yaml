@@ -88,8 +88,8 @@ spec:
             - name: INTERNAL_VALIDATE_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ $internalValidate.name }}
-                  key: {{ $internalValidate.key }}
+                  name: {{ $internalValidate.name | quote }}
+                  key: {{ $internalValidate.key | quote }}
             {{- end }}
             {{- with .Values.mcp.extraEnv }}
             {{- toYaml . | nindent 12 }}

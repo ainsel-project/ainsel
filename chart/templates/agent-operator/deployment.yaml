@@ -83,8 +83,8 @@ spec:
             - name: HUB_INTERNAL_VALIDATE_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ $internalValidate.name }}
-                  key: {{ $internalValidate.key }}
+                  name: {{ $internalValidate.name | quote }}
+                  key: {{ $internalValidate.key | quote }}
             {{- end }}
             {{- if .Values.chatMCP.image.repository }}
             - name: CHAT_MCP_IMAGE
