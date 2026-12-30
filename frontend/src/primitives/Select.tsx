@@ -1,6 +1,9 @@
+import type { FocusEventHandler } from 'react'
+
 type Option = {
   value: string
   label: string
+  disabled?: boolean
 }
 
 type SelectProps = {
@@ -13,6 +16,8 @@ type SelectProps = {
   disabled?: boolean
   className?: string
   'aria-label'?: string
+  onFocus?: FocusEventHandler<HTMLSelectElement>
+  onBlur?: FocusEventHandler<HTMLSelectElement>
 }
 
 export function Select({
@@ -24,6 +29,8 @@ export function Select({
   size = 'md',
   disabled,
   className,
+  onFocus,
+  onBlur,
   ...rest
 }: SelectProps) {
   const cls = ['select', size === 'sm' && 'sm', className].filter(Boolean).join(' ')
@@ -35,10 +42,12 @@ export function Select({
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       aria-label={rest['aria-label']}
+      onFocus={onFocus}
+      onBlur={onBlur}
     >
       {emptyLabel !== undefined ? <option value="">{emptyLabel}</option> : null}
       {options.map((opt) => (
-        <option key={opt.value} value={opt.value}>
+        <option key={opt.value} value={opt.value} disabled={opt.disabled}>
           {opt.label}
         </option>
       ))}
