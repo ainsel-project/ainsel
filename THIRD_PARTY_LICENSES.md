@@ -359,7 +359,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Go modules (services, operators, shared)
 
-192 packages.
+193 packages.
 
 | Package | License | License texts |
 | --- | --- | --- |
@@ -512,6 +512,7 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 | `go.opentelemetry.io/otel` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel/LICENSE) |
 | `go.opentelemetry.io/otel/exporters/otlp/otlptrace` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+exporters+otlp+otlptrace/LICENSE) |
 | `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+exporters+otlp+otlptrace+otlptracegrpc/LICENSE) |
+| `go.opentelemetry.io/otel/log` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+log/LICENSE) |
 | `go.opentelemetry.io/otel/metric` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+metric/LICENSE) |
 | `go.opentelemetry.io/otel/sdk` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+sdk/LICENSE) |
 | `go.opentelemetry.io/otel/trace` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+trace/LICENSE) |
