@@ -8,7 +8,7 @@
 - Forgejo instance
 - kubectl with cluster access
 
-**PostgreSQL:** The chart bundles a PostgreSQL instance by default (`postgres.enabled: true` in `values.yaml`) — it backs the event queue, triggers, chat sessions, and all other hub state. The hub connects using the `HUB_DB_URL` secret (`ainsel-hub-db`). You do **not** need to deploy PostgreSQL separately; to use an external server, set `postgres.enabled: false` and provide your own secret with a `dsn` key (`postgres.auth.existingSecret`).
+**PostgreSQL:** The chart bundles a PostgreSQL instance by default (`postgres.enabled: true` in `values.yaml`) — it backs the event queue, triggers, chat sessions, and all other hub state. The bundled Postgres is for evaluation and small installs. For production, use an external, operator-run Postgres (CloudNativePG or a managed service) and configure backups there; the chart does not back up either database. The hub connects using the `HUB_DB_URL` secret (`ainsel-hub-db`). To use an external server, set `postgres.enabled: false` and provide your own secret with a `dsn` key (`postgres.auth.existingSecret`).
 
 ## Step 1: Building Images
 
@@ -434,6 +434,34 @@ curl -H "Authorization: Bearer $TOKEN" https://your-domain.com/ainsel/api/v1/age
 kubectl run curl-test -n ainsel --rm -it --image=curlimages/curl --restart=Never -- \
   curl -s http://hub:8080/health
 ```
+
+## Backup and restore
+
+Backups are the database and cluster operator's job; AInsel does not provide a
+backup tool. The bundled Postgres PVC's `helm.sh/resource-policy: keep`
+annotation prevents deletion on `helm uninstall`, but it is not a backup.
+
+A complete backup includes:
+
+- **Postgres:** agents' history, triggers, personas, skills, users, tokens, and
+  plugin tables. Use `pg_dump`/`pg_dumpall`, CloudNativePG, or your managed
+  Postgres provider's backup tooling.
+- **Kubernetes resources:** `Agent`, `AgentImage`, `WebhookConnector`, and
+  `Plugin` custom resources and their Secrets. Keep this state in GitOps or
+  back it up with Velero; include the Secrets needed by plugins and other
+  workloads.
+- **Plugin-owned databases and plugin-local data:** back these up with the
+  plugins' own tooling as well.
+
+Restore in this order, with writers paused:
+
+1. Install compatible CRDs and other prerequisites. Restore the Postgres
+   database first, then each plugin-owned database.
+2. Restore the custom resources and their Secrets from GitOps or Velero. Make
+   sure referenced Secrets exist before starting workloads that use them.
+3. Start AInsel and the plugin workloads. Verify database connectivity,
+   restored history, triggers, personas, skills, users, tokens, plugin tables,
+   custom resources, and plugin connections.
 
 ## Ingress controllers
 

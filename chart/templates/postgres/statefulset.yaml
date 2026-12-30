@@ -1,13 +1,22 @@
 {{- if .Values.postgres.enabled }}
 {{- $secretName := .Values.postgres.auth.existingSecret | default "ainsel-hub-db" }}
-{{- /* volumeClaimTemplates are immutable: an install created before
-     postgres.storageClassName existed keeps the class it was created with. */}}
+{{- /* volumeClaimTemplates are immutable. Preserve an existing claim's
+     storage class and resource policy so upgrades do not change the template;
+     new installs mark the data PVC to survive helm uninstall. */}}
 {{- $storageClass := .Values.postgres.storageClassName }}
-{{- if not $storageClass }}
-{{- with lookup "apps/v1" "StatefulSet" .Values.namespace "postgres" }}
-{{- range .spec.volumeClaimTemplates }}
+{{- $dataPVCResourcePolicy := "" }}
+{{- $existingStatefulSet := lookup "apps/v1" "StatefulSet" .Values.namespace "postgres" }}
+{{- if not $existingStatefulSet }}
+{{- $dataPVCResourcePolicy = "keep" }}
+{{- else }}
+{{- range $existingStatefulSet.spec.volumeClaimTemplates }}
 {{- if eq .metadata.name "data" }}
+{{- if not $storageClass }}
 {{- $storageClass = .spec.storageClassName | default "" }}
+{{- end }}
+{{- $annotations := .metadata.annotations | default dict }}
+{{- if hasKey $annotations "helm.sh/resource-policy" }}
+{{- $dataPVCResourcePolicy = index $annotations "helm.sh/resource-policy" }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -122,6 +131,10 @@ spec:
   volumeClaimTemplates:
     - metadata:
         name: data
+        {{- with $dataPVCResourcePolicy }}
+        annotations:
+          helm.sh/resource-policy: {{ . | quote }}
+        {{- end }}
       spec:
         accessModes: ["ReadWriteOnce"]
         {{- with $storageClass }}
