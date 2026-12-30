@@ -804,7 +804,13 @@ hub:
     conversationDays: 7     # HUB_CONVERSATION_RETENTION_DAYS
     invocationDays: 7       # HUB_INVOCATION_RETENTION_DAYS
     taskLogDays: 7           # HUB_TASK_LOG_RETENTION_DAYS
+    eventDays: 30            # HUB_EVENT_RETENTION_DAYS
 ```
+
+The event queue uses the same retention sweep: terminal tasks and then routed,
+childless events older than `eventDays` are deleted in bounded batches. Open
+tasks and unrouted events are preserved; a non-positive value falls back to the
+30-day default.
 
 So `tokens/by-subject?range=90d`, or `?from=…&to=…` up to the rollup horizon,
 answers from the hub's own records; `groupBy=org` (or `repo`) collapses the

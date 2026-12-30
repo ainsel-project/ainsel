@@ -363,10 +363,9 @@ func (s *Server) observabilityMethodGate(w http.ResponseWriter, r *http.Request,
 //   - A counter lives in the process. sum(hub_events_consumed_total) is read
 //     from the latest sample, so it restarts at zero on every hub roll and the
 //     KPI cards report the current pod's uptime rather than the platform's.
-//   - The rows are not pruned. events and agent_tasks have no retention loop
-//     (see cmd/hub, which prunes task_logs, conversations and invocations
-//     only), so the records hold at least as much history as a retention-bounded
-//     TSDB, not less.
+//   - The rows are retention-bounded like any other hub history. events and
+//     agent_tasks are pruned after the configured queue retention (30 days by
+//     default), so a window beyond it reports only the rows still retained.
 //   - Scraping samples rather than records. For these four metrics that is
 //     survivable, because the hub is a long-lived Service a ServiceMonitor
 //     watches. It is not survivable for the agent token counters, whose pods

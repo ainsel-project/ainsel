@@ -8,10 +8,11 @@
 //
 // Reading the rows rather than the counters is the more truthful of the two, not
 // merely the more available one: a counter lives in a process and restarts at zero
-// with its pod, while events and agent_tasks are never pruned. The exception
-// callers must know about is task_logs, which cmd/hub prunes after 7 days — a
-// window at or beyond that reports the errors still retained, not every error the
-// window produced. Prometheus has the same weakness in miniature (retention) and
+// with its pod, while events and agent_tasks retain history for the configured
+// queue retention (30 days by default). The exception callers must know about is
+// task_logs, which cmd/hub prunes after 7 days — a window at or beyond that
+// reports the errors still retained, not every error the window produced.
+// Prometheus has the same weakness in miniature (retention) and
 // the same strength (a counter that predates a prune still remembers), which is why
 // the panels remain pinnable to the counters rather than welded to this package.
 package telemetry

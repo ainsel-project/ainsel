@@ -62,7 +62,7 @@ Twenty-one tables in five domains:
 | Identity & access | `users`, `groups`, `group_members`, `resource_groups`, `user_tokens` | Small, low-churn, never pruned |
 | Resource catalogue | `mcp_servers`, `personas`, `persona_versions`, `skills`, `triggers`, `cron_triggers`, `channels`, `channel_bridges` | Config; written by console/MCP/CRD reconcile |
 | Chat | `chat_sessions`, `chat_messages` | User history; deleted by user action only |
-| Event queue | `events`, `agent_tasks` | Hot path; high churn; **never pruned** |
+| Event queue | `events`, `agent_tasks` | Hot path; high churn; time-pruned (see §7) |
 | Observability & audit | `invocations`, `task_logs`, `task_conversations`, `auth_events` | Append-only telemetry; time-pruned (see §7) |
 
 Two more tables live in the same database but are **not** part of the migration
@@ -607,7 +607,7 @@ remaining value sets the schema enforces are `channels.kind`,
 
 ## 7. Retention & growth
 
-Two hourly tickers in `services/hub/cmd/hub/main.go` do the pruning, both
+Hourly retention passes in `services/hub/cmd/hub/main.go` do the pruning, all
 non-fatal:
 
 | Table | Retention | Extra bound | Where |
@@ -617,6 +617,7 @@ non-fatal:
 | `invocations` | 7 days (default) | — | `HUB_INVOCATION_RETENTION_DAYS` |
 | `token_rollups` | 400 days (default; `0` = forever) | — | `HUB_TOKEN_ROLLUP_RETENTION_DAYS` |
 | `auth_events` | 90 days (default) | 100,000 rows, newest kept | `HUB_AUTH_EVENT_RETENTION_DAYS`, `HUB_AUTH_EVENT_MAX_ROWS` |
+| `events` / `agent_tasks` | 30 days (default) | 1,000-row batches; tasks before events | `HUB_EVENT_RETENTION_DAYS` |
 
 The three observability retentions are deliberately equal by default so an
 invocation record, its transcript and its log lines expire together — a run is
@@ -637,15 +638,32 @@ windows that reach past the conversation retention from the rollup rows for the
 completed days and from raw rows for the current day, so token history outlives
 the raw rows for as long as `token_rollups` is kept.
 
-Everything else is unbounded. The notable cases:
+### Event queue retention
 
-- **`events` and `agent_tasks` are never pruned.** Both are append-only on the
-  hot path, and `events.raw` keeps the full webhook body. Growth here is the
-  schema's main capacity question, and it is the one hot-path table pair with no
-  operator-facing retention knob.
-- Deleting an `event` that has tasks is blocked by the RESTRICT FK on
-  `agent_tasks.event_id`, so adding event pruning later needs that edge
-  reconsidered (`ON DELETE CASCADE`, or delete tasks first).
+`HUB_EVENT_RETENTION_DAYS` (chart value `hub.retention.eventDays`) controls the
+queue tables; the default is 30 days. As with the other raw retention settings,
+a zero or negative value falls back to that default rather than deleting
+everything now.
+
+Each hourly pass repeatedly deletes bounded batches of at most 1,000 rows in a
+transaction, using `FOR UPDATE SKIP LOCKED` and re-checking eligibility in every
+batch:
+
+1. Delete terminal `agent_tasks` (`completed`, `failed`, or `expired`) whose
+   `created_at` is older than the cutoff. `pending` and `claimed` tasks are never
+   touched.
+2. Delete routed `events` (`routed_at IS NOT NULL`) whose `received_at` is older
+   than the cutoff and which have no remaining `agent_tasks`. This includes
+   routed events that never matched an agent. Unrouted events remain for the
+   router, and an event with any remaining task is retained.
+
+Deleting child tasks first respects the restrictive `agent_tasks.event_id`
+foreign key. A locked row is skipped and retried on a later sweep, so concurrent
+hub replicas and routing/acknowledgement do not require an unbounded delete or
+a blocking wait.
+
+The remaining tables are unbounded, with these notable cases:
+
 - `chat_sessions` / `chat_messages` expire only when a user deletes a session.
 - `channels` rows are kept on purpose after their entity disappears
   (`orphaned = true`), because `events.channel_id` history is worth reading.
@@ -698,9 +716,10 @@ Useful when reading an old deployment's schema or reviewing a new migration.
 Points worth a decision rather than a correction — each is current, intentional
 or at least consistent behaviour, but a schema review should confirm it:
 
-1. **Unbounded `events` / `agent_tasks`.** No retention, and `events.raw` keeps
-   full webhook bodies. Either a retention policy or a documented "runs forever"
-   expectation is needed for long-lived installs.
+1. **Queue pruning is eventually consistent under concurrency.** Locked rows
+   are skipped and retried on a later sweep. The 30-day default is deliberately
+   longer than telemetry retention; `events.raw` still keeps full webhook bodies
+   for that retention window, and operators can widen it for long-lived installs.
 2. **`users.email` and `users.username` have no unique constraint.** OIDC users
    are upserted by claim id, so duplicates are possible in the columns.
    Local-auth login does not read `username` either — it derives the id as

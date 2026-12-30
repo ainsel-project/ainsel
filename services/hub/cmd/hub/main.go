@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ainsel-project/ainsel/services/hub/internal/api"
+	"github.com/ainsel-project/ainsel/services/hub/internal/eventqueue"
 	"github.com/ainsel-project/ainsel/services/hub/internal/invocations"
 	_ "github.com/ainsel-project/ainsel/services/hub/internal/metrics"
 	"github.com/ainsel-project/ainsel/services/hub/internal/signin"
@@ -76,6 +77,7 @@ func main() {
 		conversationRetentionDays: envRetentionDays("HUB_CONVERSATION_RETENTION_DAYS", 7),
 		invocationRetentionDays:   envRetentionDays("HUB_INVOCATION_RETENTION_DAYS", 7),
 		taskLogRetentionDays:      envRetentionDays("HUB_TASK_LOG_RETENTION_DAYS", 7),
+		eventRetentionDays:        envRetentionDays("HUB_EVENT_RETENTION_DAYS", 30),
 		connectorCfg:              api.LoadConnectorConfig(),
 		hubAllowInsecureNoAuth:    os.Getenv("HUB_ALLOW_INSECURE_NO_AUTH") == "true",
 		defaultAgentImage:         os.Getenv("HUB_DEFAULT_AGENT_IMAGE"),
@@ -235,6 +237,12 @@ func main() {
 				slog.Error("invocation prune failed", "error", err)
 			} else if inv > 0 {
 				slog.Info("pruned old invocations", "count", inv)
+			}
+			eventRows, err := c.eventQueue.Prune(ctx, retentionOrDefault(cfg.eventRetentionDays, eventqueue.DefaultRetention))
+			if err != nil {
+				slog.Error("event queue prune failed", "error", err)
+			} else if eventRows > 0 {
+				slog.Info("pruned old event queue rows", "count", eventRows)
 			}
 			si, err := c.signInStore.Prune(ctx, time.Now().Add(-signin.Retention))
 			if err != nil {

@@ -174,6 +174,7 @@ section for worked examples.
 | `hub.defaultAgentImage.tag` | string | `""` | Empty follows the chart's `appVersion`, the Pi image the release pipeline publishes with this chart, so a `helm upgrade` upgrades the default image. Set only to pin a build |
 | `hub.defaultAgentImage.digest` | string | `""` | Optional digest pin |
 | `hub.resources` | object | 50m/128Mi → 200m/256Mi | CPU/memory |
+| `hub.retention.eventDays` | int | `30` | Age in days after which terminal event-queue tasks and routed events with no remaining tasks are pruned in bounded batches. Rendered as `HUB_EVENT_RETENTION_DAYS`; open tasks and unrouted events are preserved. A non-positive value falls back to the 30-day default. |
 
 > **Security note:** the hub ingress intentionally publishes only
 > `<hub.ingress.path>/v1/*`. The hub also serves `/api/internal/*` (agent task
@@ -195,6 +196,7 @@ binary's full env-var reference — including the chart-managed variables
 |----------|------|---------|-------------|
 | `TASK_START_TIMEOUT_SECONDS` | int | `900` | How long a task may sit unstarted (no worker activity yet) before the console flags it `queued · stuck`. Display only — nothing is retried or failed. |
 | `TASK_EXPIRY_SECONDS` | int | `86400` | Pickup deadline for queued tasks, in seconds. A task still `pending` past its deadline becomes terminal `expired` — distinct from `failed` — and the sender is notified through the same path that reports a failed task (the invocation closes as `timeout`). The deadline is stamped at enqueue time, so changing this never retroactively expires existing tasks. `0` disables the reaper. |
+| `HUB_EVENT_RETENTION_DAYS` | int | `30` | Age in days after which terminal queue tasks and routed, childless events are pruned in bounded batches. Chart value: `hub.retention.eventDays`. |
 | `HUB_WS_ALLOWED_ORIGINS` | string | _empty_ | Comma-separated list of extra Origins allowed to open `/api/v1/ws`. Same-origin requests are always allowed, so this is only needed when the UI is served from a different host or port than the hub API (local development). Entries may be full origins (`https://app.example.com`) or bare hosts (`localhost:5173`). |
 | `OIDC_JWKS_URL` / `OIDC_USERINFO_URL` | string | _empty_ | Optional escape hatches pinning the JWKS / userinfo endpoints instead of the issuer's discovery document. The chart has no dedicated values for these; see [docs/deployment.md](../../docs/deployment.md). |
 
