@@ -1,0 +1,9 @@
+{{- $internalValidate := fromYaml (include "ainsel.internalValidateSecret" .) -}}
+{{- if .Values.auth.internalValidateSecret }}
+WARNING: `auth.internalValidateSecret` is deprecated; the chart now consumes this credential through `secretKeyRef`.
+{{- if $internalValidate.managed }}
+The chart-managed Secret `ainsel-internal-validate` (key `secret`) contains the value. To use an existing Secret instead, set `auth.internalValidateSecretRef.name` and `auth.internalValidateSecretRef.key`, then remove the literal; see `docs/upgrade-guide.md`.
+{{- else }}
+`auth.internalValidateSecretRef` takes precedence over the literal. The chart is using Secret `{{ $internalValidate.name }}` key `{{ $internalValidate.key }}`; remove the literal after verifying the existing Secret.
+{{- end }}
+{{- end }}
