@@ -26,10 +26,11 @@ results — a review comment, an issue label, a reply, a light switched on
   JSON webhook is configuration-only; sources that don't speak webhooks
   are one small connector away.
 - **Any capability.** An agent is a persona plus skills plus tools. The
-  shipped runtime gives agents shell and git access out of the box; forge
-  operations — and every other domain — arrive as tool binaries on your
-  agent image or through any MCP server you register (chat platforms,
-  home automation, browsers, your own APIs).
+  shipped runtime gives agents shell and git access out of the box; for common
+  forge and memory workflows, start with the released plugins linked below.
+  Custom forge operations and other domains arrive as tool binaries on your
+  agent image or through any MCP server you register (chat platforms, home
+  automation, browsers, your own APIs).
 - **Real ops.** Agents, connectors, and runtime images are Kubernetes
   CRDs deployed by a single Helm chart: queued tasks with retries,
   queue-based autoscaling down to zero, group-based access control,
@@ -46,6 +47,18 @@ Every run is the same loop:
 event ──▶ trigger (filters) ──▶ agent (persona · skills · tools · MCP) ──▶ acts back on the source
 ```
 
+The released plugins are the shortest path for common workflows:
+
+- [Forgejo plugin](https://github.com/ainsel-project/ainsel-plugin-forgejo) —
+  live activity and repository, issue, and PR views for the per-repo agents you
+  set up in AInsel.
+- [GitHub plugin](https://github.com/ainsel-project/ainsel-plugin-github) —
+  live activity and repository, issue, and PR views for the per-repo agents you
+  set up in AInsel.
+- [Memory plugin](https://github.com/ainsel-project/ainsel-plugin-memory) —
+  agent-scoped memory tools, an admin setup wizard, operator views, and
+  dreaming to tidy memories.
+
 | You want | Event in | Agent reacts via | Status |
 |---|---|---|---|
 | PR reviews with file-level comments | forge webhook | forge tools | **config only** |
@@ -61,11 +74,11 @@ event ──▶ trigger (filters) ──▶ agent (persona · skills · tools ·
 - **config only** — no AInsel code: register the generic `WebhookConnector`
   (paste its endpoint into the source; deliveries are HMAC-SHA256 signed,
   header name configurable, filter on any path in the payload), and give an
-  agent its capabilities — the forge tools that power the forge rows above
-  come from the `AgentImage` you register (tool binaries or an attached MCP
-  server), not from the shipped runtime image. Cron triggers and console
-  chat are **bundled**: their code ships in this repo and they work once
-  configured.
+  agent its capabilities — for the forge rows above, use the Forgejo or GitHub
+  plugin's live and work views; custom forge tools come from tool binaries on
+  the `AgentImage` you register or an attached MCP server, not from the shipped
+  runtime image. Cron triggers and console chat are **bundled**: their code
+  ships in this repo and they work once configured.
 - **write a connector** — sources that don't speak plain webhooks need a
   small translator service. Agents, triggers, and personas stay the same;
   see [writing your own connector](#writing-your-own-connector) and the
@@ -88,7 +101,7 @@ place, with no separate chatbot UI for end users to learn.*
 [Who this is for](#who-this-is-for) ·
 [Writing your own connector](#writing-your-own-connector) ·
 [Architecture](#architecture) · [Repository layout](#repository-layout) ·
-[Quick start](#quick-start) · [Where to go next](#where-to-go-next)
+[Quick start](#quick-start) · [Develop](#develop) · [Where to go next](#where-to-go-next)
 
 ## Why a platform
 
@@ -188,6 +201,7 @@ what's in flight.
 ```mermaid
 graph TD
     FORGE[Forgejo Instance] -->|webhook POST| FC[services/webhook-receiver]
+    GITHUB[GitHub Repository] -->|webhook POST| FC
 
     subgraph "PostgreSQL Event Queue"
         EQ[(events + agent_tasks<br/>tables)]
@@ -203,7 +217,21 @@ graph TD
     AR2 -->|ACK/NACK| HUB
 
     AR1 -->|API calls| FORGE
+    AR1 -->|API calls| GITHUB
     AR2 -->|API calls| FORGE
+    AR2 -->|API calls| GITHUB
+
+    subgraph "Released Plugins"
+        FP[Forgejo plugin]
+        GP[GitHub plugin]
+        MP[Memory plugin]
+    end
+
+    FP -->|reads runs| HUB
+    GP -->|reads runs| HUB
+    MP -->|memory tools| AR1
+    MP -->|memory tools| AR2
+    MP -->|dreaming workflow| HUB
 
     subgraph "Kubernetes Control Plane"
         AO[operators/agent]
@@ -244,7 +272,26 @@ Each top-level folder has its own `README.md` with package-specific details.
 
 ## Quick start
 
-Requires **Node.js 24+**, **pnpm 9.15+**, and **Go 1.26+**.
+Install the released chart from GHCR and follow the canonical
+[first-agent walkthrough](GETTING_STARTED.md) for prerequisites, values, and
+creating your first connector, agent, and trigger.
+
+```bash
+helm upgrade --install ainsel oci://ghcr.io/ainsel-project/charts/ainsel \
+  --version <X.Y.Z> \
+  --namespace ainsel \
+  --create-namespace \
+  -f my-values.yaml
+```
+
+Replace `<X.Y.Z>` with a chart version from the
+[releases page](https://github.com/ainsel-project/ainsel/releases). The
+walkthrough also covers generating `my-values.yaml`.
+
+## Develop
+
+For source development, requires **Node.js 24+**, **pnpm 9.15+**, and
+**Go 1.26+**.
 
 ```bash
 pnpm install                  # install frontend deps (workspace root)
@@ -265,7 +312,8 @@ in the same style as the in-app Docs page.
 
 **For evaluators:**
 
-- [`docs/quickstart.md`](docs/quickstart.md) — 5-minute orientation: building blocks, first agent
+- [`GETTING_STARTED.md`](GETTING_STARTED.md) — released-chart install,
+  first agent, and first trigger
 - [`docs/architecture.md`](docs/architecture.md) — full technical architecture, data flow, event routing
 
 **For administrators:**
@@ -279,7 +327,9 @@ in the same style as the in-app Docs page.
 - [`docs/chat.md`](docs/chat.md) — console chat sessions with agents
 - [`docs/cron-triggers.md`](docs/cron-triggers.md) — scheduled prompts, no webhook needed
 - [`docs/skills.md`](docs/skills.md) — reusable prompt fragments shared across personas
-- [`docs/adding-memory.md`](docs/adding-memory.md) — persistent agent memory via mem0
+- [AInsel Memory plugin](https://github.com/ainsel-project/ainsel-plugin-memory) —
+  agent-scoped memory and dreaming; [`docs/adding-memory.md`](docs/adding-memory.md)
+  covers the lower-level mem0 setup
 
 **For platform contributors:**
 
