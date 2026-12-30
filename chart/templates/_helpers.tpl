@@ -194,3 +194,50 @@ entries. Comma-separated. Takes the root context.
 {{- $noProxy | compact | uniq | join "," -}}
 {{- end -}}
 
+
+{{/*
+Resolve the cluster-wide internal-validation credential. The result is a YAML
+map so every consumer uses the same enabled/name/key decision:
+
+  enabled  — whether the environment entry should be rendered
+  managed  — whether the chart should create a Secret (legacy literal only)
+  name     — Secret name for secretKeyRef
+  key      — Secret key for secretKeyRef
+
+An existing Secret ref wins over the deprecated literal. An empty ref is the
+unset default; a partially populated ref is an error rather than a silent
+fallback. With neither value set, auth remains disabled.
+*/}}
+{{- define "ainsel.internalValidateSecret" -}}
+{{- $ref := .Values.auth.internalValidateSecretRef | default dict -}}
+{{- $literal := .Values.auth.internalValidateSecret | default "" -}}
+{{- $enabled := false -}}
+{{- $managed := false -}}
+{{- $name := "ainsel-internal-validate" -}}
+{{- $key := "secret" -}}
+{{- if $ref -}}
+{{- if not (kindIs "map" $ref) -}}
+{{- fail "auth.internalValidateSecretRef must be an object with name and key" -}}
+{{- else -}}
+{{- if not (hasKey $ref "name") -}}
+{{- fail "auth.internalValidateSecretRef.name is required" -}}
+{{- end -}}
+{{- if not (hasKey $ref "key") -}}
+{{- fail "auth.internalValidateSecretRef.key is required" -}}
+{{- end -}}
+{{- if not $ref.name -}}
+{{- fail "auth.internalValidateSecretRef.name must not be empty" -}}
+{{- end -}}
+{{- if not $ref.key -}}
+{{- fail "auth.internalValidateSecretRef.key must not be empty" -}}
+{{- end -}}
+{{- $name = $ref.name -}}
+{{- $key = $ref.key -}}
+{{- $enabled = true -}}
+{{- end -}}
+{{- else if $literal -}}
+{{- $enabled = true -}}
+{{- $managed = true -}}
+{{- end -}}
+{{- dict "enabled" $enabled "managed" $managed "name" $name "key" $key | toYaml -}}
+{{- end -}}

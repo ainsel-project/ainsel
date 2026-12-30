@@ -211,7 +211,7 @@ listed:
 |---|---|----|
 | [`auth.mode`](docs/configuration.md#auth) | `""` (legacy) | Authentication mode: `oidc` / `local` / `oidc+local` / `none` |
 | [`auth.allowInsecureNoAuth`](docs/configuration.md#auth) | `false` | Run hub without auth middleware — local/air-gapped testing only |
-| [`auth.internalValidateSecret` / `auth.skillsMcpToken`](docs/configuration.md#auth) | `""` (feature off) | Internal credentials; keep them deliberately separate |
+| [`auth.internalValidateSecretRef` / `auth.internalValidateSecret`](docs/configuration.md#auth) | disabled / deprecated literal | Internal credential through an existing Secret ref, or the deprecated literal with a chart-managed Secret; keep `auth.skillsMcpToken` separate |
 | [`networkPolicy.enabled`](docs/configuration.md#networkpolicy) | `true` | Default-deny ingress; requires a policy-enforcing CNI |
 | [`networkPolicy.allowAcmeSolver`](docs/configuration.md#networkpolicy) | `true` | Let ingress reach cert-manager HTTP-01 solver pods |
 | [`agentEgress.proxy.enabled`](docs/configuration.md#agent-egress) | `false` | Replace open 443 agent egress with a domain allow-list enforced by an in-cluster Squid proxy (`allowedDomains`/`presets`); each allow-list entry also covers every subdomain of it (Squid `dstdomain`), so keep the list as narrow as the domains you actually need; tools that ignore `HTTPS_PROXY` then fail closed — verify the agent runtime honors the proxy first |

@@ -83,9 +83,13 @@ spec:
             - name: MCP_RESOURCE_URL
               value: {{ .Values.mcp.externalUrl | quote }}
             {{- end }}
-            {{- if .Values.auth.internalValidateSecret }}
+            {{- $internalValidate := fromYaml (include "ainsel.internalValidateSecret" .) }}
+            {{- if $internalValidate.enabled }}
             - name: INTERNAL_VALIDATE_SECRET
-              value: {{ .Values.auth.internalValidateSecret | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $internalValidate.name }}
+                  key: {{ $internalValidate.key }}
             {{- end }}
             {{- with .Values.mcp.extraEnv }}
             {{- toYaml . | nindent 12 }}

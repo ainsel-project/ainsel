@@ -269,6 +269,44 @@ helm rollback ainsel <revision> -n <namespace>
 
 ### Unreleased
 
+#### Moving the internal-validation credential to a Secret
+
+`auth.internalValidateSecret` is deprecated. The chart now puts the credential
+in a Secret and passes it to the hub, MCP server, agent operator, and event
+gateway operator with `secretKeyRef`; the literal no longer appears in their
+pod specs. With only the literal set, the chart manages Secret
+`ainsel-internal-validate` with key `secret`. To use an existing Secret instead,
+set `auth.internalValidateSecretRef.name` and `.key`; the ref takes precedence
+over the literal and the chart does not create its own Secret.
+
+Before upgrading from a release that only had the literal, create an existing
+Secret in the release namespace using the same token (replace the placeholder,
+not the key name):
+
+```bash
+kubectl -n <namespace> create secret generic internal-validate-existing \
+  --from-literal=secret='<same-token>'
+```
+
+If the new chart already created `ainsel-internal-validate`, you can instead
+reference that Secret directly; do not create a duplicate with the same name.
+Then configure the ref (you may leave the literal in place for the first
+upgrade):
+
+```yaml
+auth:
+  internalValidateSecretRef:
+    name: internal-validate-existing
+    key: secret
+  # internalValidateSecret: "<same-token>"  # optional during the transition
+```
+
+Upgrade and verify that internal endpoints still authenticate. Afterwards,
+remove `auth.internalValidateSecret` from the values file. The chart-managed
+Secret has `helm.sh/resource-policy: keep`, so switching to a ref with the same
+Secret name does not delete it during that upgrade. The existing Secret must
+remain in the release namespace because `secretKeyRef` has no namespace field.
+
 Optional domain-filtered agent egress proxy (`agentEgress.proxy`).
 
 The chart can now restrict agent pods to an allow-list of HTTPS domains instead

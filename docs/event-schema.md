@@ -167,10 +167,11 @@ MCP servers) is authenticated with a shared-secret header:
 | `X-Internal-Token` | Shared secret for internal API calls (task polling, ack/nack, task logs, event ingestion) |
 
 The hub validates this header on all `/api/v1/agents/:name/*` and
-`/api/internal/*` endpoints. The token is a single shared secret
-(`auth.internalValidateSecret` in the chart): the operator injects it as
-the `HUB_INTERNAL_VALIDATE_SECRET` environment variable into every agent
-pod.
+`/api/internal/*` endpoints. The token is a single shared secret, configured
+in the chart with `auth.internalValidateSecretRef` (or the deprecated
+`auth.internalValidateSecret` literal). The chart injects it into the agent
+operator Deployment as `HUB_INTERNAL_VALIDATE_SECRET` via `secretKeyRef`; the
+operator reads that environment variable when composing agent pods.
 
 ## Chat Events
 

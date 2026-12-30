@@ -93,7 +93,13 @@ auth:
   oidcSigningAlgs: "RS256"
   oidcScopes: "openid profile email offline_access"
   oidcRolesClaim: "groups"
+  # Deprecated: with a non-empty literal and no ref, the chart creates
+  # ainsel-internal-validate with key "secret" and references it from every
+  # consumer.
   internalValidateSecret: ""
+  # Optional existing Secret (name and key required, in the release namespace).
+  # This ref wins over the literal; leave empty for the chart-managed Secret.
+  internalValidateSecretRef: {}
   # Password policy for hub-managed local accounts (auth.mode: local). The hub
   # enforces it on create / admin reset / own change; the console shows the
   # matching hints. Maximum length is fixed at 128. Classes: lower, upper,
