@@ -313,7 +313,7 @@ elections — including the explicit Apache-2.0 election for
 [DOMPurify](https://github.com/cure53/DOMPurify), which is dual-licensed
 MPL-2.0 OR Apache-2.0. The complete, machine-generated listing of every
 third-party dependency bundled into ainsel's distributed artifacts — name,
-version, license, and license text — lives in
+license, and license text — lives in
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and
 [`LICENSES/`](LICENSES/), and is kept in sync by
 `.github/workflows/ci-licenses.yml` — which also refuses a dependency whose

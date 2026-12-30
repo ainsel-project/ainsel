@@ -13,6 +13,7 @@ import importlib.machinery
 import importlib.util
 import json
 import sys
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -218,6 +219,65 @@ class Dedupe(unittest.TestCase):
             [(d.ecosystem, d.version) for d in out],
             [("node", "8.22.0"), ("pi", "8.21.0"), ("pi", "8.22.0")],
         )
+
+
+class Versionless(unittest.TestCase):
+    """The manifest lists packages, not versions, so a routine bump changes nothing."""
+
+    MIT = b"MIT License\nPermission is hereby granted, free of charge\n"
+    MIT_2027 = b"MIT License\nCopyright 2027\nPermission is hereby granted, free of charge\n"
+
+    def _dep(self, eco, version, data, name="ws"):
+        texts = (gpl.LicenseText("LICENSE", data, "MIT"),) if data else ()
+        return gpl.Dep(eco, name, version, "MIT", gpl.dep_dir(name, version), texts)
+
+    def test_same_texts_share_one_unversioned_dir(self):
+        deps = gpl.assign_dirs([
+            self._dep("pi", "8.22.0", self.MIT),
+            self._dep("pi", "8.23.4", self.MIT),
+            self._dep("node", "8.23.4", self.MIT),
+            self._dep("pi", "8.21.0", None),
+        ])
+        self.assertEqual({d.dir_name for d in deps}, {"ws"})
+
+    def test_different_texts_keep_versioned_dirs(self):
+        deps = gpl.assign_dirs([
+            self._dep("pi", "8.22.0", self.MIT),
+            self._dep("pi", "8.23.4", self.MIT_2027),
+        ])
+        self.assertEqual(sorted(d.dir_name for d in deps), ["ws@8.22.0", "ws@8.23.4"])
+
+    def test_bump_leaves_outputs_byte_identical(self):
+        with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
+            gpl.write_outputs(Path(tmp1), gpl.assign_dirs([self._dep("go", "v1.20.1", self.MIT)]))
+            gpl.write_outputs(Path(tmp2), gpl.assign_dirs([self._dep("go", "v1.20.2", self.MIT)]))
+            self.assertEqual(
+                (Path(tmp1) / "THIRD_PARTY_LICENSES.md").read_bytes(),
+                (Path(tmp2) / "THIRD_PARTY_LICENSES.md").read_bytes(),
+            )
+            self.assertEqual(os.listdir(Path(tmp1) / "LICENSES"), ["ws"])
+            self.assertEqual(os.listdir(Path(tmp2) / "LICENSES"), ["ws"])
+
+    def test_one_row_per_package_without_version_column(self):
+        deps = gpl.assign_dirs([self._dep("pi", "8.22.0", self.MIT), self._dep("pi", "8.23.4", self.MIT)])
+        md = gpl.render_markdown(deps)
+        self.assertIn("| Package | License | License texts |", md)
+        self.assertEqual(md.count("| `ws` |"), 1)
+        self.assertIn("| `ws` | MIT | [LICENSE](LICENSES/ws/LICENSE) |", md)
+        self.assertNotIn("8.22.0", md)
+
+    def test_differing_licenses_across_versions_are_merged(self):
+        a = gpl.Dep("pi", "p", "1.0.0", "MIT", "p@1.0.0", ())
+        b = gpl.Dep("pi", "p", "2.0.0", "Apache-2.0", "p@2.0.0", ())
+        self.assertIn("| `p` | Apache-2.0 + MIT | - |", gpl.render_markdown([a, b]))
+
+    def test_shared_dir_survives_a_textless_version(self):
+        # A version that ships no file of its own must not delete the directory
+        # another version of the same package writes.
+        with tempfile.TemporaryDirectory() as tmp:
+            deps = gpl.assign_dirs([self._dep("pi", "1.0.0", self.MIT), self._dep("pi", "0.9.0", None)])
+            gpl.write_outputs(Path(tmp), list(reversed(deps)))
+            self.assertEqual((Path(tmp) / "LICENSES" / "ws" / "LICENSE").read_bytes(), self.MIT)
 
 
 class Rendering(unittest.TestCase):

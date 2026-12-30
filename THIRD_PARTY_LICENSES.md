@@ -16,550 +16,542 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 
 ## Node.js - frontend and docs-site (pnpm workspace)
 
-130 packages.
+127 packages.
 
-| Package | Version | License | License texts |
-| --- | --- | --- | --- |
-| `@antfu/install-pkg` | 2.1.0 | MIT | [LICENSE](LICENSES/@antfu+install-pkg@2.1.0/LICENSE) |
-| `@braintree/sanitize-url` | 7.1.2 | MIT | [LICENSE](LICENSES/@braintree+sanitize-url@7.1.2/LICENSE) |
-| `@chevrotain/cst-dts-gen` | 13.2.0 | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+cst-dts-gen@13.2.0/LICENSE.txt) |
-| `@chevrotain/gast` | 13.2.0 | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+gast@13.2.0/LICENSE.txt) |
-| `@chevrotain/regexp-to-ast` | 13.2.0 | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+regexp-to-ast@13.2.0/LICENSE.txt) |
-| `@chevrotain/types` | 13.2.0 | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+types@13.2.0/LICENSE.txt) |
-| `@chevrotain/utils` | 13.2.0 | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+utils@13.2.0/LICENSE.txt) |
-| `@hookform/resolvers` | 5.9.1 | MIT | [LICENSE](LICENSES/@hookform+resolvers@5.9.1/LICENSE) |
-| `@iconify/types` | 2.0.0 | MIT | [license.txt](LICENSES/@iconify+types@2.0.0/license.txt) |
-| `@iconify/utils` | 3.1.7 | MIT | [license.txt](LICENSES/@iconify+utils@3.1.7/license.txt) |
-| `@mermaid-js/parser` | 2.0.1 | MIT | [LICENSE](LICENSES/@mermaid-js+parser@2.0.1/LICENSE) |
-| `@standard-schema/utils` | 0.3.0 | MIT | [LICENSE](LICENSES/@standard-schema+utils@0.3.0/LICENSE) |
-| `@tanstack/query-core` | 5.104.1 | MIT | [LICENSE](LICENSES/@tanstack+query-core@5.104.1/LICENSE) |
-| `@tanstack/react-query` | 5.104.1 | MIT | [LICENSE](LICENSES/@tanstack+react-query@5.104.1/LICENSE) |
-| `@types/d3` | 7.4.3 | MIT | [LICENSE](LICENSES/@types+d3@7.4.3/LICENSE) |
-| `@types/d3-array` | 3.2.2 | MIT | [LICENSE](LICENSES/@types+d3-array@3.2.2/LICENSE) |
-| `@types/d3-axis` | 3.0.6 | MIT | [LICENSE](LICENSES/@types+d3-axis@3.0.6/LICENSE) |
-| `@types/d3-brush` | 3.0.6 | MIT | [LICENSE](LICENSES/@types+d3-brush@3.0.6/LICENSE) |
-| `@types/d3-chord` | 3.0.6 | MIT | [LICENSE](LICENSES/@types+d3-chord@3.0.6/LICENSE) |
-| `@types/d3-color` | 3.1.3 | MIT | [LICENSE](LICENSES/@types+d3-color@3.1.3/LICENSE) |
-| `@types/d3-contour` | 3.0.6 | MIT | [LICENSE](LICENSES/@types+d3-contour@3.0.6/LICENSE) |
-| `@types/d3-delaunay` | 6.0.4 | MIT | [LICENSE](LICENSES/@types+d3-delaunay@6.0.4/LICENSE) |
-| `@types/d3-dispatch` | 3.0.7 | MIT | [LICENSE](LICENSES/@types+d3-dispatch@3.0.7/LICENSE) |
-| `@types/d3-drag` | 3.0.7 | MIT | [LICENSE](LICENSES/@types+d3-drag@3.0.7/LICENSE) |
-| `@types/d3-dsv` | 3.0.7 | MIT | [LICENSE](LICENSES/@types+d3-dsv@3.0.7/LICENSE) |
-| `@types/d3-ease` | 3.0.2 | MIT | [LICENSE](LICENSES/@types+d3-ease@3.0.2/LICENSE) |
-| `@types/d3-fetch` | 3.0.7 | MIT | [LICENSE](LICENSES/@types+d3-fetch@3.0.7/LICENSE) |
-| `@types/d3-force` | 3.0.10 | MIT | [LICENSE](LICENSES/@types+d3-force@3.0.10/LICENSE) |
-| `@types/d3-format` | 3.0.4 | MIT | [LICENSE](LICENSES/@types+d3-format@3.0.4/LICENSE) |
-| `@types/d3-geo` | 3.1.1 | MIT | [LICENSE](LICENSES/@types+d3-geo@3.1.1/LICENSE) |
-| `@types/d3-hierarchy` | 3.1.7 | MIT | [LICENSE](LICENSES/@types+d3-hierarchy@3.1.7/LICENSE) |
-| `@types/d3-interpolate` | 3.0.4 | MIT | [LICENSE](LICENSES/@types+d3-interpolate@3.0.4/LICENSE) |
-| `@types/d3-path` | 3.1.1 | MIT | [LICENSE](LICENSES/@types+d3-path@3.1.1/LICENSE) |
-| `@types/d3-polygon` | 3.0.2 | MIT | [LICENSE](LICENSES/@types+d3-polygon@3.0.2/LICENSE) |
-| `@types/d3-quadtree` | 3.0.6 | MIT | [LICENSE](LICENSES/@types+d3-quadtree@3.0.6/LICENSE) |
-| `@types/d3-random` | 3.0.4 | MIT | [LICENSE](LICENSES/@types+d3-random@3.0.4/LICENSE) |
-| `@types/d3-scale` | 4.0.9 | MIT | [LICENSE](LICENSES/@types+d3-scale@4.0.9/LICENSE) |
-| `@types/d3-scale-chromatic` | 3.1.0 | MIT | [LICENSE](LICENSES/@types+d3-scale-chromatic@3.1.0/LICENSE) |
-| `@types/d3-selection` | 3.0.13 | MIT | [LICENSE](LICENSES/@types+d3-selection@3.0.13/LICENSE) |
-| `@types/d3-shape` | 3.2.0 | MIT | [LICENSE](LICENSES/@types+d3-shape@3.2.0/LICENSE) |
-| `@types/d3-time` | 3.0.4 | MIT | [LICENSE](LICENSES/@types+d3-time@3.0.4/LICENSE) |
-| `@types/d3-time-format` | 4.0.3 | MIT | [LICENSE](LICENSES/@types+d3-time-format@4.0.3/LICENSE) |
-| `@types/d3-timer` | 3.0.2 | MIT | [LICENSE](LICENSES/@types+d3-timer@3.0.2/LICENSE) |
-| `@types/d3-transition` | 3.0.9 | MIT | [LICENSE](LICENSES/@types+d3-transition@3.0.9/LICENSE) |
-| `@types/d3-zoom` | 3.0.9 | MIT | [LICENSE](LICENSES/@types+d3-zoom@3.0.9/LICENSE) |
-| `@types/geojson` | 7946.0.16 | MIT | [LICENSE](LICENSES/@types+geojson@7946.0.16/LICENSE) |
-| `@types/react` | 19.3.0 | MIT | [LICENSE](LICENSES/@types+react@19.3.0/LICENSE) |
-| `@types/trusted-types` | 2.0.7 | MIT | [LICENSE](LICENSES/@types+trusted-types@2.0.7/LICENSE) |
-| `@upsetjs/venn.js` | 2.0.0 | MIT | [LICENSE](LICENSES/@upsetjs+venn.js@2.0.0/LICENSE) |
-| `chevrotain` | 13.2.0 | Apache-2.0 | [LICENSE.txt](LICENSES/chevrotain@13.2.0/LICENSE.txt) |
-| `commander` | 7.2.0 | MIT | [LICENSE](LICENSES/commander@7.2.0/LICENSE) |
-| `cookie` | 1.1.1 | MIT | [LICENSE](LICENSES/cookie@1.1.1/LICENSE) |
-| `cose-base` | 1.0.3 | MIT | [LICENSE](LICENSES/cose-base@1.0.3/LICENSE) |
-| `csstype` | 3.2.3 | MIT | [LICENSE](LICENSES/csstype@3.2.3/LICENSE) |
-| `cytoscape` | 3.35.0 | MIT | [LICENSE](LICENSES/cytoscape@3.35.0/LICENSE), [license-update.mjs](LICENSES/cytoscape@3.35.0/license-update.mjs) |
-| `cytoscape-cose-bilkent` | 4.1.0 | MIT | [LICENSE](LICENSES/cytoscape-cose-bilkent@4.1.0/LICENSE) |
-| `cytoscape-fcose` | 2.2.0 | MIT | [LICENSE](LICENSES/cytoscape-fcose@2.2.0/LICENSE) |
-| `d3` | 7.9.2 | ISC | [LICENSE](LICENSES/d3@7.9.2/LICENSE) |
-| `d3-array` | 2.12.1 | BSD-3-Clause | [LICENSE](LICENSES/d3-array@2.12.1/LICENSE) |
-| `d3-array` | 3.2.5 | ISC | [LICENSE](LICENSES/d3-array@3.2.5/LICENSE) |
-| `d3-axis` | 3.0.1 | ISC | [LICENSE](LICENSES/d3-axis@3.0.1/LICENSE) |
-| `d3-brush` | 3.0.1 | ISC | [LICENSE](LICENSES/d3-brush@3.0.1/LICENSE) |
-| `d3-chord` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-chord@3.0.2/LICENSE) |
-| `d3-color` | 3.1.1 | ISC | [LICENSE](LICENSES/d3-color@3.1.1/LICENSE) |
-| `d3-contour` | 4.0.3 | ISC | [LICENSE](LICENSES/d3-contour@4.0.3/LICENSE) |
-| `d3-delaunay` | 6.0.6 | ISC | [LICENSE](LICENSES/d3-delaunay@6.0.6/LICENSE) |
-| `d3-dispatch` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-dispatch@3.0.2/LICENSE) |
-| `d3-drag` | 3.0.1 | ISC | [LICENSE](LICENSES/d3-drag@3.0.1/LICENSE) |
-| `d3-dsv` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-dsv@3.0.2/LICENSE) |
-| `d3-ease` | 3.0.2 | BSD-3-Clause | [LICENSE](LICENSES/d3-ease@3.0.2/LICENSE) |
-| `d3-fetch` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-fetch@3.0.2/LICENSE) |
-| `d3-force` | 3.0.1 | ISC | [LICENSE](LICENSES/d3-force@3.0.1/LICENSE) |
-| `d3-format` | 3.1.3 | ISC | [LICENSE](LICENSES/d3-format@3.1.3/LICENSE) |
-| `d3-geo` | 3.1.2 | ISC | [LICENSE](LICENSES/d3-geo@3.1.2/LICENSE) |
-| `d3-hierarchy` | 3.1.3 | ISC | [LICENSE](LICENSES/d3-hierarchy@3.1.3/LICENSE) |
-| `d3-interpolate` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-interpolate@3.0.2/LICENSE) |
-| `d3-path` | 1.0.9 | BSD-3-Clause | [LICENSE](LICENSES/d3-path@1.0.9/LICENSE) |
-| `d3-path` | 3.1.1 | ISC | [LICENSE](LICENSES/d3-path@3.1.1/LICENSE) |
-| `d3-polygon` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-polygon@3.0.2/LICENSE) |
-| `d3-quadtree` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-quadtree@3.0.2/LICENSE) |
-| `d3-random` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-random@3.0.2/LICENSE) |
-| `d3-sankey` | 0.12.3 | BSD-3-Clause | [LICENSE](LICENSES/d3-sankey@0.12.3/LICENSE) |
-| `d3-scale` | 4.0.3 | ISC | [LICENSE](LICENSES/d3-scale@4.0.3/LICENSE) |
-| `d3-scale-chromatic` | 3.1.1 | ISC | [LICENSE](LICENSES/d3-scale-chromatic@3.1.1/LICENSE) |
-| `d3-selection` | 3.0.1 | ISC | [LICENSE](LICENSES/d3-selection@3.0.1/LICENSE) |
-| `d3-shape` | 1.3.7 | BSD-3-Clause | [LICENSE](LICENSES/d3-shape@1.3.7/LICENSE) |
-| `d3-shape` | 3.2.1 | ISC | [LICENSE](LICENSES/d3-shape@3.2.1/LICENSE) |
-| `d3-time` | 3.1.1 | ISC | [LICENSE](LICENSES/d3-time@3.1.1/LICENSE) |
-| `d3-time-format` | 4.1.1 | ISC | [LICENSE](LICENSES/d3-time-format@4.1.1/LICENSE) |
-| `d3-timer` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-timer@3.0.2/LICENSE) |
-| `d3-transition` | 3.0.2 | ISC | [LICENSE](LICENSES/d3-transition@3.0.2/LICENSE) |
-| `d3-zoom` | 3.0.1 | ISC | [LICENSE](LICENSES/d3-zoom@3.0.1/LICENSE) |
-| `dagre-d3-es` | 7.0.14 | MIT | [LICENSE.md](LICENSES/dagre-d3-es@7.0.14/LICENSE.md) |
-| `dayjs` | 1.11.23 | MIT | [LICENSE](LICENSES/dayjs@1.11.23/LICENSE) |
-| `delaunator` | 5.1.0 | ISC | [LICENSE](LICENSES/delaunator@5.1.0/LICENSE) |
-| `dompurify` | 3.5.1 | (MPL-2.0 OR Apache-2.0) — Apache-2.0 elected (see NOTICE) | [LICENSE](LICENSES/dompurify@3.5.1/LICENSE), [LICENSE-MPL](LICENSES/dompurify@3.5.1/LICENSE-MPL) |
-| `elkjs` | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later | [LICENSE.md](LICENSES/elkjs@0.12.2/LICENSE.md) |
-| `es-toolkit` | 1.53.2 | MIT | [LICENSE](LICENSES/es-toolkit@1.53.2/LICENSE), [NOTICE](LICENSES/es-toolkit@1.53.2/NOTICE) |
-| `hachure-fill` | 0.5.2 | MIT | [LICENSE](LICENSES/hachure-fill@0.5.2/LICENSE) |
-| `iconv-lite` | 0.6.3 | MIT | [LICENSE](LICENSES/iconv-lite@0.6.3/LICENSE) |
-| `import-meta-resolve` | 4.2.0 | MIT | [license](LICENSES/import-meta-resolve@4.2.0/license) |
-| `internmap` | 1.0.1 | ISC | [LICENSE](LICENSES/internmap@1.0.1/LICENSE) |
-| `jwt-decode` | 4.0.0 | MIT | [LICENSE](LICENSES/jwt-decode@4.0.0/LICENSE) |
-| `katex` | 0.18.10 | MIT | [LICENSE](LICENSES/katex@0.18.10/LICENSE) |
-| `khroma` | 2.1.0 | MIT | [license](LICENSES/khroma@2.1.0/license) |
-| `layout-base` | 1.0.2 | MIT | [LICENSE](LICENSES/layout-base@1.0.2/LICENSE) |
-| `lodash-es` | 4.18.1 | MIT | [LICENSE](LICENSES/lodash-es@4.18.1/LICENSE) |
-| `marked` | 16.4.2 | MIT | [LICENSE.md](LICENSES/marked@16.4.2/LICENSE.md) |
-| `mermaid` | 12.4.1 | MIT | [LICENSE](LICENSES/mermaid@12.4.1/LICENSE) |
-| `oidc-client-ts` | 3.5.0 | Apache-2.0 | [LICENSE](LICENSES/oidc-client-ts@3.5.0/LICENSE) |
-| `package-manager-detector` | 1.10.0 | MIT | [LICENSE](LICENSES/package-manager-detector@1.10.0/LICENSE) |
-| `path-data-parser` | 0.1.0 | MIT | [LICENSE](LICENSES/path-data-parser@0.1.0/LICENSE) |
-| `points-on-curve` | 0.2.0 | MIT | [LICENSE](LICENSES/points-on-curve@0.2.0/LICENSE) |
-| `points-on-path` | 0.2.1 | MIT | [LICENSE](LICENSES/points-on-path@0.2.1/LICENSE) |
-| `react` | 19.3.0 | MIT | [LICENSE](LICENSES/react@19.3.0/LICENSE) |
-| `react-dom` | 19.3.0 | MIT | [LICENSE](LICENSES/react-dom@19.3.0/LICENSE) |
-| `react-hook-form` | 7.89.0 | MIT | [LICENSE](LICENSES/react-hook-form@7.89.0/LICENSE) |
-| `react-oidc-context` | 3.3.1 | MIT | [LICENSE](LICENSES/react-oidc-context@3.3.1/LICENSE) |
-| `react-router` | 7.18.7 | MIT | [LICENSE.md](LICENSES/react-router@7.18.7/LICENSE.md) |
-| `react-router-dom` | 7.18.7 | MIT | [LICENSE.md](LICENSES/react-router-dom@7.18.7/LICENSE.md) |
-| `robust-predicates` | 3.0.3 | Unlicense | [LICENSE](LICENSES/robust-predicates@3.0.3/LICENSE) |
-| `roughjs` | 4.6.6 | MIT | [LICENSE](LICENSES/roughjs@4.6.6/LICENSE) |
-| `rw` | 1.3.3 | BSD-3-Clause | [LICENSE](LICENSES/rw@1.3.3/LICENSE) |
-| `safer-buffer` | 2.1.2 | MIT | [LICENSE](LICENSES/safer-buffer@2.1.2/LICENSE) |
-| `scheduler` | 0.28.0 | MIT | [LICENSE](LICENSES/scheduler@0.28.0/LICENSE) |
-| `set-cookie-parser` | 2.7.3 | MIT | [LICENSE](LICENSES/set-cookie-parser@2.7.3/LICENSE) |
-| `stylis` | 4.4.0 | MIT | [LICENSE](LICENSES/stylis@4.4.0/LICENSE) |
-| `tinyexec` | 1.4.0 | MIT | [LICENSE](LICENSES/tinyexec@1.4.0/LICENSE) |
-| `ts-dedent` | 2.3.0 | MIT | [LICENSE](LICENSES/ts-dedent@2.3.0/LICENSE) |
-| `zod` | 4.6.7 | MIT | [LICENSE](LICENSES/zod@4.6.7/LICENSE) |
+| Package | License | License texts |
+| --- | --- | --- |
+| `@antfu/install-pkg` | MIT | [LICENSE](LICENSES/@antfu+install-pkg/LICENSE) |
+| `@braintree/sanitize-url` | MIT | [LICENSE](LICENSES/@braintree+sanitize-url/LICENSE) |
+| `@chevrotain/cst-dts-gen` | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+cst-dts-gen/LICENSE.txt) |
+| `@chevrotain/gast` | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+gast/LICENSE.txt) |
+| `@chevrotain/regexp-to-ast` | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+regexp-to-ast/LICENSE.txt) |
+| `@chevrotain/types` | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+types/LICENSE.txt) |
+| `@chevrotain/utils` | Apache-2.0 | [LICENSE.txt](LICENSES/@chevrotain+utils/LICENSE.txt) |
+| `@hookform/resolvers` | MIT | [LICENSE](LICENSES/@hookform+resolvers/LICENSE) |
+| `@iconify/types` | MIT | [license.txt](LICENSES/@iconify+types/license.txt) |
+| `@iconify/utils` | MIT | [license.txt](LICENSES/@iconify+utils/license.txt) |
+| `@mermaid-js/parser` | MIT | [LICENSE](LICENSES/@mermaid-js+parser/LICENSE) |
+| `@standard-schema/utils` | MIT | [LICENSE](LICENSES/@standard-schema+utils/LICENSE) |
+| `@tanstack/query-core` | MIT | [LICENSE](LICENSES/@tanstack+query-core/LICENSE) |
+| `@tanstack/react-query` | MIT | [LICENSE](LICENSES/@tanstack+react-query/LICENSE) |
+| `@types/d3` | MIT | [LICENSE](LICENSES/@types+d3/LICENSE) |
+| `@types/d3-array` | MIT | [LICENSE](LICENSES/@types+d3-array/LICENSE) |
+| `@types/d3-axis` | MIT | [LICENSE](LICENSES/@types+d3-axis/LICENSE) |
+| `@types/d3-brush` | MIT | [LICENSE](LICENSES/@types+d3-brush/LICENSE) |
+| `@types/d3-chord` | MIT | [LICENSE](LICENSES/@types+d3-chord/LICENSE) |
+| `@types/d3-color` | MIT | [LICENSE](LICENSES/@types+d3-color/LICENSE) |
+| `@types/d3-contour` | MIT | [LICENSE](LICENSES/@types+d3-contour/LICENSE) |
+| `@types/d3-delaunay` | MIT | [LICENSE](LICENSES/@types+d3-delaunay/LICENSE) |
+| `@types/d3-dispatch` | MIT | [LICENSE](LICENSES/@types+d3-dispatch/LICENSE) |
+| `@types/d3-drag` | MIT | [LICENSE](LICENSES/@types+d3-drag/LICENSE) |
+| `@types/d3-dsv` | MIT | [LICENSE](LICENSES/@types+d3-dsv/LICENSE) |
+| `@types/d3-ease` | MIT | [LICENSE](LICENSES/@types+d3-ease/LICENSE) |
+| `@types/d3-fetch` | MIT | [LICENSE](LICENSES/@types+d3-fetch/LICENSE) |
+| `@types/d3-force` | MIT | [LICENSE](LICENSES/@types+d3-force/LICENSE) |
+| `@types/d3-format` | MIT | [LICENSE](LICENSES/@types+d3-format/LICENSE) |
+| `@types/d3-geo` | MIT | [LICENSE](LICENSES/@types+d3-geo/LICENSE) |
+| `@types/d3-hierarchy` | MIT | [LICENSE](LICENSES/@types+d3-hierarchy/LICENSE) |
+| `@types/d3-interpolate` | MIT | [LICENSE](LICENSES/@types+d3-interpolate/LICENSE) |
+| `@types/d3-path` | MIT | [LICENSE](LICENSES/@types+d3-path/LICENSE) |
+| `@types/d3-polygon` | MIT | [LICENSE](LICENSES/@types+d3-polygon/LICENSE) |
+| `@types/d3-quadtree` | MIT | [LICENSE](LICENSES/@types+d3-quadtree/LICENSE) |
+| `@types/d3-random` | MIT | [LICENSE](LICENSES/@types+d3-random/LICENSE) |
+| `@types/d3-scale` | MIT | [LICENSE](LICENSES/@types+d3-scale/LICENSE) |
+| `@types/d3-scale-chromatic` | MIT | [LICENSE](LICENSES/@types+d3-scale-chromatic/LICENSE) |
+| `@types/d3-selection` | MIT | [LICENSE](LICENSES/@types+d3-selection/LICENSE) |
+| `@types/d3-shape` | MIT | [LICENSE](LICENSES/@types+d3-shape/LICENSE) |
+| `@types/d3-time` | MIT | [LICENSE](LICENSES/@types+d3-time/LICENSE) |
+| `@types/d3-time-format` | MIT | [LICENSE](LICENSES/@types+d3-time-format/LICENSE) |
+| `@types/d3-timer` | MIT | [LICENSE](LICENSES/@types+d3-timer/LICENSE) |
+| `@types/d3-transition` | MIT | [LICENSE](LICENSES/@types+d3-transition/LICENSE) |
+| `@types/d3-zoom` | MIT | [LICENSE](LICENSES/@types+d3-zoom/LICENSE) |
+| `@types/geojson` | MIT | [LICENSE](LICENSES/@types+geojson/LICENSE) |
+| `@types/react` | MIT | [LICENSE](LICENSES/@types+react/LICENSE) |
+| `@types/trusted-types` | MIT | [LICENSE](LICENSES/@types+trusted-types/LICENSE) |
+| `@upsetjs/venn.js` | MIT | [LICENSE](LICENSES/@upsetjs+venn.js/LICENSE) |
+| `chevrotain` | Apache-2.0 | [LICENSE.txt](LICENSES/chevrotain/LICENSE.txt) |
+| `commander` | MIT | [LICENSE](LICENSES/commander/LICENSE) |
+| `cookie` | MIT | [LICENSE](LICENSES/cookie/LICENSE) |
+| `cose-base` | MIT | [LICENSE](LICENSES/cose-base/LICENSE) |
+| `csstype` | MIT | [LICENSE](LICENSES/csstype/LICENSE) |
+| `cytoscape` | MIT | [LICENSE](LICENSES/cytoscape/LICENSE), [license-update.mjs](LICENSES/cytoscape/license-update.mjs) |
+| `cytoscape-cose-bilkent` | MIT | [LICENSE](LICENSES/cytoscape-cose-bilkent/LICENSE) |
+| `cytoscape-fcose` | MIT | [LICENSE](LICENSES/cytoscape-fcose/LICENSE) |
+| `d3` | ISC | [LICENSE](LICENSES/d3/LICENSE) |
+| `d3-array` | BSD-3-Clause + ISC | [LICENSE](LICENSES/d3-array@2.12.1/LICENSE), [LICENSE](LICENSES/d3-array@3.2.5/LICENSE) |
+| `d3-axis` | ISC | [LICENSE](LICENSES/d3-axis/LICENSE) |
+| `d3-brush` | ISC | [LICENSE](LICENSES/d3-brush/LICENSE) |
+| `d3-chord` | ISC | [LICENSE](LICENSES/d3-chord/LICENSE) |
+| `d3-color` | ISC | [LICENSE](LICENSES/d3-color/LICENSE) |
+| `d3-contour` | ISC | [LICENSE](LICENSES/d3-contour/LICENSE) |
+| `d3-delaunay` | ISC | [LICENSE](LICENSES/d3-delaunay/LICENSE) |
+| `d3-dispatch` | ISC | [LICENSE](LICENSES/d3-dispatch/LICENSE) |
+| `d3-drag` | ISC | [LICENSE](LICENSES/d3-drag/LICENSE) |
+| `d3-dsv` | ISC | [LICENSE](LICENSES/d3-dsv/LICENSE) |
+| `d3-ease` | BSD-3-Clause | [LICENSE](LICENSES/d3-ease/LICENSE) |
+| `d3-fetch` | ISC | [LICENSE](LICENSES/d3-fetch/LICENSE) |
+| `d3-force` | ISC | [LICENSE](LICENSES/d3-force/LICENSE) |
+| `d3-format` | ISC | [LICENSE](LICENSES/d3-format/LICENSE) |
+| `d3-geo` | ISC | [LICENSE](LICENSES/d3-geo/LICENSE) |
+| `d3-hierarchy` | ISC | [LICENSE](LICENSES/d3-hierarchy/LICENSE) |
+| `d3-interpolate` | ISC | [LICENSE](LICENSES/d3-interpolate/LICENSE) |
+| `d3-path` | BSD-3-Clause + ISC | [LICENSE](LICENSES/d3-path@1.0.9/LICENSE), [LICENSE](LICENSES/d3-path@3.1.1/LICENSE) |
+| `d3-polygon` | ISC | [LICENSE](LICENSES/d3-polygon/LICENSE) |
+| `d3-quadtree` | ISC | [LICENSE](LICENSES/d3-quadtree/LICENSE) |
+| `d3-random` | ISC | [LICENSE](LICENSES/d3-random/LICENSE) |
+| `d3-sankey` | BSD-3-Clause | [LICENSE](LICENSES/d3-sankey/LICENSE) |
+| `d3-scale` | ISC | [LICENSE](LICENSES/d3-scale/LICENSE) |
+| `d3-scale-chromatic` | ISC | [LICENSE](LICENSES/d3-scale-chromatic/LICENSE) |
+| `d3-selection` | ISC | [LICENSE](LICENSES/d3-selection/LICENSE) |
+| `d3-shape` | BSD-3-Clause + ISC | [LICENSE](LICENSES/d3-shape@1.3.7/LICENSE), [LICENSE](LICENSES/d3-shape@3.2.1/LICENSE) |
+| `d3-time` | ISC | [LICENSE](LICENSES/d3-time/LICENSE) |
+| `d3-time-format` | ISC | [LICENSE](LICENSES/d3-time-format/LICENSE) |
+| `d3-timer` | ISC | [LICENSE](LICENSES/d3-timer/LICENSE) |
+| `d3-transition` | ISC | [LICENSE](LICENSES/d3-transition/LICENSE) |
+| `d3-zoom` | ISC | [LICENSE](LICENSES/d3-zoom/LICENSE) |
+| `dagre-d3-es` | MIT | [LICENSE.md](LICENSES/dagre-d3-es/LICENSE.md) |
+| `dayjs` | MIT | [LICENSE](LICENSES/dayjs/LICENSE) |
+| `delaunator` | ISC | [LICENSE](LICENSES/delaunator/LICENSE) |
+| `dompurify` | (MPL-2.0 OR Apache-2.0) — Apache-2.0 elected (see NOTICE) | [LICENSE](LICENSES/dompurify/LICENSE), [LICENSE-MPL](LICENSES/dompurify/LICENSE-MPL) |
+| `elkjs` | EPL-2.0 OR GPL-3.0-or-later | [LICENSE.md](LICENSES/elkjs/LICENSE.md) |
+| `es-toolkit` | MIT | [LICENSE](LICENSES/es-toolkit/LICENSE), [NOTICE](LICENSES/es-toolkit/NOTICE) |
+| `hachure-fill` | MIT | [LICENSE](LICENSES/hachure-fill/LICENSE) |
+| `iconv-lite` | MIT | [LICENSE](LICENSES/iconv-lite/LICENSE) |
+| `import-meta-resolve` | MIT | [license](LICENSES/import-meta-resolve/license) |
+| `internmap` | ISC | [LICENSE](LICENSES/internmap/LICENSE) |
+| `jwt-decode` | MIT | [LICENSE](LICENSES/jwt-decode/LICENSE) |
+| `katex` | MIT | [LICENSE](LICENSES/katex/LICENSE) |
+| `khroma` | MIT | [license](LICENSES/khroma/license) |
+| `layout-base` | MIT | [LICENSE](LICENSES/layout-base/LICENSE) |
+| `lodash-es` | MIT | [LICENSE](LICENSES/lodash-es/LICENSE) |
+| `marked` | MIT | [LICENSE.md](LICENSES/marked@16.4.2/LICENSE.md) |
+| `mermaid` | MIT | [LICENSE](LICENSES/mermaid/LICENSE) |
+| `oidc-client-ts` | Apache-2.0 | [LICENSE](LICENSES/oidc-client-ts/LICENSE) |
+| `package-manager-detector` | MIT | [LICENSE](LICENSES/package-manager-detector/LICENSE) |
+| `path-data-parser` | MIT | [LICENSE](LICENSES/path-data-parser/LICENSE) |
+| `points-on-curve` | MIT | [LICENSE](LICENSES/points-on-curve/LICENSE) |
+| `points-on-path` | MIT | [LICENSE](LICENSES/points-on-path/LICENSE) |
+| `react` | MIT | [LICENSE](LICENSES/react/LICENSE) |
+| `react-dom` | MIT | [LICENSE](LICENSES/react-dom/LICENSE) |
+| `react-hook-form` | MIT | [LICENSE](LICENSES/react-hook-form/LICENSE) |
+| `react-oidc-context` | MIT | [LICENSE](LICENSES/react-oidc-context/LICENSE) |
+| `react-router` | MIT | [LICENSE.md](LICENSES/react-router/LICENSE.md) |
+| `react-router-dom` | MIT | [LICENSE.md](LICENSES/react-router-dom/LICENSE.md) |
+| `robust-predicates` | Unlicense | [LICENSE](LICENSES/robust-predicates/LICENSE) |
+| `roughjs` | MIT | [LICENSE](LICENSES/roughjs/LICENSE) |
+| `rw` | BSD-3-Clause | [LICENSE](LICENSES/rw/LICENSE) |
+| `safer-buffer` | MIT | [LICENSE](LICENSES/safer-buffer/LICENSE) |
+| `scheduler` | MIT | [LICENSE](LICENSES/scheduler/LICENSE) |
+| `set-cookie-parser` | MIT | [LICENSE](LICENSES/set-cookie-parser/LICENSE) |
+| `stylis` | MIT | [LICENSE](LICENSES/stylis/LICENSE) |
+| `tinyexec` | MIT | [LICENSE](LICENSES/tinyexec/LICENSE) |
+| `ts-dedent` | MIT | [LICENSE](LICENSES/ts-dedent/LICENSE) |
+| `zod` | MIT | [LICENSE](LICENSES/zod/LICENSE) |
 
 ## Node.js - pi runtime extensions (pi/pi-extensions)
 
-207 packages.
+202 packages.
 
-| Package | Version | License | License texts |
-| --- | --- | --- | --- |
-| `@anthropic-ai/sdk` | 0.129.0 | MIT | [LICENSE](LICENSES/@anthropic-ai+sdk@0.129.0/LICENSE) |
-| `@aws-sdk/client-bedrock-runtime` | 3.1127.0 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+client-bedrock-runtime@3.1127.0/LICENSE) |
-| `@aws-sdk/core` | 3.978.3 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+core@3.978.3/LICENSE) |
-| `@aws-sdk/credential-provider-env` | 3.972.74 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-env@3.972.74/LICENSE) |
-| `@aws-sdk/credential-provider-http` | 3.972.76 | Apache-2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
-| `@aws-sdk/credential-provider-ini` | 3.973.19 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-ini@3.973.19/LICENSE) |
-| `@aws-sdk/credential-provider-login` | 3.972.81 | Apache-2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
-| `@aws-sdk/credential-provider-node` | 3.972.86 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-node@3.972.86/LICENSE) |
-| `@aws-sdk/credential-provider-process` | 3.972.74 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-process@3.972.74/LICENSE) |
-| `@aws-sdk/credential-provider-sso` | 3.973.18 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-sso@3.973.18/LICENSE) |
-| `@aws-sdk/credential-provider-web-identity` | 3.972.80 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-web-identity@3.972.80/LICENSE) |
-| `@aws-sdk/eventstream-handler-node` | 3.972.36 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+eventstream-handler-node@3.972.36/LICENSE) |
-| `@aws-sdk/middleware-eventstream` | 3.972.31 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+middleware-eventstream@3.972.31/LICENSE) |
-| `@aws-sdk/middleware-websocket` | 3.972.56 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+middleware-websocket@3.972.56/LICENSE) |
-| `@aws-sdk/nested-clients` | 3.997.48 | Apache-2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
-| `@aws-sdk/signature-v4-multi-region` | 3.996.48 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+signature-v4-multi-region@3.996.48/LICENSE) |
-| `@aws-sdk/token-providers` | 3.1127.0 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+token-providers@3.1127.0/LICENSE) |
-| `@aws-sdk/token-providers` | 3.1150.0 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+token-providers@3.1150.0/LICENSE) |
-| `@aws-sdk/types` | 3.974.6 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+types@3.974.6/LICENSE) |
-| `@aws-sdk/xml-builder` | 3.972.41 | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+xml-builder@3.972.41/LICENSE) |
-| `@aws/lambda-invoke-store` | 0.3.0 | Apache-2.0 | [LICENSE](LICENSES/@aws+lambda-invoke-store@0.3.0/LICENSE) |
-| `@babel/runtime` | 7.29.10 | MIT | [LICENSE](LICENSES/@babel+runtime@7.29.10/LICENSE) |
-| `@earendil-works/pi-agent-core` | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `@earendil-works/pi-ai` | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `@earendil-works/pi-codemode` | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `@earendil-works/pi-coding-agent` | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `@earendil-works/pi-mcp` | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `@earendil-works/pi-telemetry` | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `@earendil-works/pi-tui` | 1.2.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `@google/genai` | 2.21.0 | Apache-2.0 | [LICENSE](LICENSES/@google+genai@2.21.0/LICENSE) |
-| `@hono/node-server` | 2.1.5 | MIT | [LICENSE](LICENSES/@hono+node-server@2.1.5/LICENSE) |
-| `@modelcontextprotocol/sdk` | 1.32.1 | MIT | [LICENSE](LICENSES/@modelcontextprotocol+sdk@1.32.1/LICENSE) |
-| `@opentelemetry/api` | 1.9.1 | Apache-2.0 | [LICENSE](LICENSES/@opentelemetry+api@1.9.1/LICENSE) |
-| `@protobufjs/aspromise` | 1.1.2 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+aspromise@1.1.2/LICENSE) |
-| `@protobufjs/base64` | 1.1.2 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+base64@1.1.2/LICENSE) |
-| `@protobufjs/codegen` | 2.0.5 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+codegen@2.0.5/LICENSE) |
-| `@protobufjs/eventemitter` | 1.1.1 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+eventemitter@1.1.1/LICENSE) |
-| `@protobufjs/fetch` | 1.1.1 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+fetch@1.1.1/LICENSE) |
-| `@protobufjs/float` | 1.0.2 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+float@1.0.2/LICENSE) |
-| `@protobufjs/path` | 1.1.2 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+path@1.1.2/LICENSE) |
-| `@protobufjs/pool` | 1.1.0 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+pool@1.1.0/LICENSE) |
-| `@protobufjs/utf8` | 1.1.2 | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+utf8@1.1.2/LICENSE) |
-| `@silvia-odwyer/photon-node` | 0.3.4 | Apache-2.0 | [LICENSE.md](LICENSES/@silvia-odwyer+photon-node@0.3.4/LICENSE.md) |
-| `@smithy/core` | 3.36.0 | Apache-2.0 | [LICENSE](LICENSES/@smithy+core@3.36.0/LICENSE) |
-| `@smithy/credential-provider-imds` | 4.5.2 | Apache-2.0 | [LICENSE](LICENSES/@smithy+credential-provider-imds@4.5.2/LICENSE) |
-| `@smithy/fetch-http-handler` | 5.8.0 | Apache-2.0 | [LICENSE](LICENSES/@smithy+fetch-http-handler@5.8.0/LICENSE) |
-| `@smithy/node-http-handler` | 4.12.1 | Apache-2.0 | [LICENSE](LICENSES/@smithy+node-http-handler@4.12.1/LICENSE) |
-| `@smithy/signature-v4` | 5.7.4 | Apache-2.0 | [LICENSE](LICENSES/@smithy+signature-v4@5.7.4/LICENSE) |
-| `@smithy/types` | 4.19.0 | Apache-2.0 | [LICENSE](LICENSES/@smithy+types@4.19.0/LICENSE) |
-| `@stablelib/base64` | 1.0.1 | MIT | [LICENSE](LICENSES/@stablelib+base64@1.0.1/LICENSE) |
-| `@types/node` | 26.6.5 | MIT | [LICENSE](LICENSES/@types+node@26.6.5/LICENSE) |
-| `@types/retry` | 0.12.0 | MIT | [LICENSE](LICENSES/@types+retry@0.12.0/LICENSE) |
-| `accepts` | 2.0.0 | MIT | [LICENSE](LICENSES/accepts@2.0.0/LICENSE) |
-| `agent-base` | 7.1.4 | MIT | [LICENSE](LICENSES/agent-base@7.1.4/LICENSE) |
-| `agent-base` | 9.0.0 | MIT | [LICENSE](LICENSES/agent-base@9.0.0/LICENSE) |
-| `ajv` | 8.20.0 | MIT | [LICENSE](LICENSES/ajv@8.20.0/LICENSE) |
-| `ajv-formats` | 3.0.1 | MIT | [LICENSE](LICENSES/ajv-formats@3.0.1/LICENSE) |
-| `balanced-match` | 4.0.4 | MIT | [LICENSE.md](LICENSES/balanced-match@4.0.4/LICENSE.md) |
-| `base64-js` | 1.5.1 | MIT | [LICENSE](LICENSES/base64-js@1.5.1/LICENSE) |
-| `bignumber.js` | 9.3.1 | MIT | [LICENCE.md](LICENSES/bignumber.js@9.3.1/LICENCE.md) |
-| `bintrees` | 1.0.2 | MIT | [LICENSE](LICENSES/bintrees@1.0.2/LICENSE) |
-| `body-parser` | 2.3.0 | MIT | [LICENSE](LICENSES/body-parser@2.3.0/LICENSE) |
-| `bowser` | 2.14.1 | MIT | [LICENSE](LICENSES/bowser@2.14.1/LICENSE) |
-| `brace-expansion` | 5.0.12 | MIT | [LICENSE](LICENSES/brace-expansion@5.0.12/LICENSE) |
-| `buffer-equal-constant-time` | 1.0.1 | BSD-3-Clause | [LICENSE.txt](LICENSES/buffer-equal-constant-time@1.0.1/LICENSE.txt) |
-| `bytes` | 3.1.2 | MIT | [LICENSE](LICENSES/bytes@3.1.2/LICENSE) |
-| `call-bind-apply-helpers` | 1.0.2 | MIT | [LICENSE](LICENSES/call-bind-apply-helpers@1.0.2/LICENSE) |
-| `call-bound` | 1.0.4 | MIT | [LICENSE](LICENSES/call-bound@1.0.4/LICENSE) |
-| `chalk` | 6.0.0 | MIT | [license](LICENSES/chalk@6.0.0/license) |
-| `content-disposition` | 2.0.1 | MIT | [LICENSE](LICENSES/content-disposition@2.0.1/LICENSE) |
-| `content-type` | 1.0.5 | MIT | [LICENSE](LICENSES/content-type@1.0.5/LICENSE) |
-| `content-type` | 2.1.0 | MIT | [LICENSE](LICENSES/content-type@2.1.0/LICENSE) |
-| `cookie` | 0.7.2 | MIT | [LICENSE](LICENSES/cookie@0.7.2/LICENSE) |
-| `cookie-signature` | 1.2.2 | MIT | [LICENSE](LICENSES/cookie-signature@1.2.2/LICENSE) |
-| `cors` | 2.8.6 | MIT | [LICENSE](LICENSES/cors@2.8.6/LICENSE) |
-| `cross-spawn` | 7.0.6 | MIT | [LICENSE](LICENSES/cross-spawn@7.0.6/LICENSE) |
-| `data-uri-to-buffer` | 4.0.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `debug` | 4.4.3 | MIT | [LICENSE](LICENSES/debug@4.4.3/LICENSE) |
-| `depd` | 2.0.0 | MIT | [LICENSE](LICENSES/depd@2.0.0/LICENSE) |
-| `diff` | 8.0.4 | BSD-3-Clause | [LICENSE](LICENSES/diff@8.0.4/LICENSE) |
-| `dunder-proto` | 1.0.1 | MIT | [LICENSE](LICENSES/dunder-proto@1.0.1/LICENSE) |
-| `ecdsa-sig-formatter` | 1.0.11 | Apache-2.0 | [LICENSE](LICENSES/ecdsa-sig-formatter@1.0.11/LICENSE) |
-| `ee-first` | 1.1.1 | MIT | [LICENSE](LICENSES/ee-first@1.1.1/LICENSE) |
-| `encodeurl` | 2.0.0 | MIT | [LICENSE](LICENSES/encodeurl@2.0.0/LICENSE) |
-| `es-define-property` | 1.0.1 | MIT | [LICENSE](LICENSES/es-define-property@1.0.1/LICENSE) |
-| `es-errors` | 1.3.0 | MIT | [LICENSE](LICENSES/es-errors@1.3.0/LICENSE) |
-| `es-object-atoms` | 1.1.2 | MIT | [LICENSE](LICENSES/es-object-atoms@1.1.2/LICENSE) |
-| `escape-html` | 1.0.3 | MIT | [LICENSE](LICENSES/escape-html@1.0.3/LICENSE) |
-| `etag` | 1.8.1 | MIT | [LICENSE](LICENSES/etag@1.8.1/LICENSE) |
-| `eventsource` | 3.0.7 | MIT | [LICENSE](LICENSES/eventsource@3.0.7/LICENSE) |
-| `eventsource-parser` | 3.1.1 | MIT | [LICENSE](LICENSES/eventsource-parser@3.1.1/LICENSE) |
-| `express` | 5.3.0 | MIT | [LICENSE](LICENSES/express@5.3.0/LICENSE) |
-| `express-rate-limit` | 8.7.1 | MIT | [license](LICENSES/express-rate-limit@8.7.1/license) |
-| `extend` | 3.0.2 | MIT | [LICENSE](LICENSES/extend@3.0.2/LICENSE) |
-| `fast-deep-equal` | 3.1.3 | MIT | [LICENSE](LICENSES/fast-deep-equal@3.1.3/LICENSE) |
-| `fast-sha256` | 1.3.0 | Unlicense | [LICENSE](LICENSES/fast-sha256@1.3.0/LICENSE) |
-| `fast-uri` | 3.1.8 | BSD-3-Clause | [LICENSE](LICENSES/fast-uri@3.1.8/LICENSE) |
-| `fetch-blob` | 3.2.0 | MIT | [LICENSE](LICENSES/fetch-blob@3.2.0/LICENSE) |
-| `finalhandler` | 2.1.1 | MIT | [LICENSE](LICENSES/finalhandler@2.1.1/LICENSE) |
-| `formdata-polyfill` | 4.0.10 | MIT | [LICENSE](LICENSES/formdata-polyfill@4.0.10/LICENSE) |
-| `forwarded` | 0.2.0 | MIT | [LICENSE](LICENSES/forwarded@0.2.0/LICENSE) |
-| `fresh` | 2.0.0 | MIT | [LICENSE](LICENSES/fresh@2.0.0/LICENSE) |
-| `function-bind` | 1.1.2 | MIT | [LICENSE](LICENSES/function-bind@1.1.2/LICENSE) |
-| `gaxios` | 7.3.1 | Apache-2.0 | [LICENSE](LICENSES/gaxios@7.3.1/LICENSE) |
-| `gcp-metadata` | 8.1.2 | Apache-2.0 | [LICENSE](LICENSES/gcp-metadata@8.1.2/LICENSE) |
-| `get-east-asian-width` | 1.6.0 | MIT | [license](LICENSES/get-east-asian-width@1.6.0/license) |
-| `get-intrinsic` | 1.3.0 | MIT | [LICENSE](LICENSES/get-intrinsic@1.3.0/LICENSE) |
-| `get-proto` | 1.0.1 | MIT | [LICENSE](LICENSES/get-proto@1.0.1/LICENSE) |
-| `google-auth-library` | 10.9.1 | Apache-2.0 | [LICENSE](LICENSES/google-auth-library@10.9.1/LICENSE) |
-| `google-logging-utils` | 1.1.3 | Apache-2.0 | [LICENSE](LICENSES/google-logging-utils@1.1.3/LICENSE) |
-| `gopd` | 1.2.0 | MIT | [LICENSE](LICENSES/gopd@1.2.0/LICENSE) |
-| `graceful-fs` | 4.2.11 | ISC | [LICENSE](LICENSES/graceful-fs@4.2.11/LICENSE) |
-| `grok-mermaid` | 0.2.3 | Apache-2.0 | [LICENSE](LICENSES/grok-mermaid@0.2.3/LICENSE) |
-| `has-symbols` | 1.1.0 | MIT | [LICENSE](LICENSES/has-symbols@1.1.0/LICENSE) |
-| `hasown` | 2.0.4 | MIT | [LICENSE](LICENSES/hasown@2.0.4/LICENSE) |
-| `highlight.js` | 10.7.3 | BSD-3-Clause | [LICENSE](LICENSES/highlight.js@10.7.3/LICENSE) |
-| `hono` | 4.13.13 | MIT | [LICENSE](LICENSES/hono@4.13.13/LICENSE) |
-| `hosted-git-info` | 9.0.3 | ISC | [LICENSE](LICENSES/hosted-git-info@9.0.3/LICENSE) |
-| `http-errors` | 2.0.1 | MIT | [LICENSE](LICENSES/http-errors@2.0.1/LICENSE) |
-| `http-proxy-agent` | 9.1.0 | MIT | [LICENSE](LICENSES/http-proxy-agent@9.1.0/LICENSE) |
-| `https-proxy-agent` | 7.0.6 | MIT | [LICENSE](LICENSES/https-proxy-agent@7.0.6/LICENSE) |
-| `https-proxy-agent` | 9.1.0 | MIT | [LICENSE](LICENSES/https-proxy-agent@9.1.0/LICENSE) |
-| `iconv-lite` | 0.7.3 | MIT | [LICENSE](LICENSES/iconv-lite@0.7.3/LICENSE) |
-| `ignore` | 7.0.8 | MIT | [LICENSE-MIT](LICENSES/ignore@7.0.8/LICENSE-MIT) |
-| `inherits` | 2.0.4 | ISC | [LICENSE](LICENSES/inherits@2.0.4/LICENSE) |
-| `ip-address` | 10.7.4 | MIT | [LICENSE](LICENSES/ip-address@10.7.4/LICENSE) |
-| `ipaddr.js` | 1.9.1 | MIT | [LICENSE](LICENSES/ipaddr.js@1.9.1/LICENSE) |
-| `is-promise` | 4.0.0 | MIT | [LICENSE](LICENSES/is-promise@4.0.0/LICENSE) |
-| `isexe` | 2.0.0 | ISC | [LICENSE](LICENSES/isexe@2.0.0/LICENSE) |
-| `jiti` | 2.7.0 | MIT | [LICENSE](LICENSES/jiti@2.7.0/LICENSE) |
-| `jose` | 6.2.12 | MIT | [LICENSE.md](LICENSES/jose@6.2.12/LICENSE.md) |
-| `json-bigint` | 1.0.0 | MIT | [LICENSE](LICENSES/json-bigint@1.0.0/LICENSE) |
-| `json-schema-to-ts` | 3.1.1 | MIT | [LICENSE](LICENSES/json-schema-to-ts@3.1.1/LICENSE) |
-| `json-schema-traverse` | 1.0.0 | MIT | [LICENSE](LICENSES/json-schema-traverse@1.0.0/LICENSE) |
-| `json-schema-typed` | 8.0.2 | BSD-2-Clause | [LICENSE.md](LICENSES/json-schema-typed@8.0.2/LICENSE.md) |
-| `jwa` | 2.0.1 | MIT | [LICENSE](LICENSES/jwa@2.0.1/LICENSE) |
-| `jws` | 4.0.1 | MIT | [LICENSE](LICENSES/jws@4.0.1/LICENSE) |
-| `long` | 5.3.2 | Apache-2.0 | [LICENSE](LICENSES/long@5.3.2/LICENSE) |
-| `lru-cache` | 11.5.3 | BlueOak-1.0.0 | [LICENSE.md](LICENSES/lru-cache@11.5.3/LICENSE.md) |
-| `marked` | 18.0.11 | MIT | [LICENSE](LICENSES/marked@18.0.11/LICENSE) |
-| `math-intrinsics` | 1.1.0 | MIT | [LICENSE](LICENSES/math-intrinsics@1.1.0/LICENSE) |
-| `media-typer` | 1.1.1 | MIT | [LICENSE](LICENSES/media-typer@1.1.1/LICENSE) |
-| `merge-descriptors` | 2.0.0 | MIT | [license](LICENSES/merge-descriptors@2.0.0/license) |
-| `mime-db` | 1.54.0 | MIT | [LICENSE](LICENSES/mime-db@1.54.0/LICENSE) |
-| `mime-types` | 3.0.2 | MIT | [LICENSE](LICENSES/mime-types@3.0.2/LICENSE) |
-| `minimatch` | 10.2.6 | BlueOak-1.0.0 | [LICENSE.md](LICENSES/minimatch@10.2.6/LICENSE.md) |
-| `ms` | 2.1.3 | MIT | [license.md](LICENSES/ms@2.1.3/license.md) |
-| `negotiator` | 1.1.0 | MIT | [LICENSE](LICENSES/negotiator@1.1.0/LICENSE) |
-| `node-domexception` | 1.0.0 | MIT | [LICENSE](LICENSES/node-domexception@1.0.0/LICENSE) |
-| `node-fetch` | 3.3.2 | MIT | [LICENSE.md](LICENSES/node-fetch@3.3.2/LICENSE.md) |
-| `object-assign` | 4.1.1 | MIT | [license](LICENSES/object-assign@4.1.1/license) |
-| `object-inspect` | 1.13.4 | MIT | [LICENSE](LICENSES/object-inspect@1.13.4/LICENSE) |
-| `on-finished` | 2.4.1 | MIT | [LICENSE](LICENSES/on-finished@2.4.1/LICENSE) |
-| `once` | 1.4.0 | ISC | [LICENSE](LICENSES/once@1.4.0/LICENSE) |
-| `openai` | 7.19.0 | Apache-2.0 | [LICENSE](LICENSES/openai@7.19.0/LICENSE) |
-| `p-retry` | 4.6.2 | MIT | [license](LICENSES/p-retry@4.6.2/license) |
-| `parseurl` | 1.3.3 | MIT | [LICENSE](LICENSES/parseurl@1.3.3/LICENSE) |
-| `partial-json` | 0.1.7 | MIT | [LICENSE](LICENSES/partial-json@0.1.7/LICENSE) |
-| `path-key` | 3.1.1 | MIT | [license](LICENSES/path-key@3.1.1/license) |
-| `path-to-regexp` | 8.4.2 | MIT | [LICENSE](LICENSES/path-to-regexp@8.4.2/LICENSE) |
-| `pi-auto-compact` | 1.3.1 | MIT | [LICENSE](LICENSES/pi-auto-compact@1.3.1/LICENSE) |
-| `pkce-challenge` | 5.0.1 | MIT | [LICENSE](LICENSES/pkce-challenge@5.0.1/LICENSE) |
-| `prom-client` | 15.1.3 | Apache-2.0 | [LICENSE](LICENSES/prom-client@15.1.3/LICENSE) |
-| `proper-lockfile` | 4.1.2 | MIT | [LICENSE](LICENSES/proper-lockfile@4.1.2/LICENSE) |
-| `protobufjs` | 7.6.6 | BSD-3-Clause | [LICENSE](LICENSES/protobufjs@7.6.6/LICENSE) |
-| `proxy-addr` | 2.0.8 | MIT | [LICENSE](LICENSES/proxy-addr@2.0.8/LICENSE) |
-| `proxy-agent-negotiate` | 1.1.0 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `qs` | 6.16.1 | BSD-3-Clause | [LICENSE.md](LICENSES/qs@6.16.1/LICENSE.md) |
-| `quickjs-wasi` | 3.6.2 | MIT | [LICENSE](LICENSES/quickjs-wasi@3.6.2/LICENSE) |
-| `range-parser` | 1.3.0 | MIT | [LICENSE](LICENSES/range-parser@1.3.0/LICENSE) |
-| `raw-body` | 3.0.2 | MIT | [LICENSE](LICENSES/raw-body@3.0.2/LICENSE) |
-| `require-from-string` | 2.0.2 | MIT | [license](LICENSES/require-from-string@2.0.2/license) |
-| `retry` | 0.12.0 | MIT | [License](LICENSES/retry@0.12.0/License) |
-| `retry` | 0.13.1 | MIT | [License](LICENSES/retry@0.13.1/License) |
-| `router` | 2.2.0 | MIT | [LICENSE](LICENSES/router@2.2.0/LICENSE) |
-| `safe-buffer` | 5.2.1 | MIT | [LICENSE](LICENSES/safe-buffer@5.2.1/LICENSE) |
-| `safer-buffer` | 2.1.2 | MIT | [LICENSE](LICENSES/safer-buffer@2.1.2/LICENSE) |
-| `semver` | 7.8.5 | ISC | [LICENSE](LICENSES/semver@7.8.5/LICENSE) |
-| `send` | 1.2.1 | MIT | [LICENSE](LICENSES/send@1.2.1/LICENSE) |
-| `serve-static` | 2.2.1 | MIT | [LICENSE](LICENSES/serve-static@2.2.1/LICENSE) |
-| `setprototypeof` | 1.2.0 | ISC | [LICENSE](LICENSES/setprototypeof@1.2.0/LICENSE) |
-| `shebang-command` | 2.0.0 | MIT | [license](LICENSES/shebang-command@2.0.0/license) |
-| `shebang-regex` | 3.0.0 | MIT | [license](LICENSES/shebang-regex@3.0.0/license) |
-| `side-channel` | 1.1.1 | MIT | [LICENSE](LICENSES/side-channel@1.1.1/LICENSE) |
-| `side-channel-list` | 1.0.1 | MIT | [LICENSE](LICENSES/side-channel-list@1.0.1/LICENSE) |
-| `side-channel-map` | 1.0.1 | MIT | [LICENSE](LICENSES/side-channel-map@1.0.1/LICENSE) |
-| `side-channel-weakmap` | 1.0.2 | MIT | [LICENSE](LICENSES/side-channel-weakmap@1.0.2/LICENSE) |
-| `signal-exit` | 3.0.7 | ISC | [LICENSE.txt](LICENSES/signal-exit@3.0.7/LICENSE.txt) |
-| `standardwebhooks` | 1.1.1 | MIT | [MIT.txt](LICENSES/MIT.txt) |
-| `statuses` | 2.0.2 | MIT | [LICENSE](LICENSES/statuses@2.0.2/LICENSE) |
-| `tdigest` | 0.1.2 | MIT | [LICENSE](LICENSES/tdigest@0.1.2/LICENSE) |
-| `toidentifier` | 1.0.1 | MIT | [LICENSE](LICENSES/toidentifier@1.0.1/LICENSE) |
-| `ts-algebra` | 2.0.0 | MIT | [LICENSE](LICENSES/ts-algebra@2.0.0/LICENSE) |
-| `tslib` | 2.8.1 | 0BSD | [LICENSE.txt](LICENSES/tslib@2.8.1/LICENSE.txt) |
-| `type-is` | 2.1.0 | MIT | [LICENSE](LICENSES/type-is@2.1.0/LICENSE) |
-| `typebox` | 1.3.27 | MIT | [license](LICENSES/typebox@1.3.27/license) |
-| `undici` | 8.10.2 | MIT | [LICENSE](LICENSES/undici@8.10.2/LICENSE) |
-| `undici-types` | 8.9.0 | MIT | [LICENSE](LICENSES/undici-types@8.9.0/LICENSE) |
-| `unpipe` | 1.0.0 | MIT | [LICENSE](LICENSES/unpipe@1.0.0/LICENSE) |
-| `vary` | 1.1.2 | MIT | [LICENSE](LICENSES/vary@1.1.2/LICENSE) |
-| `web-streams-polyfill` | 3.3.3 | MIT | [LICENSE](LICENSES/web-streams-polyfill@3.3.3/LICENSE) |
-| `which` | 2.0.2 | ISC | [LICENSE](LICENSES/which@2.0.2/LICENSE) |
-| `wrappy` | 1.0.2 | ISC | [LICENSE](LICENSES/wrappy@1.0.2/LICENSE) |
-| `ws` | 8.22.0 | MIT | [LICENSE](LICENSES/ws@8.22.0/LICENSE) |
-| `yaml` | 2.9.0 | ISC | [LICENSE](LICENSES/yaml@2.9.0/LICENSE) |
-| `zod` | 4.6.7 | MIT | [LICENSE](LICENSES/zod@4.6.7/LICENSE) |
-| `zod-to-json-schema` | 3.25.2 | ISC | [LICENSE](LICENSES/zod-to-json-schema@3.25.2/LICENSE) |
+| Package | License | License texts |
+| --- | --- | --- |
+| `@anthropic-ai/sdk` | MIT | [LICENSE](LICENSES/@anthropic-ai+sdk/LICENSE) |
+| `@aws-sdk/client-bedrock-runtime` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+client-bedrock-runtime/LICENSE) |
+| `@aws-sdk/core` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+core/LICENSE) |
+| `@aws-sdk/credential-provider-env` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-env/LICENSE) |
+| `@aws-sdk/credential-provider-http` | Apache-2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
+| `@aws-sdk/credential-provider-ini` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-ini/LICENSE) |
+| `@aws-sdk/credential-provider-login` | Apache-2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
+| `@aws-sdk/credential-provider-node` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-node/LICENSE) |
+| `@aws-sdk/credential-provider-process` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-process/LICENSE) |
+| `@aws-sdk/credential-provider-sso` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-sso/LICENSE) |
+| `@aws-sdk/credential-provider-web-identity` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+credential-provider-web-identity/LICENSE) |
+| `@aws-sdk/eventstream-handler-node` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+eventstream-handler-node/LICENSE) |
+| `@aws-sdk/middleware-eventstream` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+middleware-eventstream/LICENSE) |
+| `@aws-sdk/middleware-websocket` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+middleware-websocket/LICENSE) |
+| `@aws-sdk/nested-clients` | Apache-2.0 | [Apache-2.0.txt](LICENSES/Apache-2.0.txt) |
+| `@aws-sdk/signature-v4-multi-region` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+signature-v4-multi-region/LICENSE) |
+| `@aws-sdk/token-providers` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+token-providers/LICENSE) |
+| `@aws-sdk/types` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+types/LICENSE) |
+| `@aws-sdk/xml-builder` | Apache-2.0 | [LICENSE](LICENSES/@aws-sdk+xml-builder/LICENSE) |
+| `@aws/lambda-invoke-store` | Apache-2.0 | [LICENSE](LICENSES/@aws+lambda-invoke-store/LICENSE) |
+| `@babel/runtime` | MIT | [LICENSE](LICENSES/@babel+runtime/LICENSE) |
+| `@earendil-works/pi-agent-core` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@earendil-works/pi-ai` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@earendil-works/pi-codemode` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@earendil-works/pi-coding-agent` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@earendil-works/pi-mcp` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@earendil-works/pi-telemetry` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@earendil-works/pi-tui` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `@google/genai` | Apache-2.0 | [LICENSE](LICENSES/@google+genai/LICENSE) |
+| `@hono/node-server` | MIT | [LICENSE](LICENSES/@hono+node-server/LICENSE) |
+| `@modelcontextprotocol/sdk` | MIT | [LICENSE](LICENSES/@modelcontextprotocol+sdk/LICENSE) |
+| `@opentelemetry/api` | Apache-2.0 | [LICENSE](LICENSES/@opentelemetry+api/LICENSE) |
+| `@protobufjs/aspromise` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+aspromise/LICENSE) |
+| `@protobufjs/base64` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+base64/LICENSE) |
+| `@protobufjs/codegen` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+codegen/LICENSE) |
+| `@protobufjs/eventemitter` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+eventemitter/LICENSE) |
+| `@protobufjs/fetch` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+fetch/LICENSE) |
+| `@protobufjs/float` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+float/LICENSE) |
+| `@protobufjs/path` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+path/LICENSE) |
+| `@protobufjs/pool` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+pool/LICENSE) |
+| `@protobufjs/utf8` | BSD-3-Clause | [LICENSE](LICENSES/@protobufjs+utf8/LICENSE) |
+| `@silvia-odwyer/photon-node` | Apache-2.0 | [LICENSE.md](LICENSES/@silvia-odwyer+photon-node/LICENSE.md) |
+| `@smithy/core` | Apache-2.0 | [LICENSE](LICENSES/@smithy+core/LICENSE) |
+| `@smithy/credential-provider-imds` | Apache-2.0 | [LICENSE](LICENSES/@smithy+credential-provider-imds/LICENSE) |
+| `@smithy/fetch-http-handler` | Apache-2.0 | [LICENSE](LICENSES/@smithy+fetch-http-handler/LICENSE) |
+| `@smithy/node-http-handler` | Apache-2.0 | [LICENSE](LICENSES/@smithy+node-http-handler/LICENSE) |
+| `@smithy/signature-v4` | Apache-2.0 | [LICENSE](LICENSES/@smithy+signature-v4/LICENSE) |
+| `@smithy/types` | Apache-2.0 | [LICENSE](LICENSES/@smithy+types/LICENSE) |
+| `@stablelib/base64` | MIT | [LICENSE](LICENSES/@stablelib+base64/LICENSE) |
+| `@types/node` | MIT | [LICENSE](LICENSES/@types+node/LICENSE) |
+| `@types/retry` | MIT | [LICENSE](LICENSES/@types+retry/LICENSE) |
+| `accepts` | MIT | [LICENSE](LICENSES/accepts/LICENSE) |
+| `agent-base` | MIT | [LICENSE](LICENSES/agent-base/LICENSE) |
+| `ajv` | MIT | [LICENSE](LICENSES/ajv/LICENSE) |
+| `ajv-formats` | MIT | [LICENSE](LICENSES/ajv-formats/LICENSE) |
+| `balanced-match` | MIT | [LICENSE.md](LICENSES/balanced-match/LICENSE.md) |
+| `base64-js` | MIT | [LICENSE](LICENSES/base64-js/LICENSE) |
+| `bignumber.js` | MIT | [LICENCE.md](LICENSES/bignumber.js/LICENCE.md) |
+| `bintrees` | MIT | [LICENSE](LICENSES/bintrees/LICENSE) |
+| `body-parser` | MIT | [LICENSE](LICENSES/body-parser/LICENSE) |
+| `bowser` | MIT | [LICENSE](LICENSES/bowser/LICENSE) |
+| `brace-expansion` | MIT | [LICENSE](LICENSES/brace-expansion/LICENSE) |
+| `buffer-equal-constant-time` | BSD-3-Clause | [LICENSE.txt](LICENSES/buffer-equal-constant-time/LICENSE.txt) |
+| `bytes` | MIT | [LICENSE](LICENSES/bytes/LICENSE) |
+| `call-bind-apply-helpers` | MIT | [LICENSE](LICENSES/call-bind-apply-helpers/LICENSE) |
+| `call-bound` | MIT | [LICENSE](LICENSES/call-bound/LICENSE) |
+| `chalk` | MIT | [license](LICENSES/chalk/license) |
+| `content-disposition` | MIT | [LICENSE](LICENSES/content-disposition/LICENSE) |
+| `content-type` | MIT | [LICENSE](LICENSES/content-type/LICENSE) |
+| `cookie` | MIT | [LICENSE](LICENSES/cookie/LICENSE) |
+| `cookie-signature` | MIT | [LICENSE](LICENSES/cookie-signature/LICENSE) |
+| `cors` | MIT | [LICENSE](LICENSES/cors/LICENSE) |
+| `cross-spawn` | MIT | [LICENSE](LICENSES/cross-spawn/LICENSE) |
+| `data-uri-to-buffer` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `debug` | MIT | [LICENSE](LICENSES/debug/LICENSE) |
+| `depd` | MIT | [LICENSE](LICENSES/depd/LICENSE) |
+| `diff` | BSD-3-Clause | [LICENSE](LICENSES/diff/LICENSE) |
+| `dunder-proto` | MIT | [LICENSE](LICENSES/dunder-proto/LICENSE) |
+| `ecdsa-sig-formatter` | Apache-2.0 | [LICENSE](LICENSES/ecdsa-sig-formatter/LICENSE) |
+| `ee-first` | MIT | [LICENSE](LICENSES/ee-first/LICENSE) |
+| `encodeurl` | MIT | [LICENSE](LICENSES/encodeurl/LICENSE) |
+| `es-define-property` | MIT | [LICENSE](LICENSES/es-define-property/LICENSE) |
+| `es-errors` | MIT | [LICENSE](LICENSES/es-errors/LICENSE) |
+| `es-object-atoms` | MIT | [LICENSE](LICENSES/es-object-atoms/LICENSE) |
+| `escape-html` | MIT | [LICENSE](LICENSES/escape-html/LICENSE) |
+| `etag` | MIT | [LICENSE](LICENSES/etag/LICENSE) |
+| `eventsource` | MIT | [LICENSE](LICENSES/eventsource/LICENSE) |
+| `eventsource-parser` | MIT | [LICENSE](LICENSES/eventsource-parser/LICENSE) |
+| `express` | MIT | [LICENSE](LICENSES/express/LICENSE) |
+| `express-rate-limit` | MIT | [license](LICENSES/express-rate-limit/license) |
+| `extend` | MIT | [LICENSE](LICENSES/extend/LICENSE) |
+| `fast-deep-equal` | MIT | [LICENSE](LICENSES/fast-deep-equal/LICENSE) |
+| `fast-sha256` | Unlicense | [LICENSE](LICENSES/fast-sha256/LICENSE) |
+| `fast-uri` | BSD-3-Clause | [LICENSE](LICENSES/fast-uri/LICENSE) |
+| `fetch-blob` | MIT | [LICENSE](LICENSES/fetch-blob/LICENSE) |
+| `finalhandler` | MIT | [LICENSE](LICENSES/finalhandler/LICENSE) |
+| `formdata-polyfill` | MIT | [LICENSE](LICENSES/formdata-polyfill/LICENSE) |
+| `forwarded` | MIT | [LICENSE](LICENSES/forwarded/LICENSE) |
+| `fresh` | MIT | [LICENSE](LICENSES/fresh/LICENSE) |
+| `function-bind` | MIT | [LICENSE](LICENSES/function-bind/LICENSE) |
+| `gaxios` | Apache-2.0 | [LICENSE](LICENSES/gaxios/LICENSE) |
+| `gcp-metadata` | Apache-2.0 | [LICENSE](LICENSES/gcp-metadata/LICENSE) |
+| `get-east-asian-width` | MIT | [license](LICENSES/get-east-asian-width/license) |
+| `get-intrinsic` | MIT | [LICENSE](LICENSES/get-intrinsic/LICENSE) |
+| `get-proto` | MIT | [LICENSE](LICENSES/get-proto/LICENSE) |
+| `google-auth-library` | Apache-2.0 | [LICENSE](LICENSES/google-auth-library/LICENSE) |
+| `google-logging-utils` | Apache-2.0 | [LICENSE](LICENSES/google-logging-utils/LICENSE) |
+| `gopd` | MIT | [LICENSE](LICENSES/gopd/LICENSE) |
+| `graceful-fs` | ISC | [LICENSE](LICENSES/graceful-fs/LICENSE) |
+| `grok-mermaid` | Apache-2.0 | [LICENSE](LICENSES/grok-mermaid/LICENSE) |
+| `has-symbols` | MIT | [LICENSE](LICENSES/has-symbols/LICENSE) |
+| `hasown` | MIT | [LICENSE](LICENSES/hasown/LICENSE) |
+| `highlight.js` | BSD-3-Clause | [LICENSE](LICENSES/highlight.js/LICENSE) |
+| `hono` | MIT | [LICENSE](LICENSES/hono/LICENSE) |
+| `hosted-git-info` | ISC | [LICENSE](LICENSES/hosted-git-info/LICENSE) |
+| `http-errors` | MIT | [LICENSE](LICENSES/http-errors/LICENSE) |
+| `http-proxy-agent` | MIT | [LICENSE](LICENSES/http-proxy-agent/LICENSE) |
+| `https-proxy-agent` | MIT | [LICENSE](LICENSES/https-proxy-agent/LICENSE) |
+| `iconv-lite` | MIT | [LICENSE](LICENSES/iconv-lite/LICENSE) |
+| `ignore` | MIT | [LICENSE-MIT](LICENSES/ignore/LICENSE-MIT) |
+| `inherits` | ISC | [LICENSE](LICENSES/inherits/LICENSE) |
+| `ip-address` | MIT | [LICENSE](LICENSES/ip-address/LICENSE) |
+| `ipaddr.js` | MIT | [LICENSE](LICENSES/ipaddr.js/LICENSE) |
+| `is-promise` | MIT | [LICENSE](LICENSES/is-promise/LICENSE) |
+| `isexe` | ISC | [LICENSE](LICENSES/isexe/LICENSE) |
+| `jiti` | MIT | [LICENSE](LICENSES/jiti/LICENSE) |
+| `jose` | MIT | [LICENSE.md](LICENSES/jose/LICENSE.md) |
+| `json-bigint` | MIT | [LICENSE](LICENSES/json-bigint/LICENSE) |
+| `json-schema-to-ts` | MIT | [LICENSE](LICENSES/json-schema-to-ts/LICENSE) |
+| `json-schema-traverse` | MIT | [LICENSE](LICENSES/json-schema-traverse/LICENSE) |
+| `json-schema-typed` | BSD-2-Clause | [LICENSE.md](LICENSES/json-schema-typed/LICENSE.md) |
+| `jwa` | MIT | [LICENSE](LICENSES/jwa/LICENSE) |
+| `jws` | MIT | [LICENSE](LICENSES/jws/LICENSE) |
+| `long` | Apache-2.0 | [LICENSE](LICENSES/long/LICENSE) |
+| `lru-cache` | BlueOak-1.0.0 | [LICENSE.md](LICENSES/lru-cache/LICENSE.md) |
+| `marked` | MIT | [LICENSE](LICENSES/marked@18.0.11/LICENSE) |
+| `math-intrinsics` | MIT | [LICENSE](LICENSES/math-intrinsics/LICENSE) |
+| `media-typer` | MIT | [LICENSE](LICENSES/media-typer/LICENSE) |
+| `merge-descriptors` | MIT | [license](LICENSES/merge-descriptors/license) |
+| `mime-db` | MIT | [LICENSE](LICENSES/mime-db/LICENSE) |
+| `mime-types` | MIT | [LICENSE](LICENSES/mime-types/LICENSE) |
+| `minimatch` | BlueOak-1.0.0 | [LICENSE.md](LICENSES/minimatch/LICENSE.md) |
+| `ms` | MIT | [license.md](LICENSES/ms/license.md) |
+| `negotiator` | MIT | [LICENSE](LICENSES/negotiator/LICENSE) |
+| `node-domexception` | MIT | [LICENSE](LICENSES/node-domexception/LICENSE) |
+| `node-fetch` | MIT | [LICENSE.md](LICENSES/node-fetch/LICENSE.md) |
+| `object-assign` | MIT | [license](LICENSES/object-assign/license) |
+| `object-inspect` | MIT | [LICENSE](LICENSES/object-inspect/LICENSE) |
+| `on-finished` | MIT | [LICENSE](LICENSES/on-finished/LICENSE) |
+| `once` | ISC | [LICENSE](LICENSES/once/LICENSE) |
+| `openai` | Apache-2.0 | [LICENSE](LICENSES/openai/LICENSE) |
+| `p-retry` | MIT | [license](LICENSES/p-retry/license) |
+| `parseurl` | MIT | [LICENSE](LICENSES/parseurl/LICENSE) |
+| `partial-json` | MIT | [LICENSE](LICENSES/partial-json/LICENSE) |
+| `path-key` | MIT | [license](LICENSES/path-key/license) |
+| `path-to-regexp` | MIT | [LICENSE](LICENSES/path-to-regexp/LICENSE) |
+| `pi-auto-compact` | MIT | [LICENSE](LICENSES/pi-auto-compact/LICENSE) |
+| `pkce-challenge` | MIT | [LICENSE](LICENSES/pkce-challenge/LICENSE) |
+| `prom-client` | Apache-2.0 | [LICENSE](LICENSES/prom-client/LICENSE) |
+| `proper-lockfile` | MIT | [LICENSE](LICENSES/proper-lockfile/LICENSE) |
+| `protobufjs` | BSD-3-Clause | [LICENSE](LICENSES/protobufjs/LICENSE) |
+| `proxy-addr` | MIT | [LICENSE](LICENSES/proxy-addr/LICENSE) |
+| `proxy-agent-negotiate` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `qs` | BSD-3-Clause | [LICENSE.md](LICENSES/qs/LICENSE.md) |
+| `quickjs-wasi` | MIT | [LICENSE](LICENSES/quickjs-wasi/LICENSE) |
+| `range-parser` | MIT | [LICENSE](LICENSES/range-parser/LICENSE) |
+| `raw-body` | MIT | [LICENSE](LICENSES/raw-body/LICENSE) |
+| `require-from-string` | MIT | [license](LICENSES/require-from-string/license) |
+| `retry` | MIT | [License](LICENSES/retry/License) |
+| `router` | MIT | [LICENSE](LICENSES/router/LICENSE) |
+| `safe-buffer` | MIT | [LICENSE](LICENSES/safe-buffer/LICENSE) |
+| `safer-buffer` | MIT | [LICENSE](LICENSES/safer-buffer/LICENSE) |
+| `semver` | ISC | [LICENSE](LICENSES/semver/LICENSE) |
+| `send` | MIT | [LICENSE](LICENSES/send/LICENSE) |
+| `serve-static` | MIT | [LICENSE](LICENSES/serve-static/LICENSE) |
+| `setprototypeof` | ISC | [LICENSE](LICENSES/setprototypeof/LICENSE) |
+| `shebang-command` | MIT | [license](LICENSES/shebang-command/license) |
+| `shebang-regex` | MIT | [license](LICENSES/shebang-regex/license) |
+| `side-channel` | MIT | [LICENSE](LICENSES/side-channel/LICENSE) |
+| `side-channel-list` | MIT | [LICENSE](LICENSES/side-channel-list/LICENSE) |
+| `side-channel-map` | MIT | [LICENSE](LICENSES/side-channel-map/LICENSE) |
+| `side-channel-weakmap` | MIT | [LICENSE](LICENSES/side-channel-weakmap/LICENSE) |
+| `signal-exit` | ISC | [LICENSE.txt](LICENSES/signal-exit/LICENSE.txt) |
+| `standardwebhooks` | MIT | [MIT.txt](LICENSES/MIT.txt) |
+| `statuses` | MIT | [LICENSE](LICENSES/statuses/LICENSE) |
+| `tdigest` | MIT | [LICENSE](LICENSES/tdigest/LICENSE) |
+| `toidentifier` | MIT | [LICENSE](LICENSES/toidentifier/LICENSE) |
+| `ts-algebra` | MIT | [LICENSE](LICENSES/ts-algebra/LICENSE) |
+| `tslib` | 0BSD | [LICENSE.txt](LICENSES/tslib/LICENSE.txt) |
+| `type-is` | MIT | [LICENSE](LICENSES/type-is/LICENSE) |
+| `typebox` | MIT | [license](LICENSES/typebox/license) |
+| `undici` | MIT | [LICENSE](LICENSES/undici/LICENSE) |
+| `undici-types` | MIT | [LICENSE](LICENSES/undici-types/LICENSE) |
+| `unpipe` | MIT | [LICENSE](LICENSES/unpipe/LICENSE) |
+| `vary` | MIT | [LICENSE](LICENSES/vary/LICENSE) |
+| `web-streams-polyfill` | MIT | [LICENSE](LICENSES/web-streams-polyfill/LICENSE) |
+| `which` | ISC | [LICENSE](LICENSES/which/LICENSE) |
+| `wrappy` | ISC | [LICENSE](LICENSES/wrappy/LICENSE) |
+| `ws` | MIT | [LICENSE](LICENSES/ws/LICENSE) |
+| `yaml` | ISC | [LICENSE](LICENSES/yaml/LICENSE) |
+| `zod` | MIT | [LICENSE](LICENSES/zod/LICENSE) |
+| `zod-to-json-schema` | ISC | [LICENSE](LICENSES/zod-to-json-schema/LICENSE) |
 
 ## Go modules (services, operators, shared)
 
 192 packages.
 
-| Package | Version | License | License texts |
-| --- | --- | --- | --- |
-| `cel.dev/expr` | v0.25.2 | Apache-2.0 | [LICENSE](LICENSES/cel.dev+expr@v0.25.2/LICENSE) |
-| `dario.cat/mergo` | v1.0.2 | BSD-3-Clause | [LICENSE](LICENSES/dario.cat+mergo@v1.0.2/LICENSE) |
-| `github.com/antlr4-go/antlr/v4` | v4.13.1 | BSD-2-Clause | [LICENSE](LICENSES/github.com+antlr4-go+antlr+v4@v4.13.1/LICENSE) |
-| `github.com/asaskevich/govalidator` | v0.0.0-20230301143203-a9d515a09cc2 | MIT | [LICENSE](LICENSES/github.com+asaskevich+govalidator@v0.0.0-20230301143203-a9d515a09cc2/LICENSE) |
-| `github.com/beorn7/perks` | v1.0.1 | MIT | [LICENSE](LICENSES/github.com+beorn7+perks@v1.0.1/LICENSE) |
-| `github.com/blang/semver` | v3.5.1+incompatible | MIT | [LICENSE](LICENSES/github.com+blang+semver@v3.5.1+incompatible/LICENSE) |
-| `github.com/blang/semver/v4` | v4.0.0 | MIT | [LICENSE](LICENSES/github.com+blang+semver+v4@v4.0.0/LICENSE) |
-| `github.com/cenkalti/backoff/v4` | v4.3.0 | MIT | [LICENSE](LICENSES/github.com+cenkalti+backoff+v4@v4.3.0/LICENSE) |
-| `github.com/cenkalti/backoff/v5` | v5.0.3 | MIT | [LICENSE](LICENSES/github.com+cenkalti+backoff+v5@v5.0.3/LICENSE) |
-| `github.com/cespare/xxhash/v2` | v2.3.0 | MIT | [LICENSE.txt](LICENSES/github.com+cespare+xxhash+v2@v2.3.0/LICENSE.txt) |
-| `github.com/containerd/errdefs` | v1.0.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+errdefs@v1.0.0/LICENSE) |
-| `github.com/containerd/errdefs/pkg` | v0.3.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+errdefs+pkg@v0.3.0/LICENSE) |
-| `github.com/containerd/log` | v0.1.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+log@v0.1.0/LICENSE) |
-| `github.com/containerd/platforms` | v0.2.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+platforms@v0.2.1/LICENSE) |
-| `github.com/coreos/go-oidc/v3` | v3.18.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+coreos+go-oidc+v3@v3.18.0/LICENSE), [NOTICE](LICENSES/github.com+coreos+go-oidc+v3@v3.18.0/NOTICE) |
-| `github.com/cpuguy83/dockercfg` | v0.3.2 | MIT | [LICENSE](LICENSES/github.com+cpuguy83+dockercfg@v0.3.2/LICENSE) |
-| `github.com/cyberphone/json-canonicalization` | v0.0.0-20241213102144-19d51d7fe467 | Apache-2.0 | [LICENSE](LICENSES/github.com+cyberphone+json-canonicalization@v0.0.0-20241213102144-19d51d7fe467/LICENSE) |
-| `github.com/davecgh/go-spew` | v1.1.2-0.20180830191138-d8f796af33cc | ISC | [LICENSE](LICENSES/github.com+davecgh+go-spew@v1.1.2-0.20180830191138-d8f796af33cc/LICENSE) |
-| `github.com/digitorus/pkcs7` | v0.0.0-20230818184609-3a137a874352 | MIT | [LICENSE](LICENSES/github.com+digitorus+pkcs7@v0.0.0-20230818184609-3a137a874352/LICENSE) |
-| `github.com/digitorus/timestamp` | v0.0.0-20231217203849-220c5c2851b7 | BSD-2-Clause | [LICENSE](LICENSES/github.com+digitorus+timestamp@v0.0.0-20231217203849-220c5c2851b7/LICENSE) |
-| `github.com/distribution/reference` | v0.6.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+distribution+reference@v0.6.0/LICENSE) |
-| `github.com/docker/cli` | v29.8.2+incompatible | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+cli@v29.8.2+incompatible/LICENSE), [NOTICE](LICENSES/github.com+docker+cli@v29.8.2+incompatible/NOTICE) |
-| `github.com/docker/docker-credential-helpers` | v0.9.5 | MIT | [LICENSE](LICENSES/github.com+docker+docker-credential-helpers@v0.9.5/LICENSE) |
-| `github.com/docker/go-connections` | v0.7.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+go-connections@v0.7.0/LICENSE) |
-| `github.com/docker/go-units` | v0.5.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+go-units@v0.5.0/LICENSE) |
-| `github.com/dustin/go-humanize` | v1.0.1 | MIT | [LICENSE](LICENSES/github.com+dustin+go-humanize@v1.0.1/LICENSE) |
-| `github.com/emicklei/go-restful/v3` | v3.13.0 | MIT | [LICENSE](LICENSES/github.com+emicklei+go-restful+v3@v3.13.0/LICENSE) |
-| `github.com/evanphx/json-patch/v5` | v5.9.11 | BSD-3-Clause | [LICENSE](LICENSES/github.com+evanphx+json-patch+v5@v5.9.11/LICENSE) |
-| `github.com/felixge/httpsnoop` | v1.0.4 | MIT | [LICENSE.txt](LICENSES/github.com+felixge+httpsnoop@v1.0.4/LICENSE.txt) |
-| `github.com/fsnotify/fsnotify` | v1.10.1 | BSD-3-Clause | [LICENSE](LICENSES/github.com+fsnotify+fsnotify@v1.10.1/LICENSE) |
-| `github.com/fxamacker/cbor/v2` | v2.9.1 | MIT | [LICENSE](LICENSES/github.com+fxamacker+cbor+v2@v2.9.1/LICENSE) |
-| `github.com/go-chi/chi/v5` | v5.3.0 | MIT | [LICENSE](LICENSES/github.com+go-chi+chi+v5@v5.3.0/LICENSE) |
-| `github.com/go-jose/go-jose/v4` | v4.1.4 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-jose+go-jose+v4@v4.1.4/LICENSE) |
-| `github.com/go-logr/logr` | v1.4.4 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-logr+logr@v1.4.4/LICENSE) |
-| `github.com/go-logr/stdr` | v1.2.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-logr+stdr@v1.2.2/LICENSE) |
-| `github.com/go-logr/zapr` | v1.3.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-logr+zapr@v1.3.0/LICENSE) |
-| `github.com/go-openapi/analysis` | v0.25.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+analysis@v0.25.2/LICENSE) |
-| `github.com/go-openapi/errors` | v0.22.8 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+errors@v0.22.8/LICENSE) |
-| `github.com/go-openapi/jsonpointer` | v1.0.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+jsonpointer@v1.0.0/LICENSE), [NOTICE](LICENSES/github.com+go-openapi+jsonpointer@v1.0.0/NOTICE) |
-| `github.com/go-openapi/jsonreference` | v1.0.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+jsonreference@v1.0.0/LICENSE), [NOTICE](LICENSES/github.com+go-openapi+jsonreference@v1.0.0/NOTICE) |
-| `github.com/go-openapi/loads` | v0.24.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+loads@v0.24.0/LICENSE) |
-| `github.com/go-openapi/runtime` | v0.32.4 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+runtime@v0.32.4/LICENSE), [NOTICE](LICENSES/github.com+go-openapi+runtime@v0.32.4/NOTICE) |
-| `github.com/go-openapi/runtime/server-middleware` | v0.30.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+runtime+server-middleware@v0.30.0/LICENSE) |
-| `github.com/go-openapi/spec` | v0.22.6 | Apache-2.0 + Unknown | [LICENSE](LICENSES/github.com+go-openapi+spec@v0.22.6/LICENSE), [license.go](LICENSES/github.com+go-openapi+spec@v0.22.6/license.go) |
-| `github.com/go-openapi/strfmt` | v0.26.4 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+strfmt@v0.26.4/LICENSE) |
-| `github.com/go-openapi/swag` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/cmdutils` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+cmdutils@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/conv` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+conv@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/fileutils` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+fileutils@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/jsonname` | v0.26.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+jsonname@v0.26.1/LICENSE) |
-| `github.com/go-openapi/swag/jsonutils` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+jsonutils@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/loading` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+loading@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/mangling` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+mangling@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/netutils` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+netutils@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/pools` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+pools@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/stringutils` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+stringutils@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/typeutils` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+typeutils@v0.27.1/LICENSE) |
-| `github.com/go-openapi/swag/yamlutils` | v0.27.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+yamlutils@v0.27.1/LICENSE) |
-| `github.com/go-openapi/validate` | v0.26.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+validate@v0.26.0/LICENSE) |
-| `github.com/go-viper/mapstructure/v2` | v2.5.0 | MIT | [LICENSE](LICENSES/github.com+go-viper+mapstructure+v2@v2.5.0/LICENSE) |
-| `github.com/golang-jwt/jwt/v5` | v5.3.1 | MIT | [LICENSE](LICENSES/github.com+golang-jwt+jwt+v5@v5.3.1/LICENSE) |
-| `github.com/golang-migrate/migrate/v4` | v4.19.1 | MIT | [LICENSE](LICENSES/github.com+golang-migrate+migrate+v4@v4.19.1/LICENSE) |
-| `github.com/golang/snappy` | v0.0.4 | BSD-3-Clause | [LICENSE](LICENSES/github.com+golang+snappy@v0.0.4/LICENSE) |
-| `github.com/google/cel-go` | v0.29.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+cel-go@v0.29.2/LICENSE) |
-| `github.com/google/certificate-transparency-go` | v1.3.3 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+certificate-transparency-go@v1.3.3/LICENSE) |
-| `github.com/google/gnostic-models` | v0.7.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+gnostic-models@v0.7.0/LICENSE) |
-| `github.com/google/go-containerregistry` | v0.21.7 | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry@v0.21.7/LICENSE) |
-| `github.com/google/go-containerregistry/pkg/authn/kubernetes` | v0.0.0-20250225234217-098045d5e61f | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry+pkg+authn+kubernetes@v0.0.0-20250225234217-098045d5e61f/LICENSE) |
-| `github.com/google/jsonschema-go` | v0.4.2 | MIT | [LICENSE](LICENSES/github.com+google+jsonschema-go@v0.4.2/LICENSE) |
-| `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | [LICENSE](LICENSES/github.com+google+uuid@v1.6.0/LICENSE) |
-| `github.com/gorilla/websocket` | v1.5.4-0.20250319132907-e064f32e3674 | BSD-2-Clause | [LICENSE](LICENSES/github.com+gorilla+websocket@v1.5.4-0.20250319132907-e064f32e3674/LICENSE) |
-| `github.com/grpc-ecosystem/grpc-gateway/v2` | v2.29.0 | BSD-3-Clause | [LICENSE](LICENSES/github.com+grpc-ecosystem+grpc-gateway+v2@v2.29.0/LICENSE) |
-| `github.com/hashicorp/go-cleanhttp` | v0.5.2 | MPL-2.0 | [LICENSE](LICENSES/github.com+hashicorp+go-cleanhttp@v0.5.2/LICENSE) |
-| `github.com/hashicorp/go-retryablehttp` | v0.7.8 | MPL-2.0 | [LICENSE](LICENSES/github.com+hashicorp+go-retryablehttp@v0.7.8/LICENSE) |
-| `github.com/in-toto/attestation` | v1.2.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+in-toto+attestation@v1.2.0/LICENSE) |
-| `github.com/in-toto/in-toto-golang` | v0.11.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+in-toto+in-toto-golang@v0.11.0/LICENSE) |
-| `github.com/jackc/pgerrcode` | v0.0.0-20220416144525-469b46aa5efa | MIT | [LICENSE](LICENSES/github.com+jackc+pgerrcode@v0.0.0-20220416144525-469b46aa5efa/LICENSE) |
-| `github.com/jackc/pgpassfile` | v1.0.0 | MIT | [LICENSE](LICENSES/github.com+jackc+pgpassfile@v1.0.0/LICENSE) |
-| `github.com/jackc/pgservicefile` | v0.0.0-20240606120523-5a60cdf6a761 | MIT | [LICENSE](LICENSES/github.com+jackc+pgservicefile@v0.0.0-20240606120523-5a60cdf6a761/LICENSE) |
-| `github.com/jackc/pgx/v5` | v5.11.0 | MIT | [LICENSE](LICENSES/github.com+jackc+pgx+v5@v5.11.0/LICENSE) |
-| `github.com/jackc/puddle/v2` | v2.2.2 | MIT | [LICENSE](LICENSES/github.com+jackc+puddle+v2@v2.2.2/LICENSE) |
-| `github.com/jedisct1/go-minisign` | v0.0.0-20230811132847-661be99b8267 | MIT | [LICENSE](LICENSES/github.com+jedisct1+go-minisign@v0.0.0-20230811132847-661be99b8267/LICENSE) |
-| `github.com/json-iterator/go` | v1.1.12 | MIT | [LICENSE](LICENSES/github.com+json-iterator+go@v1.1.12/LICENSE) |
-| `github.com/klauspost/compress` | v1.20.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+klauspost+compress@v1.20.1/LICENSE) |
-| `github.com/letsencrypt/boulder` | v0.20260309.0 | MPL-2.0 | [LICENSE.txt](LICENSES/github.com+letsencrypt+boulder@v0.20260309.0/LICENSE.txt) |
-| `github.com/magiconair/properties` | v1.8.10 | BSD-2-Clause | [LICENSE.md](LICENSES/github.com+magiconair+properties@v1.8.10/LICENSE.md) |
-| `github.com/mark3labs/mcp-go` | v1.9.0 | MIT | [LICENSE](LICENSES/github.com+mark3labs+mcp-go@v1.9.0/LICENSE) |
-| `github.com/Masterminds/semver/v3` | v3.4.0 | MIT | [LICENSE.txt](LICENSES/github.com+Masterminds+semver+v3@v3.4.0/LICENSE.txt) |
-| `github.com/MicahParks/jwkset` | v0.11.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+jwkset@v0.11.0/LICENSE) |
-| `github.com/MicahParks/keyfunc/v3` | v3.8.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+keyfunc+v3@v3.8.0/LICENSE) |
-| `github.com/moby/docker-image-spec` | v1.3.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+docker-image-spec@v1.3.1/LICENSE) |
-| `github.com/moby/go-archive` | v0.3.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+go-archive@v0.3.0/LICENSE) |
-| `github.com/moby/moby/api` | v1.54.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+moby+api@v1.54.2/LICENSE) |
-| `github.com/moby/moby/client` | v0.4.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+moby+client@v0.4.1/LICENSE) |
-| `github.com/moby/patternmatcher` | v0.6.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+patternmatcher@v0.6.1/LICENSE), [NOTICE](LICENSES/github.com+moby+patternmatcher@v0.6.1/NOTICE) |
-| `github.com/moby/sys/sequential` | v0.7.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+sys+sequential@v0.7.0/LICENSE) |
-| `github.com/moby/sys/user` | v0.4.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+sys+user@v0.4.1/LICENSE) |
-| `github.com/moby/sys/userns` | v0.1.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+sys+userns@v0.1.0/LICENSE) |
-| `github.com/moby/term` | v0.5.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+term@v0.5.2/LICENSE) |
-| `github.com/modern-go/concurrent` | v0.0.0-20180306012644-bacd9c7ef1dd | Apache-2.0 | [LICENSE](LICENSES/github.com+modern-go+concurrent@v0.0.0-20180306012644-bacd9c7ef1dd/LICENSE) |
-| `github.com/modern-go/reflect2` | v1.0.3-0.20250322232337-35a7c28c31ee | Apache-2.0 | [LICENSE](LICENSES/github.com+modern-go+reflect2@v1.0.3-0.20250322232337-35a7c28c31ee/LICENSE) |
-| `github.com/munnerz/goautoneg` | v0.0.0-20191010083416-a7dc8b61c822 | BSD-3-Clause | [LICENSE](LICENSES/github.com+munnerz+goautoneg@v0.0.0-20191010083416-a7dc8b61c822/LICENSE) |
-| `github.com/nozzle/throttler` | v0.0.0-20180817012639-2ea982251481 | Apache-2.0 | [LICENSE](LICENSES/github.com+nozzle+throttler@v0.0.0-20180817012639-2ea982251481/LICENSE) |
-| `github.com/oklog/ulid/v2` | v2.1.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+oklog+ulid+v2@v2.1.2/LICENSE) |
-| `github.com/onsi/ginkgo/v2` | v2.33.1 | MIT | [LICENSE](LICENSES/github.com+onsi+ginkgo+v2@v2.33.1/LICENSE) |
-| `github.com/opencontainers/go-digest` | v1.0.0 | Apache-2.0 + Unknown | [LICENSE](LICENSES/github.com+opencontainers+go-digest@v1.0.0/LICENSE), [LICENSE.docs](LICENSES/github.com+opencontainers+go-digest@v1.0.0/LICENSE.docs) |
-| `github.com/opencontainers/image-spec` | v1.1.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+opencontainers+image-spec@v1.1.1/LICENSE) |
-| `github.com/pkg/browser` | v0.0.0-20240102092130-5ac0b6a4141c | BSD-2-Clause | [LICENSE](LICENSES/github.com+pkg+browser@v0.0.0-20240102092130-5ac0b6a4141c/LICENSE) |
-| `github.com/pkg/errors` | v0.9.1 | BSD-2-Clause | [LICENSE](LICENSES/github.com+pkg+errors@v0.9.1/LICENSE) |
-| `github.com/pmezard/go-difflib` | v1.0.1-0.20181226105442-5d4384ee4fb2 | BSD-2-Clause | [LICENSE](LICENSES/github.com+pmezard+go-difflib@v1.0.1-0.20181226105442-5d4384ee4fb2/LICENSE) |
-| `github.com/prometheus/client_golang` | v1.25.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+client_golang@v1.25.0/LICENSE), [NOTICE](LICENSES/github.com+prometheus+client_golang@v1.25.0/NOTICE) |
-| `github.com/prometheus/client_model` | v0.6.3 | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+client_model@v0.6.3/LICENSE), [NOTICE](LICENSES/github.com+prometheus+client_model@v0.6.3/NOTICE) |
-| `github.com/prometheus/common` | v0.72.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+common@v0.72.0/LICENSE), [NOTICE](LICENSES/github.com+prometheus+common@v0.72.0/NOTICE) |
-| `github.com/prometheus/procfs` | v0.22.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+procfs@v0.22.0/LICENSE), [NOTICE](LICENSES/github.com+prometheus+procfs@v0.22.0/NOTICE) |
-| `github.com/santhosh-tekuri/jsonschema/v6` | v6.0.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+santhosh-tekuri+jsonschema+v6@v6.0.2/LICENSE) |
-| `github.com/sassoftware/relic` | v7.2.1+incompatible | Apache-2.0 | [LICENSE](LICENSES/github.com+sassoftware+relic@v7.2.1+incompatible/LICENSE) |
-| `github.com/secure-systems-lab/go-securesystemslib` | v0.11.0 | MIT | [LICENSE](LICENSES/github.com+secure-systems-lab+go-securesystemslib@v0.11.0/LICENSE) |
-| `github.com/shibumi/go-pathspec` | v1.3.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+shibumi+go-pathspec@v1.3.0/LICENSE) |
-| `github.com/shirou/gopsutil/v4` | v4.26.3 | BSD-3-Clause | [LICENSE](LICENSES/github.com+shirou+gopsutil+v4@v4.26.3/LICENSE) |
-| `github.com/sigstore/cosign/v3` | v3.1.3 | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+cosign+v3@v3.1.3/LICENSE) |
-| `github.com/sigstore/protobuf-specs` | v0.5.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+protobuf-specs@v0.5.1/LICENSE) |
-| `github.com/sigstore/rekor` | v1.5.3 | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+rekor@v1.5.3/LICENSE) |
-| `github.com/sigstore/rekor-tiles/v2` | v2.3.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+rekor-tiles+v2@v2.3.0/LICENSE) |
-| `github.com/sigstore/sigstore` | v1.10.8 | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+sigstore@v1.10.8/LICENSE) |
-| `github.com/sigstore/sigstore-go` | v1.2.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+sigstore-go@v1.2.2/LICENSE) |
-| `github.com/sigstore/timestamp-authority/v2` | v2.1.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+timestamp-authority+v2@v2.1.2/LICENSE) |
-| `github.com/sirupsen/logrus` | v1.9.4 | MIT | [LICENSE](LICENSES/github.com+sirupsen+logrus@v1.9.4/LICENSE) |
-| `github.com/spf13/cast` | v1.10.0 | MIT | [LICENSE](LICENSES/github.com+spf13+cast@v1.10.0/LICENSE) |
-| `github.com/spf13/cobra` | v1.10.2 | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+spf13+cobra@v1.10.2/LICENSE.txt) |
-| `github.com/spf13/pflag` | v1.0.10 | BSD-3-Clause | [LICENSE](LICENSES/github.com+spf13+pflag@v1.0.10/LICENSE) |
-| `github.com/stretchr/testify` | v1.12.1 | MIT | [LICENSE](LICENSES/github.com+stretchr+testify@v1.12.1/LICENSE) |
-| `github.com/syndtr/goleveldb` | v1.0.1-0.20220721030215-126854af5e6d | BSD-2-Clause | [LICENSE](LICENSES/github.com+syndtr+goleveldb@v1.0.1-0.20220721030215-126854af5e6d/LICENSE) |
-| `github.com/testcontainers/testcontainers-go` | v0.42.0 | MIT | [LICENSE](LICENSES/github.com+testcontainers+testcontainers-go@v0.42.0/LICENSE) |
-| `github.com/testcontainers/testcontainers-go/modules/postgres` | v0.42.0 | MIT | [LICENSE](LICENSES/github.com+testcontainers+testcontainers-go+modules+postgres@v0.42.0/LICENSE) |
-| `github.com/theupdateframework/go-tuf` | v0.7.0 | BSD-3-Clause | [LICENSE](LICENSES/github.com+theupdateframework+go-tuf@v0.7.0/LICENSE) |
-| `github.com/theupdateframework/go-tuf/v2` | v2.4.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+theupdateframework+go-tuf+v2@v2.4.2/LICENSE), [NOTICE](LICENSES/github.com+theupdateframework+go-tuf+v2@v2.4.2/NOTICE) |
-| `github.com/titanous/rocacheck` | v0.0.0-20171023193734-afe73141d399 | MIT | [LICENSE](LICENSES/github.com+titanous+rocacheck@v0.0.0-20171023193734-afe73141d399/LICENSE) |
-| `github.com/tklauser/go-sysconf` | v0.3.16 | BSD-3-Clause | [LICENSE](LICENSES/github.com+tklauser+go-sysconf@v0.3.16/LICENSE) |
-| `github.com/tklauser/numcpus` | v0.11.0 | Apache-2.0 | [LICENSE](LICENSES/github.com+tklauser+numcpus@v0.11.0/LICENSE) |
-| `github.com/transparency-dev/formats` | v0.1.1 | Apache-2.0 | [LICENSE](LICENSES/github.com+transparency-dev+formats@v0.1.1/LICENSE) |
-| `github.com/transparency-dev/merkle` | v0.0.2 | Apache-2.0 | [LICENSE](LICENSES/github.com+transparency-dev+merkle@v0.0.2/LICENSE) |
-| `github.com/x448/float16` | v0.8.4 | MIT | [LICENSE](LICENSES/github.com+x448+float16@v0.8.4/LICENSE) |
-| `github.com/yosida95/uritemplate/v3` | v3.0.2 | BSD-3-Clause | [LICENSE](LICENSES/github.com+yosida95+uritemplate+v3@v3.0.2/LICENSE) |
-| `github.com/youmark/pkcs8` | v0.0.0-20240726163527-a2c0da244d78 | MIT | [LICENSE](LICENSES/github.com+youmark+pkcs8@v0.0.0-20240726163527-a2c0da244d78/LICENSE) |
-| `go.opentelemetry.io/auto/sdk` | v1.2.1 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+auto+sdk@v1.2.1/LICENSE) |
-| `go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp` | v0.69.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+contrib+instrumentation+net+http+otelhttp@v0.69.0/LICENSE) |
-| `go.opentelemetry.io/otel` | v1.45.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel@v1.45.0/LICENSE) |
-| `go.opentelemetry.io/otel/exporters/otlp/otlptrace` | v1.45.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+exporters+otlp+otlptrace@v1.45.0/LICENSE) |
-| `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc` | v1.45.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+exporters+otlp+otlptrace+otlptracegrpc@v1.45.0/LICENSE) |
-| `go.opentelemetry.io/otel/metric` | v1.45.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+metric@v1.45.0/LICENSE) |
-| `go.opentelemetry.io/otel/sdk` | v1.45.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+sdk@v1.45.0/LICENSE) |
-| `go.opentelemetry.io/otel/trace` | v1.45.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+trace@v1.45.0/LICENSE) |
-| `go.opentelemetry.io/proto/otlp` | v1.11.0 | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+proto+otlp@v1.11.0/LICENSE) |
-| `go.uber.org/multierr` | v1.11.0 | MIT | [LICENSE.txt](LICENSES/go.uber.org+multierr@v1.11.0/LICENSE.txt) |
-| `go.uber.org/zap` | v1.28.0 | MIT | [LICENSE](LICENSES/go.uber.org+zap@v1.28.0/LICENSE) |
-| `go.yaml.in/yaml/v2` | v2.4.4 | Apache-2.0 + MIT | [LICENSE](LICENSES/go.yaml.in+yaml+v2@v2.4.4/LICENSE), [LICENSE.libyaml](LICENSES/go.yaml.in+yaml+v2@v2.4.4/LICENSE.libyaml), [NOTICE](LICENSES/go.yaml.in+yaml+v2@v2.4.4/NOTICE) |
-| `go.yaml.in/yaml/v3` | v3.0.5 | Apache-2.0 | [LICENSE](LICENSES/go.yaml.in+yaml+v3@v3.0.5/LICENSE), [NOTICE](LICENSES/go.yaml.in+yaml+v3@v3.0.5/NOTICE) |
-| `golang.org/x/crypto` | v0.57.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+crypto@v0.57.0/LICENSE) |
-| `golang.org/x/exp` | v0.0.0-20260410095643-746e56fc9e2f | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+exp@v0.0.0-20260410095643-746e56fc9e2f/LICENSE) |
-| `golang.org/x/mod` | v0.41.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+mod@v0.41.0/LICENSE) |
-| `golang.org/x/net` | v0.59.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+net@v0.59.0/LICENSE) |
-| `golang.org/x/oauth2` | v0.37.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+oauth2@v0.37.0/LICENSE) |
-| `golang.org/x/sync` | v0.23.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+sync@v0.23.0/LICENSE) |
-| `golang.org/x/sys` | v0.48.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+sys@v0.48.0/LICENSE) |
-| `golang.org/x/term` | v0.46.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+term@v0.46.0/LICENSE) |
-| `golang.org/x/text` | v0.42.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+text@v0.42.0/LICENSE) |
-| `golang.org/x/time` | v0.15.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+time@v0.15.0/LICENSE) |
-| `golang.org/x/tools` | v0.49.0 | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+tools@v0.49.0/LICENSE) |
-| `gomodules.xyz/jsonpatch/v2` | v2.4.0 | Apache-2.0 | [LICENSE](LICENSES/gomodules.xyz+jsonpatch+v2@v2.4.0/LICENSE) |
-| `google.golang.org/genproto/googleapis/api` | v0.0.0-20260803160001-6ac0973c030d | Apache-2.0 | [LICENSE](LICENSES/google.golang.org+genproto+googleapis+api@v0.0.0-20260803160001-6ac0973c030d/LICENSE) |
-| `google.golang.org/genproto/googleapis/rpc` | v0.0.0-20260803160001-6ac0973c030d | Apache-2.0 | [LICENSE](LICENSES/google.golang.org+genproto+googleapis+rpc@v0.0.0-20260803160001-6ac0973c030d/LICENSE) |
-| `google.golang.org/grpc` | v1.83.2 | Apache-2.0 | [LICENSE](LICENSES/google.golang.org+grpc@v1.83.2/LICENSE), [NOTICE.txt](LICENSES/google.golang.org+grpc@v1.83.2/NOTICE.txt) |
-| `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | [LICENSE](LICENSES/google.golang.org+protobuf@v1.36.12/LICENSE) |
-| `gopkg.in/evanphx/json-patch.v4` | v4.13.0 | BSD-3-Clause | [LICENSE](LICENSES/gopkg.in+evanphx+json-patch.v4@v4.13.0/LICENSE) |
-| `gopkg.in/inf.v0` | v0.9.1 | BSD-3-Clause | [LICENSE](LICENSES/gopkg.in+inf.v0@v0.9.1/LICENSE) |
-| `gopkg.in/yaml.v3` | v3.0.1 | Apache-2.0 | [LICENSE](LICENSES/gopkg.in+yaml.v3@v3.0.1/LICENSE), [NOTICE](LICENSES/gopkg.in+yaml.v3@v3.0.1/NOTICE) |
-| `k8s.io/api` | v0.37.1 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+api@v0.37.1/LICENSE) |
-| `k8s.io/apiextensions-apiserver` | v0.37.0 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apiextensions-apiserver@v0.37.0/LICENSE) |
-| `k8s.io/apimachinery` | v0.37.1 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apimachinery@v0.37.1/LICENSE) |
-| `k8s.io/apiserver` | v0.37.0 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apiserver@v0.37.0/LICENSE) |
-| `k8s.io/client-go` | v0.37.1 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+client-go@v0.37.1/LICENSE) |
-| `k8s.io/component-base` | v0.37.0 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+component-base@v0.37.0/LICENSE) |
-| `k8s.io/klog/v2` | v2.140.0 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+klog+v2@v2.140.0/LICENSE) |
-| `k8s.io/kube-openapi` | v0.0.0-20260721132016-d427ff9ee9ad | Apache-2.0 | [LICENSE](LICENSES/k8s.io+kube-openapi@v0.0.0-20260721132016-d427ff9ee9ad/LICENSE) |
-| `k8s.io/streaming` | v0.37.1 | Apache-2.0 | [LICENSE](LICENSES/k8s.io+streaming@v0.37.1/LICENSE) |
-| `k8s.io/utils` | v0.0.0-20260626114624-be93311217bd | Apache-2.0 | [LICENSE](LICENSES/k8s.io+utils@v0.0.0-20260626114624-be93311217bd/LICENSE) |
-| `sigs.k8s.io/apiserver-network-proxy/konnectivity-client` | v0.36.0 | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+apiserver-network-proxy+konnectivity-client@v0.36.0/LICENSE) |
-| `sigs.k8s.io/controller-runtime` | v0.25.2 | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+controller-runtime@v0.25.2/LICENSE) |
-| `sigs.k8s.io/json` | v0.0.0-20250730193827-2d320260d730 | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+json@v0.0.0-20250730193827-2d320260d730/LICENSE) |
-| `sigs.k8s.io/randfill` | v1.0.0 | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+randfill@v1.0.0/LICENSE), [NOTICE](LICENSES/sigs.k8s.io+randfill@v1.0.0/NOTICE) |
-| `sigs.k8s.io/structured-merge-diff/v6` | v6.4.2 | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+structured-merge-diff+v6@v6.4.2/LICENSE) |
-| `sigs.k8s.io/yaml` | v1.6.0 | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+yaml@v1.6.0/LICENSE) |
+| Package | License | License texts |
+| --- | --- | --- |
+| `cel.dev/expr` | Apache-2.0 | [LICENSE](LICENSES/cel.dev+expr/LICENSE) |
+| `dario.cat/mergo` | BSD-3-Clause | [LICENSE](LICENSES/dario.cat+mergo/LICENSE) |
+| `github.com/antlr4-go/antlr/v4` | BSD-2-Clause | [LICENSE](LICENSES/github.com+antlr4-go+antlr+v4/LICENSE) |
+| `github.com/asaskevich/govalidator` | MIT | [LICENSE](LICENSES/github.com+asaskevich+govalidator/LICENSE) |
+| `github.com/beorn7/perks` | MIT | [LICENSE](LICENSES/github.com+beorn7+perks/LICENSE) |
+| `github.com/blang/semver` | MIT | [LICENSE](LICENSES/github.com+blang+semver/LICENSE) |
+| `github.com/blang/semver/v4` | MIT | [LICENSE](LICENSES/github.com+blang+semver+v4/LICENSE) |
+| `github.com/cenkalti/backoff/v4` | MIT | [LICENSE](LICENSES/github.com+cenkalti+backoff+v4/LICENSE) |
+| `github.com/cenkalti/backoff/v5` | MIT | [LICENSE](LICENSES/github.com+cenkalti+backoff+v5/LICENSE) |
+| `github.com/cespare/xxhash/v2` | MIT | [LICENSE.txt](LICENSES/github.com+cespare+xxhash+v2/LICENSE.txt) |
+| `github.com/containerd/errdefs` | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+errdefs/LICENSE) |
+| `github.com/containerd/errdefs/pkg` | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+errdefs+pkg/LICENSE) |
+| `github.com/containerd/log` | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+log/LICENSE) |
+| `github.com/containerd/platforms` | Apache-2.0 | [LICENSE](LICENSES/github.com+containerd+platforms/LICENSE) |
+| `github.com/coreos/go-oidc/v3` | Apache-2.0 | [LICENSE](LICENSES/github.com+coreos+go-oidc+v3/LICENSE), [NOTICE](LICENSES/github.com+coreos+go-oidc+v3/NOTICE) |
+| `github.com/cpuguy83/dockercfg` | MIT | [LICENSE](LICENSES/github.com+cpuguy83+dockercfg/LICENSE) |
+| `github.com/cyberphone/json-canonicalization` | Apache-2.0 | [LICENSE](LICENSES/github.com+cyberphone+json-canonicalization/LICENSE) |
+| `github.com/davecgh/go-spew` | ISC | [LICENSE](LICENSES/github.com+davecgh+go-spew/LICENSE) |
+| `github.com/digitorus/pkcs7` | MIT | [LICENSE](LICENSES/github.com+digitorus+pkcs7/LICENSE) |
+| `github.com/digitorus/timestamp` | BSD-2-Clause | [LICENSE](LICENSES/github.com+digitorus+timestamp/LICENSE) |
+| `github.com/distribution/reference` | Apache-2.0 | [LICENSE](LICENSES/github.com+distribution+reference/LICENSE) |
+| `github.com/docker/cli` | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+cli/LICENSE), [NOTICE](LICENSES/github.com+docker+cli/NOTICE) |
+| `github.com/docker/docker-credential-helpers` | MIT | [LICENSE](LICENSES/github.com+docker+docker-credential-helpers/LICENSE) |
+| `github.com/docker/go-connections` | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+go-connections/LICENSE) |
+| `github.com/docker/go-units` | Apache-2.0 | [LICENSE](LICENSES/github.com+docker+go-units/LICENSE) |
+| `github.com/dustin/go-humanize` | MIT | [LICENSE](LICENSES/github.com+dustin+go-humanize/LICENSE) |
+| `github.com/emicklei/go-restful/v3` | MIT | [LICENSE](LICENSES/github.com+emicklei+go-restful+v3/LICENSE) |
+| `github.com/evanphx/json-patch/v5` | BSD-3-Clause | [LICENSE](LICENSES/github.com+evanphx+json-patch+v5/LICENSE) |
+| `github.com/felixge/httpsnoop` | MIT | [LICENSE.txt](LICENSES/github.com+felixge+httpsnoop/LICENSE.txt) |
+| `github.com/fsnotify/fsnotify` | BSD-3-Clause | [LICENSE](LICENSES/github.com+fsnotify+fsnotify/LICENSE) |
+| `github.com/fxamacker/cbor/v2` | MIT | [LICENSE](LICENSES/github.com+fxamacker+cbor+v2/LICENSE) |
+| `github.com/go-chi/chi/v5` | MIT | [LICENSE](LICENSES/github.com+go-chi+chi+v5/LICENSE) |
+| `github.com/go-jose/go-jose/v4` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-jose+go-jose+v4/LICENSE) |
+| `github.com/go-logr/logr` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-logr+logr/LICENSE) |
+| `github.com/go-logr/stdr` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-logr+stdr/LICENSE) |
+| `github.com/go-logr/zapr` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-logr+zapr/LICENSE) |
+| `github.com/go-openapi/analysis` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+analysis/LICENSE) |
+| `github.com/go-openapi/errors` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+errors/LICENSE) |
+| `github.com/go-openapi/jsonpointer` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+jsonpointer/LICENSE), [NOTICE](LICENSES/github.com+go-openapi+jsonpointer/NOTICE) |
+| `github.com/go-openapi/jsonreference` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+jsonreference/LICENSE), [NOTICE](LICENSES/github.com+go-openapi+jsonreference/NOTICE) |
+| `github.com/go-openapi/loads` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+loads/LICENSE) |
+| `github.com/go-openapi/runtime` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+runtime/LICENSE), [NOTICE](LICENSES/github.com+go-openapi+runtime/NOTICE) |
+| `github.com/go-openapi/runtime/server-middleware` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+runtime+server-middleware/LICENSE) |
+| `github.com/go-openapi/spec` | Apache-2.0 + Unknown | [LICENSE](LICENSES/github.com+go-openapi+spec/LICENSE), [license.go](LICENSES/github.com+go-openapi+spec/license.go) |
+| `github.com/go-openapi/strfmt` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+strfmt/LICENSE) |
+| `github.com/go-openapi/swag` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag/LICENSE) |
+| `github.com/go-openapi/swag/cmdutils` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+cmdutils/LICENSE) |
+| `github.com/go-openapi/swag/conv` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+conv/LICENSE) |
+| `github.com/go-openapi/swag/fileutils` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+fileutils/LICENSE) |
+| `github.com/go-openapi/swag/jsonname` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+jsonname/LICENSE) |
+| `github.com/go-openapi/swag/jsonutils` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+jsonutils/LICENSE) |
+| `github.com/go-openapi/swag/loading` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+loading/LICENSE) |
+| `github.com/go-openapi/swag/mangling` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+mangling/LICENSE) |
+| `github.com/go-openapi/swag/netutils` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+netutils/LICENSE) |
+| `github.com/go-openapi/swag/pools` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+pools/LICENSE) |
+| `github.com/go-openapi/swag/stringutils` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+stringutils/LICENSE) |
+| `github.com/go-openapi/swag/typeutils` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+typeutils/LICENSE) |
+| `github.com/go-openapi/swag/yamlutils` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+swag+yamlutils/LICENSE) |
+| `github.com/go-openapi/validate` | Apache-2.0 | [LICENSE](LICENSES/github.com+go-openapi+validate/LICENSE) |
+| `github.com/go-viper/mapstructure/v2` | MIT | [LICENSE](LICENSES/github.com+go-viper+mapstructure+v2/LICENSE) |
+| `github.com/golang-jwt/jwt/v5` | MIT | [LICENSE](LICENSES/github.com+golang-jwt+jwt+v5/LICENSE) |
+| `github.com/golang-migrate/migrate/v4` | MIT | [LICENSE](LICENSES/github.com+golang-migrate+migrate+v4/LICENSE) |
+| `github.com/golang/snappy` | BSD-3-Clause | [LICENSE](LICENSES/github.com+golang+snappy/LICENSE) |
+| `github.com/google/cel-go` | Apache-2.0 | [LICENSE](LICENSES/github.com+google+cel-go/LICENSE) |
+| `github.com/google/certificate-transparency-go` | Apache-2.0 | [LICENSE](LICENSES/github.com+google+certificate-transparency-go/LICENSE) |
+| `github.com/google/gnostic-models` | Apache-2.0 | [LICENSE](LICENSES/github.com+google+gnostic-models/LICENSE) |
+| `github.com/google/go-containerregistry` | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry/LICENSE) |
+| `github.com/google/go-containerregistry/pkg/authn/kubernetes` | Apache-2.0 | [LICENSE](LICENSES/github.com+google+go-containerregistry+pkg+authn+kubernetes/LICENSE) |
+| `github.com/google/jsonschema-go` | MIT | [LICENSE](LICENSES/github.com+google+jsonschema-go/LICENSE) |
+| `github.com/google/uuid` | BSD-3-Clause | [LICENSE](LICENSES/github.com+google+uuid/LICENSE) |
+| `github.com/gorilla/websocket` | BSD-2-Clause | [LICENSE](LICENSES/github.com+gorilla+websocket/LICENSE) |
+| `github.com/grpc-ecosystem/grpc-gateway/v2` | BSD-3-Clause | [LICENSE](LICENSES/github.com+grpc-ecosystem+grpc-gateway+v2/LICENSE) |
+| `github.com/hashicorp/go-cleanhttp` | MPL-2.0 | [LICENSE](LICENSES/github.com+hashicorp+go-cleanhttp/LICENSE) |
+| `github.com/hashicorp/go-retryablehttp` | MPL-2.0 | [LICENSE](LICENSES/github.com+hashicorp+go-retryablehttp/LICENSE) |
+| `github.com/in-toto/attestation` | Apache-2.0 | [LICENSE](LICENSES/github.com+in-toto+attestation/LICENSE) |
+| `github.com/in-toto/in-toto-golang` | Apache-2.0 | [LICENSE](LICENSES/github.com+in-toto+in-toto-golang/LICENSE) |
+| `github.com/jackc/pgerrcode` | MIT | [LICENSE](LICENSES/github.com+jackc+pgerrcode/LICENSE) |
+| `github.com/jackc/pgpassfile` | MIT | [LICENSE](LICENSES/github.com+jackc+pgpassfile/LICENSE) |
+| `github.com/jackc/pgservicefile` | MIT | [LICENSE](LICENSES/github.com+jackc+pgservicefile/LICENSE) |
+| `github.com/jackc/pgx/v5` | MIT | [LICENSE](LICENSES/github.com+jackc+pgx+v5/LICENSE) |
+| `github.com/jackc/puddle/v2` | MIT | [LICENSE](LICENSES/github.com+jackc+puddle+v2/LICENSE) |
+| `github.com/jedisct1/go-minisign` | MIT | [LICENSE](LICENSES/github.com+jedisct1+go-minisign/LICENSE) |
+| `github.com/json-iterator/go` | MIT | [LICENSE](LICENSES/github.com+json-iterator+go/LICENSE) |
+| `github.com/klauspost/compress` | Apache-2.0 | [LICENSE](LICENSES/github.com+klauspost+compress/LICENSE) |
+| `github.com/letsencrypt/boulder` | MPL-2.0 | [LICENSE.txt](LICENSES/github.com+letsencrypt+boulder/LICENSE.txt) |
+| `github.com/magiconair/properties` | BSD-2-Clause | [LICENSE.md](LICENSES/github.com+magiconair+properties/LICENSE.md) |
+| `github.com/mark3labs/mcp-go` | MIT | [LICENSE](LICENSES/github.com+mark3labs+mcp-go/LICENSE) |
+| `github.com/Masterminds/semver/v3` | MIT | [LICENSE.txt](LICENSES/github.com+Masterminds+semver+v3/LICENSE.txt) |
+| `github.com/MicahParks/jwkset` | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+jwkset/LICENSE) |
+| `github.com/MicahParks/keyfunc/v3` | Apache-2.0 | [LICENSE](LICENSES/github.com+MicahParks+keyfunc+v3/LICENSE) |
+| `github.com/moby/docker-image-spec` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+docker-image-spec/LICENSE) |
+| `github.com/moby/go-archive` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+go-archive/LICENSE) |
+| `github.com/moby/moby/api` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+moby+api/LICENSE) |
+| `github.com/moby/moby/client` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+moby+client/LICENSE) |
+| `github.com/moby/patternmatcher` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+patternmatcher/LICENSE), [NOTICE](LICENSES/github.com+moby+patternmatcher/NOTICE) |
+| `github.com/moby/sys/sequential` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+sys+sequential/LICENSE) |
+| `github.com/moby/sys/user` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+sys+user/LICENSE) |
+| `github.com/moby/sys/userns` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+sys+userns/LICENSE) |
+| `github.com/moby/term` | Apache-2.0 | [LICENSE](LICENSES/github.com+moby+term/LICENSE) |
+| `github.com/modern-go/concurrent` | Apache-2.0 | [LICENSE](LICENSES/github.com+modern-go+concurrent/LICENSE) |
+| `github.com/modern-go/reflect2` | Apache-2.0 | [LICENSE](LICENSES/github.com+modern-go+reflect2/LICENSE) |
+| `github.com/munnerz/goautoneg` | BSD-3-Clause | [LICENSE](LICENSES/github.com+munnerz+goautoneg/LICENSE) |
+| `github.com/nozzle/throttler` | Apache-2.0 | [LICENSE](LICENSES/github.com+nozzle+throttler/LICENSE) |
+| `github.com/oklog/ulid/v2` | Apache-2.0 | [LICENSE](LICENSES/github.com+oklog+ulid+v2/LICENSE) |
+| `github.com/onsi/ginkgo/v2` | MIT | [LICENSE](LICENSES/github.com+onsi+ginkgo+v2/LICENSE) |
+| `github.com/opencontainers/go-digest` | Apache-2.0 + Unknown | [LICENSE](LICENSES/github.com+opencontainers+go-digest/LICENSE), [LICENSE.docs](LICENSES/github.com+opencontainers+go-digest/LICENSE.docs) |
+| `github.com/opencontainers/image-spec` | Apache-2.0 | [LICENSE](LICENSES/github.com+opencontainers+image-spec/LICENSE) |
+| `github.com/pkg/browser` | BSD-2-Clause | [LICENSE](LICENSES/github.com+pkg+browser/LICENSE) |
+| `github.com/pkg/errors` | BSD-2-Clause | [LICENSE](LICENSES/github.com+pkg+errors/LICENSE) |
+| `github.com/pmezard/go-difflib` | BSD-2-Clause | [LICENSE](LICENSES/github.com+pmezard+go-difflib/LICENSE) |
+| `github.com/prometheus/client_golang` | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+client_golang/LICENSE), [NOTICE](LICENSES/github.com+prometheus+client_golang/NOTICE) |
+| `github.com/prometheus/client_model` | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+client_model/LICENSE), [NOTICE](LICENSES/github.com+prometheus+client_model/NOTICE) |
+| `github.com/prometheus/common` | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+common/LICENSE), [NOTICE](LICENSES/github.com+prometheus+common/NOTICE) |
+| `github.com/prometheus/procfs` | Apache-2.0 | [LICENSE](LICENSES/github.com+prometheus+procfs/LICENSE), [NOTICE](LICENSES/github.com+prometheus+procfs/NOTICE) |
+| `github.com/santhosh-tekuri/jsonschema/v6` | Apache-2.0 | [LICENSE](LICENSES/github.com+santhosh-tekuri+jsonschema+v6/LICENSE) |
+| `github.com/sassoftware/relic` | Apache-2.0 | [LICENSE](LICENSES/github.com+sassoftware+relic/LICENSE) |
+| `github.com/secure-systems-lab/go-securesystemslib` | MIT | [LICENSE](LICENSES/github.com+secure-systems-lab+go-securesystemslib/LICENSE) |
+| `github.com/shibumi/go-pathspec` | Apache-2.0 | [LICENSE](LICENSES/github.com+shibumi+go-pathspec/LICENSE) |
+| `github.com/shirou/gopsutil/v4` | BSD-3-Clause | [LICENSE](LICENSES/github.com+shirou+gopsutil+v4/LICENSE) |
+| `github.com/sigstore/cosign/v3` | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+cosign+v3/LICENSE) |
+| `github.com/sigstore/protobuf-specs` | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+protobuf-specs/LICENSE) |
+| `github.com/sigstore/rekor` | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+rekor/LICENSE) |
+| `github.com/sigstore/rekor-tiles/v2` | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+rekor-tiles+v2/LICENSE) |
+| `github.com/sigstore/sigstore` | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+sigstore/LICENSE) |
+| `github.com/sigstore/sigstore-go` | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+sigstore-go/LICENSE) |
+| `github.com/sigstore/timestamp-authority/v2` | Apache-2.0 | [LICENSE](LICENSES/github.com+sigstore+timestamp-authority+v2/LICENSE) |
+| `github.com/sirupsen/logrus` | MIT | [LICENSE](LICENSES/github.com+sirupsen+logrus/LICENSE) |
+| `github.com/spf13/cast` | MIT | [LICENSE](LICENSES/github.com+spf13+cast/LICENSE) |
+| `github.com/spf13/cobra` | Apache-2.0 | [LICENSE.txt](LICENSES/github.com+spf13+cobra/LICENSE.txt) |
+| `github.com/spf13/pflag` | BSD-3-Clause | [LICENSE](LICENSES/github.com+spf13+pflag/LICENSE) |
+| `github.com/stretchr/testify` | MIT | [LICENSE](LICENSES/github.com+stretchr+testify/LICENSE) |
+| `github.com/syndtr/goleveldb` | BSD-2-Clause | [LICENSE](LICENSES/github.com+syndtr+goleveldb/LICENSE) |
+| `github.com/testcontainers/testcontainers-go` | MIT | [LICENSE](LICENSES/github.com+testcontainers+testcontainers-go/LICENSE) |
+| `github.com/testcontainers/testcontainers-go/modules/postgres` | MIT | [LICENSE](LICENSES/github.com+testcontainers+testcontainers-go+modules+postgres/LICENSE) |
+| `github.com/theupdateframework/go-tuf` | BSD-3-Clause | [LICENSE](LICENSES/github.com+theupdateframework+go-tuf/LICENSE) |
+| `github.com/theupdateframework/go-tuf/v2` | Apache-2.0 | [LICENSE](LICENSES/github.com+theupdateframework+go-tuf+v2/LICENSE), [NOTICE](LICENSES/github.com+theupdateframework+go-tuf+v2/NOTICE) |
+| `github.com/titanous/rocacheck` | MIT | [LICENSE](LICENSES/github.com+titanous+rocacheck/LICENSE) |
+| `github.com/tklauser/go-sysconf` | BSD-3-Clause | [LICENSE](LICENSES/github.com+tklauser+go-sysconf/LICENSE) |
+| `github.com/tklauser/numcpus` | Apache-2.0 | [LICENSE](LICENSES/github.com+tklauser+numcpus/LICENSE) |
+| `github.com/transparency-dev/formats` | Apache-2.0 | [LICENSE](LICENSES/github.com+transparency-dev+formats/LICENSE) |
+| `github.com/transparency-dev/merkle` | Apache-2.0 | [LICENSE](LICENSES/github.com+transparency-dev+merkle/LICENSE) |
+| `github.com/x448/float16` | MIT | [LICENSE](LICENSES/github.com+x448+float16/LICENSE) |
+| `github.com/yosida95/uritemplate/v3` | BSD-3-Clause | [LICENSE](LICENSES/github.com+yosida95+uritemplate+v3/LICENSE) |
+| `github.com/youmark/pkcs8` | MIT | [LICENSE](LICENSES/github.com+youmark+pkcs8/LICENSE) |
+| `go.opentelemetry.io/auto/sdk` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+auto+sdk/LICENSE) |
+| `go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+contrib+instrumentation+net+http+otelhttp/LICENSE) |
+| `go.opentelemetry.io/otel` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel/LICENSE) |
+| `go.opentelemetry.io/otel/exporters/otlp/otlptrace` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+exporters+otlp+otlptrace/LICENSE) |
+| `go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+exporters+otlp+otlptrace+otlptracegrpc/LICENSE) |
+| `go.opentelemetry.io/otel/metric` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+metric/LICENSE) |
+| `go.opentelemetry.io/otel/sdk` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+sdk/LICENSE) |
+| `go.opentelemetry.io/otel/trace` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+otel+trace/LICENSE) |
+| `go.opentelemetry.io/proto/otlp` | Apache-2.0 | [LICENSE](LICENSES/go.opentelemetry.io+proto+otlp/LICENSE) |
+| `go.uber.org/multierr` | MIT | [LICENSE.txt](LICENSES/go.uber.org+multierr/LICENSE.txt) |
+| `go.uber.org/zap` | MIT | [LICENSE](LICENSES/go.uber.org+zap/LICENSE) |
+| `go.yaml.in/yaml/v2` | Apache-2.0 + MIT | [LICENSE](LICENSES/go.yaml.in+yaml+v2/LICENSE), [LICENSE.libyaml](LICENSES/go.yaml.in+yaml+v2/LICENSE.libyaml), [NOTICE](LICENSES/go.yaml.in+yaml+v2/NOTICE) |
+| `go.yaml.in/yaml/v3` | Apache-2.0 | [LICENSE](LICENSES/go.yaml.in+yaml+v3/LICENSE), [NOTICE](LICENSES/go.yaml.in+yaml+v3/NOTICE) |
+| `golang.org/x/crypto` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+crypto/LICENSE) |
+| `golang.org/x/exp` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+exp/LICENSE) |
+| `golang.org/x/mod` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+mod/LICENSE) |
+| `golang.org/x/net` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+net/LICENSE) |
+| `golang.org/x/oauth2` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+oauth2/LICENSE) |
+| `golang.org/x/sync` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+sync/LICENSE) |
+| `golang.org/x/sys` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+sys/LICENSE) |
+| `golang.org/x/term` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+term/LICENSE) |
+| `golang.org/x/text` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+text/LICENSE) |
+| `golang.org/x/time` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+time/LICENSE) |
+| `golang.org/x/tools` | BSD-3-Clause | [LICENSE](LICENSES/golang.org+x+tools/LICENSE) |
+| `gomodules.xyz/jsonpatch/v2` | Apache-2.0 | [LICENSE](LICENSES/gomodules.xyz+jsonpatch+v2/LICENSE) |
+| `google.golang.org/genproto/googleapis/api` | Apache-2.0 | [LICENSE](LICENSES/google.golang.org+genproto+googleapis+api/LICENSE) |
+| `google.golang.org/genproto/googleapis/rpc` | Apache-2.0 | [LICENSE](LICENSES/google.golang.org+genproto+googleapis+rpc/LICENSE) |
+| `google.golang.org/grpc` | Apache-2.0 | [LICENSE](LICENSES/google.golang.org+grpc/LICENSE), [NOTICE.txt](LICENSES/google.golang.org+grpc/NOTICE.txt) |
+| `google.golang.org/protobuf` | BSD-3-Clause | [LICENSE](LICENSES/google.golang.org+protobuf/LICENSE) |
+| `gopkg.in/evanphx/json-patch.v4` | BSD-3-Clause | [LICENSE](LICENSES/gopkg.in+evanphx+json-patch.v4/LICENSE) |
+| `gopkg.in/inf.v0` | BSD-3-Clause | [LICENSE](LICENSES/gopkg.in+inf.v0/LICENSE) |
+| `gopkg.in/yaml.v3` | Apache-2.0 | [LICENSE](LICENSES/gopkg.in+yaml.v3/LICENSE), [NOTICE](LICENSES/gopkg.in+yaml.v3/NOTICE) |
+| `k8s.io/api` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+api/LICENSE) |
+| `k8s.io/apiextensions-apiserver` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apiextensions-apiserver/LICENSE) |
+| `k8s.io/apimachinery` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apimachinery/LICENSE) |
+| `k8s.io/apiserver` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+apiserver/LICENSE) |
+| `k8s.io/client-go` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+client-go/LICENSE) |
+| `k8s.io/component-base` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+component-base/LICENSE) |
+| `k8s.io/klog/v2` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+klog+v2/LICENSE) |
+| `k8s.io/kube-openapi` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+kube-openapi/LICENSE) |
+| `k8s.io/streaming` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+streaming/LICENSE) |
+| `k8s.io/utils` | Apache-2.0 | [LICENSE](LICENSES/k8s.io+utils/LICENSE) |
+| `sigs.k8s.io/apiserver-network-proxy/konnectivity-client` | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+apiserver-network-proxy+konnectivity-client/LICENSE) |
+| `sigs.k8s.io/controller-runtime` | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+controller-runtime/LICENSE) |
+| `sigs.k8s.io/json` | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+json/LICENSE) |
+| `sigs.k8s.io/randfill` | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+randfill/LICENSE), [NOTICE](LICENSES/sigs.k8s.io+randfill/NOTICE) |
+| `sigs.k8s.io/structured-merge-diff/v6` | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+structured-merge-diff+v6/LICENSE) |
+| `sigs.k8s.io/yaml` | Apache-2.0 | [LICENSE](LICENSES/sigs.k8s.io+yaml/LICENSE) |

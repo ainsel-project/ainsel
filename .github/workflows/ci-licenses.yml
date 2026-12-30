@@ -133,8 +133,9 @@ jobs:
           set -euo pipefail
 
           # git status, not `git diff --exit-code`: a new dependency writes a new
-          # LICENSES/<dep>@<ver>/ directory, which is untracked and invisible to
-          # a diff of tracked paths. That is the commonest drift there is.
+          # LICENSES/<name>/ directory, which is untracked and invisible to a
+          # diff of tracked paths. That is the commonest drift there is. A plain
+          # version bump does not drift: the manifest lists no versions.
           changed="$(git status --porcelain -- THIRD_PARTY_LICENSES.md LICENSES)"
           if [ -z "$changed" ]; then
             echo "ok: THIRD_PARTY_LICENSES.md and LICENSES/ match the lockfiles"
