@@ -38,11 +38,11 @@ def manifest(rows, section="Go modules"):
         "",
         f"## {section}",
         "",
-        "| Package | Version | License | License texts |",
-        "| --- | --- | --- | --- |",
+        "| Package | License | License texts |",
+        "| --- | --- | --- |",
     ]
-    for name, version, license_cell in rows:
-        lines.append(f"| `{name}` | {version} | {license_cell} | [LICENSE](LICENSES/x/LICENSE) |")
+    for name, license_cell in rows:
+        lines.append(f"| `{name}` | {license_cell} | [LICENSE](LICENSES/x/LICENSE) |")
     return "\n".join(lines) + "\n"
 
 
@@ -62,7 +62,7 @@ def check_text(text):
 
 class TestParseRows(unittest.TestCase):
     def test_reads_rows_with_their_section(self):
-        text = manifest([("a", "1.0.0", "MIT")], section="Node.js - frontend")
+        text = manifest([("a", "MIT")], section="Node.js - frontend")
         rows = clp.parse_rows(text)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["name"], "a")
@@ -128,7 +128,7 @@ class TestEvaluate(unittest.TestCase):
 
 class TestMain(unittest.TestCase):
     def test_allowed_manifest_passes(self):
-        code, out, _ = check_text(manifest([("a", "1.0.0", "MIT"), ("b", "2.0.0", "ISC")]))
+        code, out, _ = check_text(manifest([("a", "MIT"), ("b", "ISC")]))
         self.assertEqual(code, 0)
         self.assertIn("2 dependency rows checked", out)
         self.assertIn("license policy: ok", out)
@@ -136,20 +136,20 @@ class TestMain(unittest.TestCase):
     def test_violation_names_the_package_and_license(self):
         # Acceptance criterion: the message has to say which package and which
         # license, or the PR author has to go hunting through 567 rows.
-        code, _, err = check_text(manifest([("a", "1.0.0", "MIT"), ("evil", "9.9.9", "GPL-3.0")]))
+        code, _, err = check_text(manifest([("a", "MIT"), ("evil", "GPL-3.0")]))
         self.assertEqual(code, 1)
-        self.assertIn("evil@9.9.9 — GPL-3.0", err)
+        self.assertIn("evil — GPL-3.0", err)
         self.assertIn("Go modules", err)
         self.assertIn("REVIEWED_EXCEPTIONS", err)
 
     def test_unclassified_secondary_license_warns_without_failing(self):
-        code, out, _ = check_text(manifest([("a", "1.0.0", "Apache-2.0 + Unknown")]))
+        code, out, _ = check_text(manifest([("a", "Apache-2.0 + Unknown")]))
         self.assertEqual(code, 0)
         self.assertIn("warnings (1)", out)
 
     def test_reviewed_exception_is_reported_on_success(self):
         # Passing quietly would hide that copyleft ships; the summary says so.
-        code, out, _ = check_text(manifest([("a", "1.0.0", "MPL-2.0")]))
+        code, out, _ = check_text(manifest([("a", "MPL-2.0")]))
         self.assertEqual(code, 0)
         self.assertIn("reviewed copyleft exception: MPL-2.0", out)
 

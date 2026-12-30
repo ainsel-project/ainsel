@@ -108,6 +108,14 @@ Commit the regenerated `THIRD_PARTY_LICENSES.md` and `LICENSES/` in the **same
 PR** as the dependency change — a drift check on the lockfile's PR is a green
 CI that fails later on someone else's PR.
 
+The manifest lists packages, not versions (one row and one `LICENSES/<name>/`
+directory per package), so a plain version bump usually regenerates to an empty
+diff. That is what lets Dependabot PRs pass on their own. It changes when a
+package is added or removed, a declared license changes, or a license text
+changes. A package that ships in two versions with different license texts
+keeps one `LICENSES/<name>@<version>/` directory per version, and bumping one
+of those does change the manifest.
+
 - `NOTICE` records license *elections* (e.g. a dual-licensed package) and
   project copyright. It is hand-written and deliberately free of version
   numbers — do not add versions to it, and do not add an election without a

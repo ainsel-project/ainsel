@@ -69,8 +69,8 @@ REVIEWED_EXCEPTIONS = {
     "EPL-2.0": "weak copyleft with an optional secondary-licensing grant",
 }
 
-# A manifest row: | `name` | version | license | links |
-ROW_RE = re.compile(r"^\| `(?P<name>[^`]+)` \| (?P<version>[^|]*) \| (?P<license>[^|]*) \|")
+# A manifest row: | `name` | license | links |  (the manifest lists no versions)
+ROW_RE = re.compile(r"^\| `(?P<name>[^`]+)` \| (?P<license>(?:[^|\\]|\\\|)*) \|")
 
 
 def parse_rows(text: str) -> list[dict]:
@@ -91,7 +91,6 @@ def parse_rows(text: str) -> list[dict]:
                 {
                     "section": section,
                     "name": match.group("name"),
-                    "version": match.group("version").strip(),
                     "license": match.group("license").strip(),
                 }
             )
@@ -172,7 +171,7 @@ def check(rows: list[dict]) -> tuple[list[str], list[str], collections.Counter]:
         verdict, detail, ids = evaluate(row["license"])
         for i in ids:
             histogram[i] += 1
-        where = f"{row['name']}@{row['version']}"
+        where = row["name"]
         if verdict == "violation":
             violations.append(f"  {where} — {row['license']}  [{row['section']}]\n    {detail}")
         elif verdict == "unknown":

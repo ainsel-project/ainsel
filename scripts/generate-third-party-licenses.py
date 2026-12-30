@@ -13,9 +13,18 @@ https://github.com/google/go-licenses/issues/128), and this repo's modules requi
 go 1.26.1. The Go section therefore uses `go list -deps` plus a small local
 license-text classifier instead of an external binary.
 
-Output is deterministic: sorted by name@version, no timestamps, license texts
-copied verbatim. CI (.github/workflows/ci-licenses.yml) re-runs this script and
-fails on any diff, so the committed manifest never drifts from the lockfiles.
+Output is deterministic: sorted by name, no timestamps, license texts copied
+verbatim. CI (.github/workflows/ci-licenses.yml) re-runs this script and fails on
+any diff, so the committed manifest never drifts from the lockfiles.
+
+The manifest records packages, not versions: one row per package and one
+LICENSES/<name>/ directory, whatever version the lockfiles pin. A routine version
+bump therefore leaves the manifest unchanged, and the check only fails when the
+set of packages, a declared license, or a license text changes - the cases a
+person should look at. Exact versions live in the lockfiles (and in each
+release's SBOM). The one exception: when two versions of a package that ship
+together carry different license texts, each version keeps its own
+LICENSES/<name>@<version>/ directory, so no shipped text is lost.
 
 Regenerate locally:
     pnpm install --frozen-lockfile
@@ -27,6 +36,7 @@ Exit code 0 on success. Files are rewritten in place; run `git diff` afterwards.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import re
 import shutil
@@ -90,7 +100,13 @@ def sanitize_dir_name(name: str) -> str:
 
 
 def dep_dir(name: str, version: str) -> str:
+    """Versioned directory, used only when versions of a package ship different texts."""
     return f"{sanitize_dir_name(name)}@{version}"
+
+
+def package_dir(name: str) -> str:
+    """The LICENSES/ directory of a package, independent of its version."""
+    return sanitize_dir_name(name)
 
 
 @dataclass(frozen=True)
@@ -482,25 +498,40 @@ Apache-2.0 election) are recorded in [NOTICE](NOTICE).
 """
 
 
+def _links(dep: Dep) -> list[str]:
+    return [
+        f"[{t.filename}](LICENSES/{t.filename})" if t.shared
+        else f"[{t.filename}](LICENSES/{dep.dir_name}/{t.filename})"
+        for t in dep.texts
+    ]
+
+
 def render_markdown(deps: list[Dep]) -> str:
+    """One row per package and ecosystem. Versions are not listed: when several
+    versions of a package ship, their licenses and text links are merged."""
     lines = [BANNER]
-    by_eco: dict[str, list[Dep]] = {}
+    by_eco: dict[str, dict[str, list[Dep]]] = {}
     for dep in deps:
-        by_eco.setdefault(dep.ecosystem, []).append(dep)
+        by_eco.setdefault(dep.ecosystem, {}).setdefault(dep.name, []).append(dep)
     for eco, title in SECTIONS:
-        rows = sorted(by_eco.get(eco, []), key=lambda d: d.sort_key)
+        packages = by_eco.get(eco, {})
+        names = sorted(packages, key=lambda n: (n.lower(), n))
         lines.append(f"\n## {title}\n")
-        lines.append(f"{len(rows)} packages.\n")
-        lines.append("| Package | Version | License | License texts |")
-        lines.append("| --- | --- | --- | --- |")
-        for dep in rows:
-            links = ", ".join(
-                f"[{t.filename}](LICENSES/{t.filename})" if t.shared
-                else f"[{t.filename}](LICENSES/{dep.dir_name}/{t.filename})"
-                for t in dep.texts
-            ) or "-"
-            license_cell = dep.license.replace("|", "\\|")
-            lines.append(f"| `{dep.name}` | {dep.version} | {license_cell} | {links} |")
+        lines.append(f"{len(names)} packages.\n")
+        lines.append("| Package | License | License texts |")
+        lines.append("| --- | --- | --- |")
+        for name in names:
+            group = sorted(packages[name], key=lambda d: d.version)
+            licenses = sorted({d.license for d in group})
+            license_cell = (licenses[0] if len(licenses) == 1 else " + ".join(licenses))
+            links: list[str] = []
+            for dep in group:
+                for link in _links(dep):
+                    if link not in links:
+                        links.append(link)
+            lines.append(
+                f"| `{name}` | {license_cell.replace('|', chr(92) + '|')} | {', '.join(links) or '-'} |"
+            )
     lines.append("")
     return "\n".join(lines)
 
@@ -509,22 +540,25 @@ def write_outputs(repo_root: Path, deps: list[Dep]) -> None:
     licenses_dir = repo_root / "LICENSES"
     licenses_dir.mkdir(exist_ok=True)
 
-    keep = set()
+    # Several deps (versions, ecosystems) can share one directory, so collect
+    # each directory's files first and write every directory exactly once.
+    keep: set[str] = set()
+    dirs: dict[str, dict[str, bytes]] = {}
     for dep in deps:
-        keep.add(dep.dir_name)
         for text in dep.texts:
             if text.shared:
                 (licenses_dir / text.filename).write_bytes(text.data)
                 keep.add(text.filename)
-        target = licenses_dir / dep.dir_name
+            else:
+                dirs.setdefault(dep.dir_name, {})[text.filename] = text.data
+    for dir_name, files in sorted(dirs.items()):
+        keep.add(dir_name)
+        target = licenses_dir / dir_name
         if target.exists():
             shutil.rmtree(target)
-        if dep.texts:
-            target.mkdir(parents=True)
-            for text in dep.texts:
-                (target / text.filename).write_bytes(text.data)
-        elif target.is_dir():
-            target.rmdir()
+        target.mkdir(parents=True)
+        for filename, data in sorted(files.items()):
+            (target / filename).write_bytes(data)
 
     # Prune stale entries so the committed tree matches exactly what was generated.
     for entry in licenses_dir.iterdir():
@@ -551,6 +585,27 @@ def dedupe_within_ecosystem(deps: list[Dep]) -> list[Dep]:
     return out
 
 
+def _own_texts_signature(dep: Dep) -> tuple[tuple[str, bytes], ...]:
+    """The license texts a dep writes into its own directory (shared texts excluded)."""
+    return tuple(sorted((t.filename, t.data) for t in dep.texts if not t.shared))
+
+
+def assign_dirs(deps: list[Dep]) -> list[Dep]:
+    """Give every dep its LICENSES/ directory: LICENSES/<name>/ when all versions of
+    the package (in every ecosystem) ship the same license texts, and
+    LICENSES/<name>@<version>/ per version only when their texts differ."""
+    by_name: dict[str, list[Dep]] = {}
+    for dep in deps:
+        by_name.setdefault(dep.name, []).append(dep)
+    out: list[Dep] = []
+    for name, group in by_name.items():
+        signatures = {_own_texts_signature(d) for d in group if _own_texts_signature(d)}
+        for dep in group:
+            dir_name = package_dir(name) if len(signatures) <= 1 else dep_dir(name, dep.version)
+            out.append(dataclasses.replace(dep, dir_name=dir_name))
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
@@ -563,6 +618,7 @@ def main(argv: list[str] | None = None) -> int:
     deps.extend(collect_go_modules(repo_root))
     deps = dedupe_within_ecosystem(deps)
     deps = apply_canonical_fallbacks(deps, repo_root)
+    deps = assign_dirs(deps)
 
     write_outputs(repo_root, deps)
     counts = {}
