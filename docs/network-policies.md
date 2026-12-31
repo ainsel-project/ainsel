@@ -53,7 +53,7 @@ All policies live in the release namespace (`.Values.namespace`).
 | `mcp` | `component: mcp` | Ingress | any source, port 8080 |
 | `postgres` | `component: postgres` | Ingress | `hub` only, port 5432 |
 | `agent-egress` | `component: agents` | Egress | hub (8080), DNS (53, scoped to the DNS pods labelled `networkPolicy.dnsPodSelector` in `networkPolicy.dnsServerNamespace`), and — with the egress proxy off, the default — any destination on 443/TCP (LLM APIs). With `agentEgress.proxy.enabled` there is no 443 rule: agents reach only the proxy on its port (issue #356) |
-| `egress-proxy` | `component: agent-egress-proxy` | Ingress + Egress | only with `agentEgress.proxy.enabled`: the proxy pod itself gets 443/TCP to any destination plus scoped DNS, and an Ingress allow for its proxy port from agent pods only (default-deny-ingress selects the proxy too, and NetworkPolicy is enforced on both ends, so the agent-side egress rule alone would leave agent -> proxy dropped). It is the only pod with open 443; the squid allow-list decides what actually gets tunneled |
+| `egress-proxy` | `component: agent-egress-proxy` | Ingress + Egress | only with `agentEgress.proxy.enabled`: the proxy pod itself gets 443/TCP to any destination plus scoped DNS, and an Ingress allow for its proxy port from agent pods only (default-deny-ingress selects the proxy too, and NetworkPolicy is enforced on both ends, so the agent-side egress rule alone would leave agent -> proxy dropped). It is the only pod with open 443; each agent's effective allow-list decides what actually gets tunneled. It may also reach the hub on the hub port, to read those lists |
 | `agent-metrics` | `managed-by: agent-operator` | Ingress | any source, named port `metrics` (Prometheus scrapes of `agent_tokens_used_total` etc.; selector matches the `ainsel-agents` PodMonitor) |
 | `connectors-webhook-ingress` | `managed-by: connector-operator` | Ingress | ingress controller's namespace (external webhooks) plus any peers listed in `networkPolicy.connectorWebhookSources`, port `http` |
 | `acme-http01-solver` | `acme.cert-manager.io/http01-solver: true` | Ingress | ingress controller's namespace, so Let's Encrypt HTTP-01 challenges succeed under default-deny. Toggle with `networkPolicy.allowAcmeSolver` (default true). |
@@ -93,20 +93,27 @@ registry, nothing else" is not expressible below layer 4 on clusters without an
 FQDN-aware CNI (k3s's built-in controller is the common case). With
 `agentEgress.proxy.enabled` the chart closes that gap above layer 4 (issue #356):
 
-- A Squid forward proxy (Deployment `agent-egress-proxy`, port 3128) becomes the
-  only pod with open 443 egress (policy `egress-proxy`). That policy also carries
-  the proxy's own Ingress allow (proxy port from `component: agents` pods only):
-  `default-deny-ingress` selects every pod in the namespace and NetworkPolicy is
-  enforced on both ends, so the agent-side egress rule does not open the path on
-  its own.
+- The egress proxy (Deployment `agent-egress-proxy`, image `ainsel-egress-proxy`,
+  port 3128) becomes the only pod with open 443 egress (policy `egress-proxy`).
+  That policy also carries the proxy's own Ingress allow (proxy port from
+  `component: agents` pods only): `default-deny-ingress` selects every pod in
+  the namespace and NetworkPolicy is enforced on both ends, so the agent-side
+  egress rule does not open the path on its own. The proxy may also reach the
+  hub on the hub port, and the `hub` policy admits it there.
 - `agent-egress` drops the open 443 rule; agents may reach only the proxy,
   hub and scoped DNS — they cannot dial an external proxy either.
-- The squid config tunnels `CONNECT` only to `agentEgress.proxy.allowedDomains`
-  plus the enabled `agentEgress.proxy.presets` (`github`, `npm`, `goproxy`,
-  `pypi`, `crates`). Denied hosts are logged (`TCP_DENIED/403` in the proxy's
-  `access.log`) so an admin widens the list on purpose.
+- The proxy tunnels `CONNECT` only to port 443, and only to hosts the calling
+  agent's **effective allow-list** covers (issue #478, see
+  [Egress allow-lists](#egress-allow-lists-platform-group-agent) below). It
+  resolves and dials the CONNECT host itself. Plain (non-CONNECT) requests are
+  refused, so a client cannot pick a destination the proxy did not check.
 - The operator injects `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` (plus lowercase
-  variants) into agent containers and MCP sidecars. These names are
+  variants) into agent containers and MCP sidecars. The proxy URL carries the
+  agent's own hub token as its password
+  (`http://agent:$(AINSEL_AGENT_TOKEN)@agent-egress-proxy…:3128`; Kubernetes
+  expands the reference, so the pod spec never holds the token). Sidecars
+  without an `mcpPath` hold no agent token, so they get the bare URL and the
+  proxy refuses their tunnels with 407. These names are
   platform-enforced: `AgentImage` env and `Agent.spec.env` entries for them are
   overridden, so no image can undo the policy.
 
@@ -123,6 +130,49 @@ but it is the main support driver when enabling the proxy. Known offenders:
 
 `curl`, `wget`, `git` (https), Go's `net/http`, Python `requests`/`urllib` and
 npm honor the proxy variables.
+
+### Egress allow-lists (platform, group, agent)
+
+The lists are hub data, edited in the console (Settings → Egress, the group
+page, the agent's Egress section), through the API
+(`/api/v1/egress/platform`, `/api/v1/groups/{id}/egress`,
+`/api/v1/agents/{name}/egress`) or the matching MCP tools
+(`get_/update_platform_egress`, `get_/update_group_egress`,
+`get_/update_agent_egress`). The chart holds none.
+
+- **Empty allows everything at that level.** An agent with no list of its own,
+  in a group with no list, on a platform with no list, may reach any HTTPS host.
+- **A level can only narrow the levels above it.** The effective list is the
+  intersection of the levels that restrict anything. The group level is the
+  union of the agent's groups' lists, and one group with an empty list makes
+  the whole group level allow everything.
+- **A domain covers its subdomains.** `github.com` allows `api.github.com`;
+  there is no exact-match form. Entries are host names only — no scheme, port,
+  path, wildcard or IP. Presets (`github`, `npm`, `goproxy`, `pypi`, `crates`)
+  are named domain sets; the platform GET lists what each one contains.
+- **The agent page shows the effective result**, which is exactly what the
+  proxy enforces: the hub computes it once (`egress.Combine` in shared/api) for
+  the console, the API, MCP and the proxy.
+- **Changes reach a running task within 30 seconds** — the proxy caches each
+  agent's policy that long — and every later task at once.
+- **Every change is audited** as `egress_allow_list_changed` (target
+  `platform`, `group:<id>` or `agent:<name>`); the hub log line of the same
+  name carries the lists before and after.
+
+How the proxy knows the agent: each agent logs in with its own hub token
+(issue #458), and the proxy shows that token to the hub's
+`/api/internal/agents/<name>/egress` route, which answers only to the agent's
+own token. The proxy holds no credential of its own, and an agent that reads
+its token learns nothing beyond what it may already reach. **The proxy fails
+closed:** an unknown token gets 407, and when the hub cannot answer every
+tunnel is refused with 503.
+
+Blocked attempts are logged by the proxy as JSON with the agent's name:
+
+```bash
+kubectl -n <ns> logs deploy/agent-egress-proxy | grep '"egress denied"'
+# {"level":"WARN","msg":"egress denied","agent":"reviewer","host":"pypi.org"}
+```
 
 **In-cluster HTTPS LLM endpoints** (e.g. ollama behind TLS on 443) work today
 via the open rule and break under the proxy unless added to
@@ -158,7 +208,7 @@ What you have to configure depends on where the server runs:
 
 | MCP server location | hub | agent pods |
 |---|---|---|
-| External, HTTPS (port 443) | nothing — hub egress is unrestricted | nothing with the egress proxy off (`agent-egress` allows 443/TCP); with `agentEgress.proxy.enabled` the server's host must be on `agentEgress.proxy.allowedDomains`/`presets` |
+| External, HTTPS (port 443) | nothing — hub egress is unrestricted | nothing with the egress proxy off (`agent-egress` allows 443/TCP); with `agentEgress.proxy.enabled` the server's host must be on the agent's effective egress allow-list |
 | External, plain HTTP | nothing | additive egress policy needed (prefer HTTPS instead) |
 | In-cluster, other namespace or out-of-band | ingress allow on the server | ingress allow on the server **+** additive egress policy (unless port 443) |
 | In-cluster, same namespace | ingress allow on the server | ingress allow on the server **+** additive egress policy (unless port 443) |
