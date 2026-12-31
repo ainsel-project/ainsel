@@ -410,6 +410,7 @@ describe('Spine', () => {
       '13',
       '14',
       '15',
+      '16',
     ])
     for (const el of numbers) {
       expect(el).toHaveAttribute('aria-hidden', 'true')
@@ -419,7 +420,7 @@ describe('Spine', () => {
   it('gives every nav entry an icon', () => {
     renderAt('/dashboard')
     const links = Array.from(document.querySelectorAll('.nav-link'))
-    expect(links).toHaveLength(15)
+    expect(links).toHaveLength(16)
     for (const link of links) {
       const icon = link.querySelector('svg.nav-icon')
       expect(icon).not.toBeNull()

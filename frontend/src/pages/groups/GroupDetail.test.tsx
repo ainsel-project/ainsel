@@ -49,6 +49,12 @@ function mockFetch(resources: { items: unknown[] } = RESOURCES) {
       const path = String(url).split('?')[0]
       const ok = (payload: unknown) =>
         Promise.resolve(new Response(JSON.stringify(payload), { status: 200 }))
+      if (path.endsWith('/groups/g1/egress'))
+        return ok({
+          group: { domains: ['a.com'], presets: [] },
+          platform: { domains: ['corp.com'], presets: [] },
+          enforced: true,
+        })
       if (path.endsWith('/groups/g1/resources')) return ok(resources)
       if (path.endsWith('/groups/g1')) return ok({ group: GROUP, members: MEMBERS })
       if (path.endsWith('/users')) return ok([])
@@ -131,5 +137,19 @@ describe('GroupDetail resources section', () => {
 
     await waitFor(() => expect(screen.getByText('Members · 1')).toBeInTheDocument())
     expect(screen.getByText('alice')).toBeInTheDocument()
+  })
+})
+
+describe('GroupDetail egress section', () => {
+  it('shows the platform list as disabled rows linking to settings and edits the group list', async () => {
+    mockFetch()
+    renderPage()
+    const platformRow = await screen.findByLabelText('Egress · Platform domain corp.com')
+    expect(platformRow).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Edit in Settings' })).toHaveAttribute(
+      'href',
+      '/settings/egress',
+    )
+    expect(screen.getByLabelText('Domain 1')).toHaveValue('a.com')
   })
 })

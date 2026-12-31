@@ -40,6 +40,7 @@ import { GroupForm } from './pages/groups/GroupForm'
 import { GroupList } from './pages/groups/GroupList'
 import { MCPServerList } from './pages/mcp-servers/MCPServerList'
 import { MCPServerForm } from './pages/mcp-servers/MCPServerForm'
+import { EgressSettings } from './pages/settings/EgressSettings'
 import { SkillList } from './pages/skills/SkillList'
 import { SkillForm } from './pages/skills/SkillForm'
 import { SkillDetail } from './pages/skills/SkillDetail'
@@ -142,6 +143,7 @@ export default function App() {
                 <Route path="mcp-servers" element={<MCPServerList />} />
                 <Route path="mcp-servers/new" element={<MCPServerForm />} />
                 <Route path="mcp-servers/:name" element={<MCPServerForm />} />
+                <Route path="egress" element={<EgressSettings />} />
               </Route>
               {/* All plugin surfaces share the roster-sidebar workspace
                   (issue #211): the Plugins spine button opens it, and the

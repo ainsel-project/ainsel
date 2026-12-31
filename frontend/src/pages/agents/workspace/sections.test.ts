@@ -20,6 +20,7 @@ describe('buildSections', () => {
       'runtime',
       'tools',
       'skills',
+      'egress',
       'triggers',
       'channel',
     ])
