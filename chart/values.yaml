@@ -115,26 +115,23 @@ agentEgress:
     # fail closed (intended; see "Tools that ignore the proxy" in
     # docs/configuration.md).
     enabled: false
+    # The proxy (services/egress-proxy, issue #478). It asks the hub which
+    # hosts each agent may reach; the lists live in the hub (Settings, group
+    # and agent pages), not in these values.
     image:
-      repository: ubuntu/squid
-      tag: "6.13-25.04_beta"
-      # Set to the digest of the build you validated; the tag then only
-      # records where that build came from.
+      repository: ainsel-egress-proxy
+      # Empty follows the chart's appVersion. Set a tag or digest only to pin
+      # a build.
+      tag: ""
       digest: ""
       pullPolicy: IfNotPresent
-    # Port the proxy listens on (rendered into the squid config, the service,
-    # and the agent-egress/egress-proxy NetworkPolicies).
+    # Port the proxy listens on (the service, the agent-egress/egress-proxy
+    # NetworkPolicies and the HTTP(S)_PROXY the operator injects).
     port: 3128
-    # Free-form allow-list of domains. Squid dstdomain semantics: an entry
-    # matches that domain AND every subdomain of it, with or without a leading
-    # dot — "api.openai.com" also allows "anything.api.openai.com". There is
-    # no exact-match form here, so list only domains whose whole subtree you
-    # are willing to tunnel.
-    allowedDomains: [] # e.g. ["openai.com", ".anthropic.com"]
-    # Named domain sets to switch on, rendered from the preset map in
-    # _helpers.tpl ("ainsel.egressPresets"). Available: github, npm, goproxy,
-    # pypi, crates. Unknown names fail rendering.
-    presets: [] # e.g. ["github", "npm"]
+    # allowedDomains and presets are gone (issue #478): the egress allow-lists
+    # are hub data now, edited in the console. Rendering fails while either is
+    # still set, so an upgrade cannot silently drop a list — re-enter it in
+    # Settings > Egress, then remove it here. See docs/upgrade-guide.md.
     # Extra destinations that must bypass the proxy; joined into NO_PROXY
     # (comma-separated entries allowed). The hub service, the namespace's
     # svc domain, the cluster DNS suffix and the proxy itself are always
@@ -162,13 +159,12 @@ agentEgress:
     podSecurityContext:
       seccompProfile:
         type: RuntimeDefault
-    # Squid starts as root and drops to the proxy user, so it keeps SETUID/
-    # SETGID; everything else is dropped.
     securityContext:
       allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
       capabilities:
         drop: ["ALL"]
-        add: ["SETUID", "SETGID"]
     imagePullSecrets: []
     priorityClassName: ""
     serviceAccount:

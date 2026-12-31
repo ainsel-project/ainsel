@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Golden-file tests for the agent egress rendering (issue #356).
+"""Golden-file tests for the agent egress rendering (issues #356, #478).
 
 Renders the chart with the egress proxy off (the default) and on, extracts
 the NetworkPolicy objects plus the proxy's own resources, and compares them
@@ -20,12 +20,12 @@ path fails even before the golden diff is reviewed:
 * proxy on: agent-egress has NO 443 rule anywhere, only hub 8080, scoped DNS
   and the proxy on the configured port; the egress-proxy policy is the only
   443-capable rule and it opens its own Ingress for the agent pods (the
-  namespace-wide default-deny-ingress is enforced on the proxy too); the squid
-  ConfigMap carries the merged preset + free-form allow-list as one complete
-  `acl` line per domain (Squid parses a directive per line, and nothing in CI
-  runs `squid -k parse`), with the localhost manager allowances the exec
-  probes need ordered ahead of every deny; the agent operator Deployment gets
-  EGRESS_PROXY_URL / EGRESS_NO_PROXY.
+  namespace-wide default-deny-ingress is enforced on the proxy too); the proxy
+  and the hub may talk to each other on the hub port, because the proxy reads
+  each agent's allow-list from the hub (issue #478); no allow-list renders in
+  the chart at all, and the removed allowedDomains/presets values fail the
+  render; the agent operator Deployment gets EGRESS_PROXY_URL /
+  EGRESS_NO_PROXY.
 
 Run with --update after intentional template changes to regenerate the
 goldens, then review the diff.
@@ -45,12 +45,7 @@ GOLDEN_DIR = CHART / "tests" / "golden"
 HELM = os.environ.get("HELM", "helm")
 
 PROXY_OFF_SETS = []
-PROXY_ON_SETS = [
-    "agentEgress.proxy.enabled=true",
-    "agentEgress.proxy.presets[0]=github",
-    "agentEgress.proxy.presets[1]=npm",
-    "agentEgress.proxy.allowedDomains[0]=api.openai.com",
-]
+PROXY_ON_SETS = ["agentEgress.proxy.enabled=true"]
 
 SCENARIOS = {
     "egress-proxy-off.yaml": PROXY_OFF_SETS,
@@ -142,6 +137,9 @@ def check_invariants(name, manifests):
             assert not doc_named(manifests, kind, "agent-egress-proxy"), (
                 f"proxy-off render must not create the {kind} agent-egress-proxy"
             )
+        assert "HUB_EGRESS_PROXY_ENABLED" not in doc_named(manifests, "Deployment", "hub"), (
+            "proxy-off render must not tell the hub the lists are enforced"
+        )
         operator = doc_named(manifests, "Deployment", "agent-operator")
         assert "EGRESS_PROXY_URL" not in operator, (
             "proxy-off render must not inject EGRESS_PROXY_URL (byte-stable "
@@ -175,41 +173,24 @@ def check_invariants(name, manifests):
         assert "port: 3128" in ingress_rules, (
             "egress-proxy ingress must allow the proxy port"
         )
-        squid = doc_named(manifests, "ConfigMap", "agent-egress-proxy")
-        assert squid, "squid ConfigMap missing with proxy enabled"
-        for host in (
-            "api.github.com",
-            "github.com",
-            "registry.npmjs.org",
-            "api.openai.com",
-        ):
-            assert re.search(
-                rf"(?m)^\s*acl allowed_hosts dstdomain {re.escape(host)}$", squid
-            ), f"squid allow-list missing {host}"
-        assert re.search(r"(?m)^\s*acl allowed_hosts dstdomain\s*$", squid) is None, (
-            "squid allow-list rendered an `acl` line with no argument: Squid "
-            "terminates a directive at the newline, so a multi-line value list "
-            "without continuations is a config parse error and squid exits at "
-            "startup — render one complete acl line per domain"
+        assert not doc_named(manifests, "ConfigMap", "agent-egress-proxy"), (
+            "the allow-list is hub data (issue #478): no proxy ConfigMap renders"
         )
-        assert "http_access allow manager localhost" in squid, (
-            "squid config must allow manager access from localhost, or the "
-            "squidclient mgr:info readiness/liveness probes are refused and the "
-            "proxy pod never becomes Ready"
+        proxy = doc_named(manifests, "Deployment", "agent-egress-proxy")
+        assert "ainsel-egress-proxy:" in proxy, "proxy must run the ainsel-egress-proxy image"
+        assert "name: HUB_URL" in proxy, "proxy must be told where the hub is"
+        egress_rules = egress_proxy.split("egress:", 1)[1]
+        assert "app.kubernetes.io/component: hub" in egress_rules and "port: 8080" in egress_rules, (
+            "egress-proxy policy must let the proxy reach the hub, or every "
+            "policy lookup fails and the proxy denies all agent egress"
         )
-        manager_allow = squid.find("http_access allow manager localhost")
-        deny_unsafe = squid.find("http_access deny !Safe_ports")
-        assert 0 <= manager_allow < deny_unsafe, (
-            "the localhost manager allow must precede deny !Safe_ports: the "
-            "probes dial the proxy port, which is not a Safe_port here"
+        assert "HUB_EGRESS_PROXY_ENABLED" in doc_named(manifests, "Deployment", "hub"), (
+            "the hub must know the proxy is on, so the console can show the "
+            "lists as enforced"
         )
-        assert "pypi.org" not in squid, (
-            "squid allow-list must only contain the enabled presets/domains"
-        )
-        deny = squid.find("http_access deny !allowed_hosts")
-        allow = squid.find("http_access allow CONNECT allowed_hosts")
-        assert 0 <= deny < allow, (
-            "squid config must deny non-allow-listed hosts before any allow"
+        hub = policy_named(manifests, "hub")
+        assert "app.kubernetes.io/component: agent-egress-proxy" in hub, (
+            "hub policy must admit the egress proxy on the hub port"
         )
         operator = doc_named(manifests, "Deployment", "agent-operator")
         assert "EGRESS_PROXY_URL" in operator, (
@@ -283,6 +264,24 @@ def check_dns_pod_selector():
     )
 
 
+def check_removed_values_fail():
+    """The chart-level allow-list moved into the hub (issue #478).
+
+    Ignoring a still-set list would turn an install's allow-list into "allow
+    all" on upgrade, so rendering must fail and say where the list goes now.
+    """
+    for value_set in (
+        "agentEgress.proxy.presets[0]=github",
+        "agentEgress.proxy.allowedDomains[0]=api.openai.com",
+    ):
+        cmd = [HELM, "template", "ainsel", str(CHART), "--set",
+               "agentEgress.proxy.enabled=true", "--set", value_set]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        assert result.returncode != 0 and "Settings > Egress" in result.stderr, (
+            f"{value_set} must fail the render with a pointer to Settings > Egress"
+        )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -295,6 +294,8 @@ def main():
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
     check_dns_pod_selector()
     print("ok dns pod selector")
+    check_removed_values_fail()
+    print("ok removed allow-list values fail")
     failures = []
     for name, value_sets in SCENARIOS.items():
         rendered = render(value_sets)

@@ -215,6 +215,12 @@ spec:
                   name: {{ $internalValidate.name | quote }}
                   key: {{ $internalValidate.key | quote }}
             {{- end }}
+            {{- if .Values.agentEgress.proxy.enabled }}
+            # The egress proxy applies the hub's egress allow-lists (issue
+            # #478); the hub tells the console whether they are enforced.
+            - name: HUB_EGRESS_PROXY_ENABLED
+              value: "true"
+            {{- end }}
             {{- if .Values.auth.requireAgentTokens }}
             # Agent-facing internal routes accept agents' own tokens only.
             - name: HUB_REQUIRE_AGENT_TOKENS

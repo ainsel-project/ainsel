@@ -127,55 +127,15 @@ openid profile email offline_access
 {{- end -}}
 
 {{/*
-Named domain presets for agentEgress.proxy.presets. Each preset is a list of
-domains in Squid dstdomain notation: an entry matches that domain AND every
-subdomain of it, with or without a leading dot — there is no exact-match form,
-so a preset may only list domains whose whole subtree is acceptable. Chart-side
-constants — adding a preset is one map entry here; values switch presets on by
-name.
+Refuse the chart-level egress allow-list that issue #478 moved into the hub.
+Silently ignoring it would turn an install's allow-list into "allow all" on
+upgrade; failing makes the operator re-enter it in Settings first.
 */}}
-{{- define "ainsel.egressPresets" -}}
-github:
-  - github.com
-  - api.github.com
-  - codeload.github.com
-  - githubusercontent.com
-  - objects.githubusercontent.com
-  - raw.githubusercontent.com
-npm:
-  - registry.npmjs.org
-  - registry.yarnpkg.com
-goproxy:
-  - proxy.golang.org
-  - sum.golang.org
-pypi:
-  - pypi.org
-  - files.pythonhosted.org
-crates:
-  - crates.io
-  - static.crates.io
-  - index.crates.io
+{{- define "ainsel.egressRemovedValues" -}}
+{{- $proxy := .Values.agentEgress.proxy -}}
+{{- if or $proxy.allowedDomains $proxy.presets -}}
+{{- fail "agentEgress.proxy.allowedDomains and agentEgress.proxy.presets were removed (issue #478): egress allow-lists are hub data now. Re-enter the list in the console under Settings > Egress (or with update_platform_egress), then remove both values. See docs/upgrade-guide.md." -}}
 {{- end -}}
-
-{{/*
-The merged agent-egress allow-list: preset domains (agentEgress.proxy.presets,
-resolved against "ainsel.egressPresets"; unknown names fail the render) plus
-the free-form agentEgress.proxy.allowedDomains, deduplicated and sorted so the
-rendered ConfigMap is stable. Takes the root context.
-Usage: {{ include "ainsel.egressAllowedDomains" . }}
-*/}}
-{{- define "ainsel.egressAllowedDomains" -}}
-{{- $presets := fromYaml (include "ainsel.egressPresets" .) -}}
-{{- $domains := list -}}
-{{- range $name := (default (list) .Values.agentEgress.proxy.presets) -}}
-{{- $known := get $presets $name -}}
-{{- if not $known -}}
-{{- fail (printf "agentEgress.proxy.presets: unknown preset %q (known: %s)" $name (keys $presets | sortAlpha | join ", ")) -}}
-{{- end -}}
-{{- $domains = concat $domains $known -}}
-{{- end -}}
-{{- $domains = concat $domains (default (list) .Values.agentEgress.proxy.allowedDomains) -}}
-{{- $domains | uniq | sortAlpha | join "\n" -}}
 {{- end -}}
 
 {{/*
