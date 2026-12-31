@@ -6,6 +6,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 
+	"github.com/ainsel-project/ainsel/shared/api/agenttoken"
 	ainselv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
 )
 
@@ -62,12 +63,15 @@ func buildSidecars(agent *ainselv1alpha1.Agent, agentName string, img *ainselv1a
 		// sidecar that could set its own HTTPS_PROXY is a one-line bypass
 		// of the egress policy (issue #356).
 		forced := egressProxyEnforcedNames()
+		// The agent token is platform-owned too: a sidecar never supplies
+		// its own (an MCP sidecar gets the agent's, below).
+		forced[agenttoken.EnvName] = true
 		if sc.MCPPath != "" {
 			userProvided := make(map[string]bool, len(sc.Env))
 			for _, e := range sc.Env {
 				userProvided[e.Name] = true
 			}
-			for _, pe := range platformSidecarEnv() {
+			for _, pe := range platformSidecarEnv(agent) {
 				if !userProvided[pe.Name] || forced[pe.Name] {
 					sidecarEnv = append(sidecarEnv, pe)
 				}
@@ -121,7 +125,7 @@ func buildSidecars(agent *ainselv1alpha1.Agent, agentName string, img *ainselv1a
 			{Name: "AGENT_NAME", Value: agent.Name},
 			{Name: "PORT", Value: "8081"},
 		}
-		chatSidecarEnv = append(chatSidecarEnv, platformSidecarEnv()...)
+		chatSidecarEnv = append(chatSidecarEnv, platformSidecarEnv(agent)...)
 		sidecars = append(sidecars, corev1.Container{
 			Name:  "chat",
 			Image: chatImage,

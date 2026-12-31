@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 import {
 	envInt,
+	hubAuthHeaders,
 	resolveEventDataMaxChars,
 	resolveInternalToken,
 	resolveNakDelayMs,
@@ -106,6 +107,19 @@ describe("resolveInternalToken", () => {
 		assert.throws(() => resolveInternalToken({ AGENT_TOKEN: "per-agent-token" }), /HUB_INTERNAL_VALIDATE_SECRET is not set/);
 	});
 
+	it("prefers the agent's own AINSEL_AGENT_TOKEN over the shared secret", () => {
+		const token = resolveInternalToken({
+			HUB_INTERNAL_VALIDATE_SECRET: "platform-token",
+			AINSEL_AGENT_TOKEN: "agt.a-1.secret",
+		});
+		assert.equal(token, "agt.a-1.secret");
+		assert.equal(resolveInternalToken({ AINSEL_AGENT_TOKEN: "agt.a-1.secret" }), "agt.a-1.secret");
+	});
+
+	it("falls back to the shared secret when the agent token is empty", () => {
+		assert.equal(resolveInternalToken({ AINSEL_AGENT_TOKEN: "", HUB_INTERNAL_VALIDATE_SECRET: "platform-token" }), "platform-token");
+	});
+
 	it("throws when the platform secret is missing or empty", () => {
 		assert.throws(() => resolveInternalToken({}), /HUB_INTERNAL_VALIDATE_SECRET is not set/);
 		assert.throws(() => resolveInternalToken({ HUB_INTERNAL_VALIDATE_SECRET: "" }), /HUB_INTERNAL_VALIDATE_SECRET is not set/);
@@ -178,4 +192,14 @@ describe("millisecond tunables", () => {
 			}
 		});
 	}
+});
+
+describe("hubAuthHeaders", () => {
+	it("sends an agent token as X-Agent-Token", () => {
+		assert.deepEqual(hubAuthHeaders("agt.a-1.secret"), { "X-Agent-Token": "agt.a-1.secret" });
+	});
+
+	it("sends the shared secret as X-Internal-Token", () => {
+		assert.deepEqual(hubAuthHeaders("platform-token"), { "X-Internal-Token": "platform-token" });
+	});
 });

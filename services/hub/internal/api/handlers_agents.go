@@ -805,12 +805,17 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 // here, before any sub-route dispatch, so that adding a new task sub-route
 // cannot accidentally ship unauthenticated.
 func (s *Server) handleInternalAgent(w http.ResponseWriter, r *http.Request) {
-	if !s.requireInternalToken(w, r) {
+	caller, ok := s.authenticateAgentREST(w, r)
+	if !ok {
 		return
 	}
 	name := extractName(r.URL.Path, "/api/internal/agents/")
 	if name == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "missing agent name")
+		return
+	}
+	// An agent token opens this agent's routes only (issue #458).
+	if refuseOtherAgent(w, caller, internalAgentName(r.URL.Path)) {
 		return
 	}
 

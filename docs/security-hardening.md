@@ -46,6 +46,45 @@ When `networkPolicy.enabled: true` (the default), agent pods are restricted to e
 
 Ingress to agent pods is denied by the namespace-wide default-deny policy.
 
+### Agent Tokens
+
+Every agent has a hub credential of its own ([#458](https://github.com/ainsel-project/ainsel/issues/458)).
+The agent-operator mints a random token per Agent into the Secret
+`agent-<name>-hub-token` (label `ainsel.dev/agent-hub-token: <name>`, owned by
+the Agent, so it is deleted with it). The runtime container and the MCP
+sidecars of that agent get it as `AINSEL_AGENT_TOKEN` through a
+`secretKeyRef`; it never appears as a literal in the pod spec.
+
+The hub reads the calling agent from the token, not from what the request
+says. With an agent token:
+
+| Route | What the token binds |
+|---|---|
+| `/api/internal/agents/<name>/…` (task fetch, ack, nack, sign-in) | `<name>` must be the token's agent, else 403 |
+| `/api/internal/task-logs`, `/api/internal/task-messages` | `agentName` in the body must be the token's agent (filled in when empty), else 403 |
+| `/api/internal/chat/sessions…` (chat sidecar) | only the token agent's sessions are listed; another agent's session answers 404 |
+| `/api/internal/agent-mcp`, `/api/internal/plugins/<id>/agent-mcp` | the bearer is the token; `X-Ainsel-Agent`, if sent, must match, else 403. Plugins receive the verified agent, so per-agent plugin data (such as an agent's memories) is reachable by that agent only |
+
+Before agent tokens, every agent held the same shared internal secret and
+stated its own name, so any agent could act as any other. The shared secret
+is still accepted on these routes by default, so agent images whose runner
+predates agent tokens keep working. Set `auth.requireAgentTokens: true` once
+every agent runs a current image: the routes above then refuse the shared
+secret.
+
+**Rotating** an agent's token: delete its Secret. The operator mints a new
+one on the next reconcile and the pod template's secret hash rolls a
+long-running agent onto it. The hub trusts a verified token for up to 30
+seconds without reading the Secret again, so the old token stops working
+within that window.
+
+**Not covered yet:** the agent's pods still receive the shared internal
+secret as `HUB_INTERNAL_VALIDATE_SECRET`, which other internal routes
+(event ingest, plugin routes) accept. Removing it from agent pods is the next
+step of #458. An agent can also read its own token, as it can read its other
+credentials ([#467](https://github.com/ainsel-project/ainsel/issues/467)); the
+token only ever grants that agent's own rights.
+
 ## Threat Model
 
 These controls protect against:

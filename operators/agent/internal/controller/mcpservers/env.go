@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ainsel-project/ainsel/shared/api/agenttoken"
 	ainselv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
 )
 
@@ -104,15 +105,25 @@ func isHubAgentEndpointURL(url, hubURL string) bool {
 }
 
 // TokenEnvValueWithPlatform is tokenEnvValue plus one platform exception: a
-// server pointing at one of the hub's own agent endpoints may use PluginTokenEnv
-// even though it is not an AgentImage env var (the operator injects it on every
-// agent container).
+// server pointing at one of the hub's own agent endpoints authenticates with
+// the agent's own token (agenttoken.EnvName, injected on every agent
+// container), whether its row names that variable or the older PluginTokenEnv.
+// The hub reads the calling agent from that token, so an agent can no longer
+// call a plugin or the platform plane as another agent by naming it in
+// X-Ainsel-Agent (issue #458). Neither name is an AgentImage env var, and
+// neither may be handed to any other URL.
 func TokenEnvValueWithPlatform(servers []ainselv1alpha1.AgentImageMCPServer, envNames map[string]bool, hubURL string) (string, []MissingEnvEntry) {
 	var parts []string
 	var missing []MissingEnvEntry
 	for _, s := range servers {
-		if s.TokenFromEnv == PluginTokenEnv && isHubAgentEndpointURL(s.URL, hubURL) {
-			parts = append(parts, fmt.Sprintf("%s=$(%s)", s.Name, s.TokenFromEnv))
+		if (s.TokenFromEnv == PluginTokenEnv || s.TokenFromEnv == agenttoken.EnvName) && isHubAgentEndpointURL(s.URL, hubURL) {
+			parts = append(parts, fmt.Sprintf("%s=$(%s)", s.Name, agenttoken.EnvName))
+			continue
+		}
+		if s.TokenFromEnv == agenttoken.EnvName {
+			// The agent's hub credential goes to the hub's agent endpoints
+			// only: a user-registered server must not collect it.
+			missing = append(missing, MissingEnvEntry{ServerName: s.Name, EnvVarName: s.TokenFromEnv})
 			continue
 		}
 		v, m := tokenEnvValue([]ainselv1alpha1.AgentImageMCPServer{s}, envNames)

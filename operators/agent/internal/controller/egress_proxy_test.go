@@ -146,7 +146,7 @@ func TestPlatformSidecarEnv_ProxyOrder(t *testing.T) {
 	t.Setenv("EGRESS_PROXY_URL", "http://agent-egress-proxy:3128")
 	t.Setenv("EGRESS_NO_PROXY", "cluster.local")
 
-	envs := platformSidecarEnv()
+	envs := platformSidecarEnv(&ainselv1alpha1.Agent{ObjectMeta: metav1.ObjectMeta{Name: "a-1"}})
 	got := envValues(t, envs)
 	if got["HUB_URL"] != "http://hub:8080" {
 		t.Errorf("HUB_URL = %q", got["HUB_URL"])

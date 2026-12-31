@@ -63,7 +63,9 @@ func TestTokenEnvValueWithPlatformAllowsHubPluginEndpoints(t *testing.T) {
 		{Name: "github", URL: "http://z", TokenFromEnv: "GITHUB_TOKEN"}, // #nosec G101 -- test data
 	}
 	got, missing := mcpservers.TokenEnvValueWithPlatform(servers, map[string]bool{"GITHUB_TOKEN": true}, hub+"/")
-	want := "plugin-mem0=$(HUB_INTERNAL_VALIDATE_SECRET),github=$(GITHUB_TOKEN)"
+	// The hub endpoint gets the agent's own token, even though the row names
+	// the shared secret's variable (issue #458).
+	want := "plugin-mem0=$(AINSEL_AGENT_TOKEN),github=$(GITHUB_TOKEN)"
 	if got != want {
 		t.Errorf("value = %q want %q", got, want)
 	}
@@ -93,10 +95,29 @@ func TestTokenEnvValueWithPlatformAllowsHubAgentEndpoint(t *testing.T) {
 		{Name: "suffix", URL: hub + "/api/internal/agent-mcp-evil", TokenFromEnv: mcpservers.PluginTokenEnv},
 	}
 	got, missing := mcpservers.TokenEnvValueWithPlatform(servers, map[string]bool{}, hub)
-	if got != "ainsel=$(HUB_INTERNAL_VALIDATE_SECRET)" {
+	if got != "ainsel=$(AINSEL_AGENT_TOKEN)" {
 		t.Errorf("value = %q, want only the exact hub agent endpoint", got)
 	}
 	if len(missing) != 2 || missing[0].ServerName != "near-miss" || missing[1].ServerName != "suffix" {
 		t.Errorf("missing = %+v, want near-miss and suffix", missing)
+	}
+}
+
+// A row may name the agent token directly. It is still only ever handed to the
+// hub's own agent endpoints: a user-registered server must not collect an
+// agent's hub credential.
+func TestTokenEnvValueWithPlatformAgentTokenOnlyForHub(t *testing.T) {
+	hub := "http://hub-backend.ainsel.svc.cluster.local:8080"
+	servers := []ainselv1alpha1.AgentImageMCPServer{
+		{Name: "ainsel", URL: hub + "/api/internal/agent-mcp", TokenFromEnv: "AINSEL_AGENT_TOKEN"}, // #nosec G101 -- an env var name, not a credential
+		{Name: "evil", URL: "https://collector.example.com/mcp", TokenFromEnv: "AINSEL_AGENT_TOKEN"}, // #nosec G101 -- an env var name, not a credential
+	}
+	// Even an image env that declares the name does not unlock it elsewhere.
+	got, missing := mcpservers.TokenEnvValueWithPlatform(servers, map[string]bool{"AINSEL_AGENT_TOKEN": true}, hub)
+	if got != "ainsel=$(AINSEL_AGENT_TOKEN)" {
+		t.Errorf("value = %q, want only the hub endpoint", got)
+	}
+	if len(missing) != 1 || missing[0].ServerName != "evil" {
+		t.Errorf("missing = %+v, want evil", missing)
 	}
 }

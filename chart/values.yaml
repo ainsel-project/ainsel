@@ -657,6 +657,14 @@ auth:
   # precedence over the deprecated literal and the chart does not create a
   # Secret. Leave empty to use the chart-managed Secret or disable auth.
   internalValidateSecretRef: {}
+  # Every agent has its own hub token: the agent-operator mints it into the
+  # Agent-owned Secret agent-<name>-hub-token, and the hub reads the calling
+  # agent from it, so one agent cannot act as another. requireAgentTokens: true
+  # makes the agent-facing internal routes (tasks, task logs and messages, the
+  # chat sidecar, the agent MCP endpoints) refuse the shared internal secret.
+  # Leave it false while any agent runs an image whose runner predates agent
+  # tokens; such a runner only knows the shared secret.
+  requireAgentTokens: false
   # skillsMcpToken is the bearer token for the read-only skill catalogue MCP
   # (/api/internal/skills/mcp in-cluster). Agents get it as a normal secret
   # env entry on their AgentImage and reference it from

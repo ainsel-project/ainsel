@@ -3008,6 +3008,7 @@ paths:
         invocation id.
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       parameters:
         - $ref: '#/components/parameters/resourceName'
@@ -3031,6 +3032,7 @@ paths:
       summary: Acknowledge a task (completes it and its invocation)
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       parameters:
         - $ref: '#/components/parameters/resourceName'
@@ -3052,6 +3054,7 @@ paths:
       summary: Report a failed task (requeues it and closes the invocation)
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       parameters:
         - $ref: '#/components/parameters/resourceName'
@@ -3079,6 +3082,7 @@ paths:
       summary: Accept agent log lines (feeds task_logs, which the logs/errors pages read)
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       requestBody:
         required: true
@@ -3097,6 +3101,7 @@ paths:
       summary: Accept agent conversation rows (feeds task_conversations)
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       requestBody:
         required: true
@@ -3138,6 +3143,7 @@ paths:
       summary: List chat sessions for the chat sidecar (every user)
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       parameters:
         - name: page
@@ -3165,6 +3171,7 @@ paths:
       summary: Fetch one chat session with its history (chat sidecar)
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -3184,6 +3191,7 @@ paths:
       summary: Append a reply/status message to a session (chat sidecar)
       tags: [internal]
       security:
+        - agentToken: []
         - internalToken: []
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -3280,6 +3288,7 @@ paths:
         is reported as a tool result with `isError`.
       tags: [internal]
       security:
+        - agentTokenBearer: []
         - internalToken: []
       parameters:
         - $ref: '#/components/parameters/pluginId'
@@ -3317,6 +3326,7 @@ paths:
         as a tool result with `isError`.
       tags: [internal]
       security:
+        - agentTokenBearer: []
         - internalToken: []
       parameters:
         - name: X-Ainsel-Agent
@@ -3396,6 +3406,25 @@ components:
       description: >-
         The shared `HUB_INTERNAL_VALIDATE_SECRET`, scoped to `/api/internal/*`
         only. The ingress does not publish that prefix.
+    agentToken:
+      type: apiKey
+      in: header
+      name: X-Agent-Token
+      description: >-
+        An agent's own hub token (`agt.<agent>.<secret>`, issue #458), minted by
+        the agent-operator into the Agent-owned Secret `agent-<name>-hub-token`
+        and injected as `AINSEL_AGENT_TOKEN`. The hub reads the calling agent
+        from it: a path segment or body field naming another agent answers
+        403, and chat routes show the token agent's sessions only. With
+        `HUB_REQUIRE_AGENT_TOKENS=true` the agent routes accept only this
+        scheme, not `internalToken`.
+    agentTokenBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        The agent token of `agentToken`, sent as the bearer of the agent MCP
+        endpoints. `X-Ainsel-Agent` may then be left out; naming another agent
+        there answers 403.
     skillsMcpToken:
       type: http
       scheme: bearer

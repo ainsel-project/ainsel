@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,18 +83,12 @@ func (s *Server) handleAgentMCP(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "platform agent MCP disabled")
 		return
 	}
-	if s.internalValidateSecret == "" {
-		httpx.WriteError(w, http.StatusServiceUnavailable, "internal endpoints disabled")
-		return
-	}
-	provided, ok := internalBearerToken(r.Header.Get("Authorization"))
-	if !ok || subtle.ConstantTimeCompare([]byte(provided), []byte(s.internalValidateSecret)) != 1 {
-		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	caller, ok := agentMCPCallerFrom(r)
+	auth, ok := s.authenticateAgentBearer(w, r)
 	if !ok {
-		httpx.WriteError(w, http.StatusBadRequest, "missing or invalid X-Ainsel-Agent or X-Ainsel-Invocation-Id")
+		return
+	}
+	caller, ok := s.agentMCPCaller(w, r, auth)
+	if !ok {
 		return
 	}
 	// Attribution, not authorisation: nothing on this plane is scoped by it

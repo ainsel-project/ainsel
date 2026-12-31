@@ -118,7 +118,7 @@ func TestSendReply(t *testing.T) {
 	ct := NewChatTools(srv.URL, "test-token", "developer")
 	result, err := ct.SendReply(context.Background(), reqWithArgs(map[string]any{
 		"session_id": "sess-1",
-		"content":     "hello there",
+		"content":    "hello there",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -201,5 +201,37 @@ func TestSendReplyHubError(t *testing.T) {
 	}
 	if !result.IsError {
 		t.Fatal("expected error from hub 500")
+	}
+}
+
+// The sidecar sends the agent's own token as X-Agent-Token (issue #458) and
+// the shared secret as X-Internal-Token, never both.
+func TestHubAuthHeaderFollowsTokenKind(t *testing.T) {
+	for _, tc := range []struct {
+		token, header string
+	}{
+		{"agt.developer.c2VjcmV0", "X-Agent-Token"},
+		{"shared-secret", "X-Internal-Token"},
+	} {
+		var got http.Header
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r.Header.Clone()
+			_ = json.NewEncoder(w).Encode([]map[string]any{})
+		}))
+		ct := NewChatTools(srv.URL, tc.token, "developer")
+		if _, err := ct.ListSessions(context.Background(), mcp.CallToolRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		if got.Get(tc.header) != tc.token {
+			t.Errorf("token %q: %s = %q", tc.token, tc.header, got.Get(tc.header))
+		}
+		other := "X-Internal-Token"
+		if tc.header == other {
+			other = "X-Agent-Token"
+		}
+		if got.Get(other) != "" {
+			t.Errorf("token %q also sent as %s", tc.token, other)
+		}
 	}
 }

@@ -22,8 +22,11 @@ type Config struct {
 	// The operator sets this env var on the agent pod.
 	AgentName string
 
-	// HubInternalToken is the shared secret for bypassing OIDC auth on
-	// hub internal endpoints.
+	// HubInternalToken is the credential for the hub's internal chat
+	// endpoints: the agent's own token (AINSEL_AGENT_TOKEN, issue #458) when
+	// the operator injects one, the shared HUB_INTERNAL_VALIDATE_SECRET
+	// otherwise. With the agent token the hub shows this sidecar its own
+	// agent's sessions only.
 	HubInternalToken string
 
 	// TaskDir is the directory a task pod's containers share, set by the operator
@@ -40,7 +43,7 @@ func Load() Config {
 		Port:             envInt("PORT", 8081),
 		HubURL:           envStr("HUB_URL", ""),
 		AgentName:        envStr("AGENT_NAME", ""),
-		HubInternalToken: envStr("HUB_INTERNAL_VALIDATE_SECRET", ""),
+		HubInternalToken: envStr("AINSEL_AGENT_TOKEN", envStr("HUB_INTERNAL_VALIDATE_SECRET", "")),
 		TaskDir:          envStr("AINSEL_TASK_DIR", ""),
 	}
 }

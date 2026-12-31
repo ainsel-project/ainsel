@@ -216,7 +216,7 @@ func platformManagedAgentEnv() map[string]string {
 // configured manually per AgentImage. The egress proxy vars are included
 // when configured and are platform-enforced (see
 // egressProxyEnforcedNames in sidecars.go).
-func platformSidecarEnv() []corev1.EnvVar {
+func platformSidecarEnv(agent *ainselv1alpha1.Agent) []corev1.EnvVar {
 	var envs []corev1.EnvVar
 	if hubURL := resolveHubURL(); hubURL != "" {
 		envs = append(envs, corev1.EnvVar{Name: "HUB_URL", Value: hubURL})
@@ -224,6 +224,9 @@ func platformSidecarEnv() []corev1.EnvVar {
 	if token := resolveHubInternalToken(); token != "" {
 		envs = append(envs, corev1.EnvVar{Name: "HUB_INTERNAL_VALIDATE_SECRET", Value: token})
 	}
+	// The agent's own hub token (issue #458): the chat sidecar speaks to the
+	// hub for this agent, so it carries the agent's credential.
+	envs = append(envs, agentTokenEnv(agent))
 	envs = append(envs, egressProxyEnvList()...)
 	return envs
 }

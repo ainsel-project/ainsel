@@ -530,7 +530,8 @@ func (s *Server) broadcastAgentError(agentName, errMsg, invocationID string) {
 
 // handleIngestTaskLog accepts POST /api/internal/task-logs from agent runtimes.
 func (s *Server) handleIngestTaskLog(w http.ResponseWriter, r *http.Request) {
-	if !s.requireInternalToken(w, r) {
+	caller, ok := s.authenticateAgentREST(w, r)
+	if !ok {
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -541,6 +542,13 @@ func (s *Server) handleIngestTaskLog(w http.ResponseWriter, r *http.Request) {
 	var entry tasklogs.Entry
 	if err := json.NewDecoder(r.Body).Decode(&entry); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		return
+	}
+	// A verified agent writes its own log lines only (issue #458).
+	if caller.verified() && entry.AgentName == "" {
+		entry.AgentName = caller.agent
+	}
+	if refuseOtherAgent(w, caller, entry.AgentName) {
 		return
 	}
 
@@ -563,7 +571,8 @@ func (s *Server) handleIngestTaskLog(w http.ResponseWriter, r *http.Request) {
 
 // handleIngestTaskMessage accepts POST /api/internal/task-messages from agent runtimes.
 func (s *Server) handleIngestTaskMessage(w http.ResponseWriter, r *http.Request) {
-	if !s.requireInternalToken(w, r) {
+	caller, ok := s.authenticateAgentREST(w, r)
+	if !ok {
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -574,6 +583,14 @@ func (s *Server) handleIngestTaskMessage(w http.ResponseWriter, r *http.Request)
 	var msg tasklogs.ConversationMessage
 	if err := json.NewDecoder(r.Body).Decode(&msg); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON body: "+err.Error())
+		return
+	}
+	// A verified agent writes its own conversation only (issue #458): the
+	// rows feed token and cost accounting per agent.
+	if caller.verified() && msg.AgentName == "" {
+		msg.AgentName = caller.agent
+	}
+	if refuseOtherAgent(w, caller, msg.AgentName) {
 		return
 	}
 

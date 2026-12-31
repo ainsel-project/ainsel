@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -53,18 +52,12 @@ type agentMCPCaller struct {
 // 401; missing or malformed agent name → 400; plugin missing, disabled, not
 // Ready, or without an MCP surface → 404; plugin unreachable → 502.
 func (s *Server) handlePluginAgentMCP(w http.ResponseWriter, r *http.Request, pluginID string) {
-	if s.internalValidateSecret == "" {
-		httpx.WriteError(w, http.StatusServiceUnavailable, "internal endpoints disabled")
-		return
-	}
-	provided, ok := internalBearerToken(r.Header.Get("Authorization"))
-	if !ok || subtle.ConstantTimeCompare([]byte(provided), []byte(s.internalValidateSecret)) != 1 {
-		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	caller, ok := agentMCPCallerFrom(r)
+	auth, ok := s.authenticateAgentBearer(w, r)
 	if !ok {
-		httpx.WriteError(w, http.StatusBadRequest, "missing or invalid X-Ainsel-Agent or X-Ainsel-Invocation-Id")
+		return
+	}
+	caller, ok := s.agentMCPCaller(w, r, auth)
+	if !ok {
 		return
 	}
 
@@ -193,6 +186,27 @@ func agentMCPCallerFrom(r *http.Request) (agentMCPCaller, bool) {
 		return agentMCPCaller{}, false
 	}
 	return agentMCPCaller{agentName: agentName, invocationID: invocationID}, true
+}
+
+// agentMCPCaller is the caller of an agent MCP endpoint. With an agent token
+// the agent is the token's (issue #458): X-Ainsel-Agent may be left out, and
+// naming another agent there is refused, so a plugin's per-agent data (an
+// agent's memories, say) is reachable only by that agent. With the shared
+// secret (legacy) X-Ainsel-Agent is required and taken at its word, as
+// before. It writes the error response and returns false when refused.
+func (s *Server) agentMCPCaller(w http.ResponseWriter, r *http.Request, auth agentCaller) (agentMCPCaller, bool) {
+	if auth.verified() && r.Header.Get("X-Ainsel-Agent") == "" {
+		r.Header.Set("X-Ainsel-Agent", auth.agent)
+	}
+	caller, ok := agentMCPCallerFrom(r)
+	if !ok {
+		httpx.WriteError(w, http.StatusBadRequest, "missing or invalid X-Ainsel-Agent or X-Ainsel-Invocation-Id")
+		return agentMCPCaller{}, false
+	}
+	if refuseOtherAgent(w, auth, caller.agentName) {
+		return agentMCPCaller{}, false
+	}
+	return caller, true
 }
 
 // internalBearerToken extracts the token from an "Authorization: Bearer <t>"
