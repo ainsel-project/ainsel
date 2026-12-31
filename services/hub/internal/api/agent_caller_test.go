@@ -22,9 +22,12 @@ func (f fakeAgentTokens) Verify(_ context.Context, token string) (string, error)
 }
 
 const (
-	tokenA1 = "agt.a-1.c2VjcmV0LW9uZQ"
-	tokenA2 = "agt.a-2.c2VjcmV0LXR3bw"
+	tokenA1 = "agt.a-1.c2VjcmV0LW9uZQ" // #nosec G101 -- fake test token
+	tokenA2 = "agt.a-2.c2VjcmV0LXR3bw" // #nosec G101 -- fake test token
 )
+
+// forgedA1 has a-1's shape but not its secret.
+const forgedA1 = "agt.a-1.forged" // #nosec G101 -- fake test token
 
 func agentTokenServer(t *testing.T) *Server {
 	t.Helper()
@@ -62,7 +65,7 @@ func TestInternalTaskGuardAgentToken(t *testing.T) {
 	if code := callAPI(t, s, http.MethodPost, "/api/internal/agents/a-2/tasks/7/ack", "", map[string]string{"X-Agent-Token": tokenA1}); code != http.StatusForbidden || got != "" {
 		t.Fatalf("other agent: got %d (handler saw %q), want 403", code, got)
 	}
-	if code := callAPI(t, s, http.MethodPost, "/api/internal/agents/a-1/tasks/7/ack", "", map[string]string{"X-Agent-Token": "agt.a-1.forged"}); code != http.StatusUnauthorized || got != "" {
+	if code := callAPI(t, s, http.MethodPost, "/api/internal/agents/a-1/tasks/7/ack", "", map[string]string{"X-Agent-Token": forgedA1}); code != http.StatusUnauthorized || got != "" {
 		t.Fatalf("invalid token: got %d (handler saw %q), want 401", code, got)
 	}
 }
@@ -117,7 +120,7 @@ func TestAgentMCPEndpointsBindToTokenAgent(t *testing.T) {
 		}
 		// A bad agent token is a 401, not a fall-through to the shared secret.
 		code = callAPI(t, s, http.MethodPost, path, "{}", map[string]string{
-			"Authorization":  "Bearer agt.a-1.forged",
+			"Authorization":  "Bearer " + forgedA1,
 			"X-Ainsel-Agent": "a-1",
 		})
 		if code != http.StatusUnauthorized {
