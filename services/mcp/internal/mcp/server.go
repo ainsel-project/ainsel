@@ -169,6 +169,15 @@ func New(log *slog.Logger, b Backends) *server.MCPServer {
 	s.AddTool(userTokenTools.CreateUserTokenTool(), userTokenTools.CreateUserToken)
 	s.AddTool(userTokenTools.RevokeUserTokenTool(), userTokenTools.RevokeUserToken)
 
+	// Egress allow-lists per platform, group and agent (issue #478).
+	egressTools := tools.NewEgressTools(b.HubURL)
+	s.AddTool(egressTools.GetPlatformEgressTool(), egressTools.GetPlatformEgress)
+	s.AddTool(egressTools.UpdatePlatformEgressTool(), egressTools.UpdatePlatformEgress)
+	s.AddTool(egressTools.GetGroupEgressTool(), egressTools.GetGroupEgress)
+	s.AddTool(egressTools.UpdateGroupEgressTool(), egressTools.UpdateGroupEgress)
+	s.AddTool(egressTools.GetAgentEgressTool(), egressTools.GetAgentEgress)
+	s.AddTool(egressTools.UpdateAgentEgressTool(), egressTools.UpdateAgentEgress)
+
 	// The authz audit trail (admin-only, secret-free rows).
 	auditTools := tools.NewAuditTools(b.HubURL)
 	s.AddTool(auditTools.ListAuthEventsTool(), auditTools.ListAuthEvents)
