@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ainsel-project/ainsel/services/hub/internal/authz"
+	"github.com/ainsel-project/ainsel/services/hub/internal/egressrules"
 	"github.com/ainsel-project/ainsel/services/hub/internal/httpx"
 	"github.com/ainsel-project/ainsel/services/hub/internal/mcpservers"
 	"github.com/ainsel-project/ainsel/services/hub/internal/personas"
@@ -753,6 +754,12 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Egress allow-list of the agent (issue #478, handlers_egress.go).
+	if agent, ok := cutEgressSuffix(name); ok {
+		s.handleAgentEgress(w, r, agent)
+		return
+	}
+
 	// Agent-scoped persona: inline content editing with copy-on-write
 	// ownership (see handlers_agent_persona.go).
 	if strings.HasSuffix(name, "/persona") {
@@ -816,6 +823,11 @@ func (s *Server) handleInternalAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	// An agent token opens this agent's routes only (issue #458).
 	if refuseOtherAgent(w, caller, internalAgentName(r.URL.Path)) {
+		return
+	}
+
+	if agent, ok := cutEgressSuffix(name); ok {
+		s.handleInternalAgentEgress(w, r, caller, agent)
 		return
 	}
 
@@ -1637,6 +1649,11 @@ func (s *Server) deleteAgent(r *http.Request, w http.ResponseWriter, name string
 	// Clean up ownership record.
 	if err := s.authzStore.DeleteResourceGroup(ctx, "agent", name); err != nil {
 		slog.Error("delete ownership", "error", err, "resource", name)
+	}
+	// And its egress allow-list, so a new agent of the same name starts
+	// without one.
+	if err := s.egress.Delete(ctx, egressrules.ScopeAgent, name); err != nil {
+		slog.Error("delete egress allow-list", "error", err, "agent", name)
 	}
 
 	w.WriteHeader(http.StatusNoContent)

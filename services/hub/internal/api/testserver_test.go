@@ -74,6 +74,7 @@ func testDeps(t *testing.T) Deps {
 		SignIn:          signin.NewPgStore(pool),
 		TaskLogs:        tasklogs.NewStore(nil),
 		AuditEvents:     &recordingAuditStore{},
+		Egress:          newMemEgressStore(),
 		Telemetry:       telemetry.NewStore(nil),
 	}
 }

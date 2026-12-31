@@ -324,6 +324,7 @@ func wireAPIServer(c *container, cfg containerConfig, plan authPlan) (*api.Serve
 		SignIn:          c.signInStore,
 		TaskLogs:        c.taskLogStore,
 		AuditEvents:     c.auditEventStore,
+		Egress:          c.egressStore,
 		Telemetry:       c.telemetryStore,
 
 		Prom:        c.promClient,
@@ -338,6 +339,7 @@ func wireAPIServer(c *container, cfg containerConfig, plan authPlan) (*api.Serve
 		AgentMCPEnabled:        agentMCPEnabled(),
 		InternalValidateSecret: internalValidateSecret,
 		RequireAgentTokens:     requireAgentTokens(),
+		EgressEnforced:         strings.EqualFold(strings.TrimSpace(os.Getenv("HUB_EGRESS_PROXY_ENABLED")), "true"),
 		WSAllowedOrigins:       wsAllowedOrigins,
 		MetricsSource:          source,
 		RateLimitRPS:           plan.rateLimitRPS,

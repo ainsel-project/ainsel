@@ -53,6 +53,13 @@ const (
 	TypeMCPServerForceDeleted = "mcp_server_force_deleted"
 )
 
+// Egress allow-list events (issue #478): one per stored change to the
+// platform, a group's or an agent's list. Target is "platform", "group:<id>"
+// or "agent:<name>"; the lists themselves go to the matching log line.
+const (
+	TypeEgressAllowListChanged = "egress_allow_list_changed"
+)
+
 // Outcomes. Every event is recorded as exactly one of these.
 const (
 	OutcomeSuccess = "success"

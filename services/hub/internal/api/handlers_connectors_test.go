@@ -47,6 +47,7 @@ func testServer(t *testing.T, objects ...runtime.Object) *Server {
 		// The audit sink is required too; recording an auth event is best-effort
 		// and must not need a nil guard. Tests assert on their own sink.
 		authEvents:     &recordingAuditStore{},
+		egress:         newMemEgressStore(),
 		chat:           chat.NewStore(deadPool(t)),
 		taskLogs:       tasklogs.NewStore(nil),
 		authzStore:     store,

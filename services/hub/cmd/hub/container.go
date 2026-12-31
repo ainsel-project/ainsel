@@ -13,6 +13,7 @@ import (
 	"github.com/ainsel-project/ainsel/services/hub/internal/channels"
 	"github.com/ainsel-project/ainsel/services/hub/internal/chat"
 	"github.com/ainsel-project/ainsel/services/hub/internal/cron"
+	"github.com/ainsel-project/ainsel/services/hub/internal/egressrules"
 	"github.com/ainsel-project/ainsel/services/hub/internal/eventqueue"
 	"github.com/ainsel-project/ainsel/services/hub/internal/invocations"
 	"github.com/ainsel-project/ainsel/services/hub/internal/mcpservers"
@@ -88,6 +89,8 @@ type container struct {
 	taskLogStore  *tasklogs.Store
 	// auditEventStore persists the auth-event audit trail (issue #116).
 	auditEventStore *auditevents.Store
+	// egressStore holds the egress allow-lists (issue #478).
+	egressStore *egressrules.Store
 }
 
 // containerDeps holds optional injectable dependencies for testing.
@@ -251,6 +254,7 @@ func newContainer(ctx context.Context, cfg containerConfig, deps containerDeps) 
 	c.chatStore = chat.NewStore(pool)
 	c.taskLogStore = tasklogs.NewStore(pool)
 	c.auditEventStore = auditevents.NewStore(pool)
+	c.egressStore = egressrules.NewStore(pool)
 	c.telemetryStore = telemetry.NewStore(pool)
 
 	// --- API server + auth middleware ---
