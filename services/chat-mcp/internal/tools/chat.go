@@ -227,7 +227,7 @@ func (t *ChatTools) hubRequestWithCodes(ctx context.Context, method, path string
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if t.HubInternalToken != "" {
-		req.Header.Set("X-Internal-Token", t.HubInternalToken)
+		req.Header.Set(hubAuthHeader(t.HubInternalToken), t.HubInternalToken)
 	}
 	resp, err := t.HTTPClient.Do(req)
 	if err != nil {
@@ -244,4 +244,14 @@ func (t *ChatTools) hubRequestWithCodes(ctx context.Context, method, path string
 		}
 	}
 	return nil, fmt.Errorf("hub returned %d: %s", resp.StatusCode, string(respBody))
+}
+
+// hubAuthHeader is the header a hub credential travels in: X-Agent-Token for
+// an agent's own token ("agt.<agent>.<secret>", issue #458), X-Internal-Token
+// for the shared secret.
+func hubAuthHeader(token string) string {
+	if strings.HasPrefix(token, "agt.") {
+		return "X-Agent-Token"
+	}
+	return "X-Internal-Token"
 }

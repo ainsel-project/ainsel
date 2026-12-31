@@ -215,6 +215,11 @@ spec:
                   name: {{ $internalValidate.name | quote }}
                   key: {{ $internalValidate.key | quote }}
             {{- end }}
+            {{- if .Values.auth.requireAgentTokens }}
+            # Agent-facing internal routes accept agents' own tokens only.
+            - name: HUB_REQUIRE_AGENT_TOKENS
+              value: "true"
+            {{- end }}
             {{- if .Values.auth.skillsMcpToken }}
             # Bearer token for the read-only skill catalogue MCP. Separate
             # from HUB_INTERNAL_VALIDATE_SECRET on purpose: that one is the

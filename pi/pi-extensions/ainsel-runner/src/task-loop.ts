@@ -14,6 +14,7 @@ import {
 	resolveTurnSettleTimeoutMs,
 	resolveTurnTimeoutMs,
 	turnTimeoutMessage,
+	hubAuthHeaders,
 } from "./config.ts";
 import { logError, logInfo } from "./logging.ts";
 import {
@@ -265,7 +266,7 @@ export async function runOneShot(
 	let resp: Response;
 	try {
 		resp = await fetch(`${hubUrl}/api/internal/agents/${agentName}/tasks/${taskId}`, {
-			headers: { "X-Internal-Token": token },
+			headers: hubAuthHeaders(token),
 		});
 	} catch (err) {
 		logError("task fetch request failed", {

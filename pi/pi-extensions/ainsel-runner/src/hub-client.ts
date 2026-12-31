@@ -9,7 +9,7 @@
  * out of this refactor.
  */
 
-import { resolveNakDelayMs, resolvePostTimeoutMs } from "./config.ts";
+import { hubAuthHeaders, resolveNakDelayMs, resolvePostTimeoutMs } from "./config.ts";
 import { logError } from "./logging.ts";
 import type { PiMessage } from "./pi-types.ts";
 import { toConversationPayloads, type ConversationPayload, type SerializeMeta } from "./conversation.ts";
@@ -37,7 +37,7 @@ export async function ackTask(hubUrl: string, token: string, agentName: string, 
 	try {
 		await fetch(`${hubUrl}/api/internal/agents/${agentName}/tasks/${taskId}/ack`, {
 			method: "POST",
-			headers: { "X-Internal-Token": token },
+			headers: hubAuthHeaders(token),
 		});
 	} catch (err) {
 		logError("ack failed", { task_id: taskId, err: String(err) });
@@ -48,7 +48,7 @@ export async function nackTask(hubUrl: string, token: string, agentName: string,
 	try {
 		await fetch(`${hubUrl}/api/internal/agents/${agentName}/tasks/${taskId}/nack`, {
 			method: "POST",
-			headers: { "X-Internal-Token": token, "Content-Type": "application/json" },
+			headers: { ...hubAuthHeaders(token), "Content-Type": "application/json" },
 			body: JSON.stringify({ error, delay_ms: resolveNakDelayMs() }),
 		});
 	} catch (err) {
@@ -60,7 +60,7 @@ export async function postTaskLog(hubUrl: string, token: string, agentName: stri
 	try {
 		await fetch(`${hubUrl}/api/internal/task-logs`, {
 			method: "POST",
-			headers: { "X-Internal-Token": token, "Content-Type": "application/json" },
+			headers: { ...hubAuthHeaders(token), "Content-Type": "application/json" },
 			body: JSON.stringify({ correlationId, invocationId, agentName, level, message, fields }),
 		});
 	} catch { /* best-effort */ }
@@ -74,7 +74,7 @@ export async function postTaskMessages(hubUrl: string, token: string, payloads: 
 		try {
 			await fetch(`${hubUrl}/api/internal/task-messages`, {
 				method: "POST",
-				headers: { "X-Internal-Token": token, "Content-Type": "application/json" },
+				headers: { ...hubAuthHeaders(token), "Content-Type": "application/json" },
 				body: JSON.stringify(p),
 				signal: AbortSignal.timeout(resolvePostTimeoutMs()),
 			});

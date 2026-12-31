@@ -145,18 +145,33 @@ export function requiredModel(): string {
 }
 
 /**
- * resolveInternalToken returns the token sent as X-Internal-Token to the
- * hub's internal endpoints (task fetch, ack, nack). It is the platform-managed
- * HUB_INTERNAL_VALIDATE_SECRET, injected by the agent-operator from the
- * chart's shared auth.internalValidateSecret. The legacy AGENT_TOKEN name
- * was removed: it carried the same shared secret under a misleading
- * per-agent-sounding name and a mis-set value broke the claim path
- * (incident 2026-08-07).
+ * resolveInternalToken returns the credential the runner sends to the hub's
+ * internal endpoints (task fetch, ack, nack, task logs and messages).
+ *
+ * It prefers AINSEL_AGENT_TOKEN, the agent's own token, which the
+ * agent-operator injects from the agent's token Secret: the hub reads the
+ * calling agent from it (issue #458). Without one — an operator that predates
+ * agent tokens — it falls back to the shared HUB_INTERNAL_VALIDATE_SECRET.
+ * hubAuthHeaders picks the matching header. The legacy AGENT_TOKEN name was
+ * removed: it carried the shared secret under a misleading per-agent-sounding
+ * name and a mis-set value broke the claim path (incident 2026-08-07).
  */
 export function resolveInternalToken(env: NodeJS.ProcessEnv = process.env): string {
-	const token = env.HUB_INTERNAL_VALIDATE_SECRET;
+	const token = env.AINSEL_AGENT_TOKEN || env.HUB_INTERNAL_VALIDATE_SECRET;
 	if (!token) {
-		throw new Error("HUB_INTERNAL_VALIDATE_SECRET is not set");
+		throw new Error("HUB_INTERNAL_VALIDATE_SECRET is not set (and no AINSEL_AGENT_TOKEN)");
 	}
 	return token;
+}
+
+/** An agent token has the shape "agt.<agent>.<secret>" (shared/api/agenttoken). */
+const AGENT_TOKEN_PREFIX = "agt.";
+
+/**
+ * hubAuthHeaders is the auth header for a token from resolveInternalToken:
+ * X-Agent-Token for the agent's own token, X-Internal-Token for the shared
+ * secret.
+ */
+export function hubAuthHeaders(token: string): Record<string, string> {
+	return token.startsWith(AGENT_TOKEN_PREFIX) ? { "X-Agent-Token": token } : { "X-Internal-Token": token };
 }

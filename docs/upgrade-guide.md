@@ -269,6 +269,22 @@ helm rollback ainsel <revision> -n <namespace>
 
 ### Unreleased
 
+#### Every agent gets its own hub token
+
+The agent-operator now mints a token per Agent into the Agent-owned Secret
+`agent-<name>-hub-token` and hands it to the agent's runtime and MCP sidecars as
+`AINSEL_AGENT_TOKEN` ([#458](https://github.com/ainsel-project/ainsel/issues/458)).
+The hub reads the calling agent from it, so one agent can no longer fetch
+another's tasks, write its logs, read its chat sessions or call a plugin as it.
+See [Agent tokens](security-hardening.md#agent-tokens).
+
+Nothing has to be configured. On upgrade, every agent pod restarts once: the pod
+template gains the new env entry, and the token Secret joins the secret hash.
+The shared internal secret keeps working on agent routes, so agents on a custom
+image whose runner predates agent tokens are not locked out. Once every agent
+runs a current image, set `auth.requireAgentTokens: true` to refuse the shared
+secret there.
+
 #### Moving the internal-validation credential to a Secret
 
 `auth.internalValidateSecret` is deprecated. The chart now puts the credential

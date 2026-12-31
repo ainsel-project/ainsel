@@ -337,6 +337,7 @@ func wireAPIServer(c *container, cfg containerConfig, plan authPlan) (*api.Serve
 		SkillsMCPToken:         skillsMCPToken,
 		AgentMCPEnabled:        agentMCPEnabled(),
 		InternalValidateSecret: internalValidateSecret,
+		RequireAgentTokens:     requireAgentTokens(),
 		WSAllowedOrigins:       wsAllowedOrigins,
 		MetricsSource:          source,
 		RateLimitRPS:           plan.rateLimitRPS,
@@ -449,4 +450,18 @@ func buildOIDCPlusLocalChain(ctx context.Context, c *container, oidcCfg oidc.Con
 	slog.Info("oidc+local auth enabled", "issuer", oidcCfg.Issuer, "audience", oidcCfg.Audience, "loginEndpoint", "/api/v1/auth/login",
 		"passwordMinLength", policy.MinLength, "passwordCharacterClasses", policy.RequireClasses)
 	return pluginChain.Middleware(disabledGuard, fallbackChain), secret, policy, userInfoURL, nil
+}
+
+// requireAgentTokensEnv switches the agent-facing internal routes to agent
+// tokens only (issue #458): the shared internal secret is then refused there.
+const requireAgentTokensEnv = "HUB_REQUIRE_AGENT_TOKENS" // #nosec G101 -- an env var name, not a credential
+
+func requireAgentTokens() bool {
+	on := strings.EqualFold(strings.TrimSpace(os.Getenv(requireAgentTokensEnv)), "true")
+	if on {
+		slog.Info("agent tokens required on agent-facing internal routes")
+	} else {
+		slog.Info("agent tokens accepted; the shared internal secret still works on agent routes (" + requireAgentTokensEnv + " not true)")
+	}
+	return on
 }

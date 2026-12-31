@@ -459,15 +459,27 @@ const internalChatSessionsPrefix = "/api/internal/chat/sessions/"
 // handleInternalChatSessions handles /api/internal/chat/sessions.
 // Only GET (list sessions) is exposed to the sidecar.
 func (s *Server) handleInternalChatSessions(w http.ResponseWriter, r *http.Request) {
-	if !s.requireInternalToken(w, r) {
+	caller, ok := s.authenticateAgentREST(w, r)
+	if !ok {
 		return
 	}
 	if r.Method != http.MethodGet {
 		httpx.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	// Unrestricted: the sidecar is authenticated by X-Internal-Token and
-	// serves every user's conversations.
+	// The sidecar serves every user's conversations with its agent. With an
+	// agent token it sees that agent's sessions only (issue #458): ?agent= is
+	// pinned to the verified agent. With the shared secret (legacy) the list
+	// stays unrestricted, as before.
+	if caller.verified() {
+		q := r.URL.Query()
+		if a := q.Get("agent"); a != "" && a != caller.agent {
+			httpx.WriteError(w, http.StatusForbidden, "agent token does not belong to this agent")
+			return
+		}
+		q.Set("agent", caller.agent)
+		r.URL.RawQuery = q.Encode()
+	}
 	s.listChatSessions(w, r, "")
 }
 
@@ -475,7 +487,8 @@ func (s *Server) handleInternalChatSessions(w http.ResponseWriter, r *http.Reque
 // /api/internal/chat/sessions/{id}/messages. Only GET (session + history)
 // and POST messages (send reply/status) are exposed to the sidecar.
 func (s *Server) handleInternalChatSession(w http.ResponseWriter, r *http.Request) {
-	if !s.requireInternalToken(w, r) {
+	caller, ok := s.authenticateAgentREST(w, r)
+	if !ok {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, internalChatSessionsPrefix)
@@ -486,6 +499,20 @@ func (s *Server) handleInternalChatSession(w http.ResponseWriter, r *http.Reques
 	if id == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "missing session id")
 		return
+	}
+	// A verified agent reaches its own sessions only (issue #458). Another
+	// agent's session answers 404, like one that does not exist, so the
+	// route does not confirm which session ids are in use.
+	if caller.verified() {
+		sess, err := s.chat.GetSession(r.Context(), id)
+		if errors.Is(err, chat.ErrSessionNotFound) || (err == nil && sess.AgentName != caller.agent) {
+			httpx.WriteError(w, http.StatusNotFound, "session not found")
+			return
+		}
+		if err != nil {
+			httpx.WriteError(w, http.StatusInternalServerError, "failed to get session: "+err.Error())
+			return
+		}
 	}
 
 	if strings.Contains(r.URL.Path, "/messages") {

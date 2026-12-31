@@ -58,6 +58,9 @@ func TestBuildAgentEnv_AppendOrder(t *testing.T) {
 	imageEnv := []ainselv1alpha1.AgentImageEnvVar{
 		{Name: "MY_TOKEN", Value: "image-value"},
 		{Name: "PLAIN_VAR", Value: "x"},
+		// The agent token is reserved too, though it has no literal
+		// platform value: it is a secretKeyRef (issue #458).
+		{Name: "AINSEL_AGENT_TOKEN", Value: "image-tries-to-override"},
 	}
 	for _, name := range reservedNames {
 		imageEnv = append(imageEnv, ainselv1alpha1.AgentImageEnvVar{
@@ -96,6 +99,8 @@ func TestBuildAgentEnv_AppendOrder(t *testing.T) {
 		"AGENT_NAME", "PI_PROVIDER", "AINSEL_LLM_MODEL", "OLLAMA_CLOUD_MODEL",
 		"AINSEL_LLM_PRICED",
 		"AGENT_PERSONA_PATH", "HUB_URL", "HUB_INTERNAL_VALIDATE_SECRET",
+		// the agent's own hub token, before the MCP entries that substitute it
+		"AINSEL_AGENT_TOKEN",
 		// llmProviderEnv
 		"OLLAMA_API_KEY", "OPENCODE_API_KEY", "ALIBABA_CLOUD_API_KEY",
 		"CUSTOM_PROVIDER_API_KEY", "OLLAMA_CLOUD_MAX_TURNS",
@@ -103,7 +108,7 @@ func TestBuildAgentEnv_AppendOrder(t *testing.T) {
 		"AGENT_TOOLS",
 	}
 	for _, e := range imageEnv {
-		if _, isReserved := reserved[e.Name]; isReserved {
+		if _, isReserved := reserved[e.Name]; isReserved || e.Name == "AINSEL_AGENT_TOKEN" {
 			continue
 		}
 		want = append(want, e.Name)
@@ -116,6 +121,17 @@ func TestBuildAgentEnv_AppendOrder(t *testing.T) {
 	for i := range want {
 		if names[i] != want[i] {
 			t.Fatalf("env name sequence = %v, want %v", names, want)
+		}
+	}
+
+	// The agent token comes from the agent's token Secret, never a literal.
+	for _, e := range envs {
+		if e.Name != "AINSEL_AGENT_TOKEN" {
+			continue
+		}
+		if e.Value != "" || e.ValueFrom == nil || e.ValueFrom.SecretKeyRef == nil ||
+			e.ValueFrom.SecretKeyRef.Name != "agent-my-agent-hub-token" || e.ValueFrom.SecretKeyRef.Key != "token" {
+			t.Errorf("AINSEL_AGENT_TOKEN = %+v, want a secretKeyRef to agent-my-agent-hub-token/token", e)
 		}
 	}
 

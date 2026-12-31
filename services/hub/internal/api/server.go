@@ -117,7 +117,13 @@ type Server struct {
 	userTokens             *usertokens.Store
 	signIn                 signin.Store
 	internalValidateSecret string
-	pluginCreds            *plugincreds.Issuer
+	// agentTokens verifies agents' own hub tokens (issue #458); see
+	// agent_caller.go. nil only when the server has no Kubernetes client.
+	agentTokens agentTokenVerifier
+	// requireAgentTokens refuses the shared internal secret on agent-facing
+	// routes (HUB_REQUIRE_AGENT_TOKENS).
+	requireAgentTokens bool
+	pluginCreds        *plugincreds.Issuer
 	// pluginCtxKeys reads the per-plugin caller-context signing keys the
 	// event-gateway operator provisions, so the hub can sign
 	// X-Ainsel-Context-Token on every request it sends to a plugin. Built by
@@ -311,6 +317,14 @@ type Deps struct {
 	// InternalValidateSecret is HUB_INTERNAL_VALIDATE_SECRET. Empty closes the
 	// internal endpoints that authenticate with it.
 	InternalValidateSecret string
+	// RequireAgentTokens is HUB_REQUIRE_AGENT_TOKENS. When true the agent-facing
+	// internal routes (tasks, task logs and messages, chat sidecar, the agent
+	// MCP endpoints) accept only an agent's own token, not the shared secret.
+	// Off by default so agent images built before agent tokens keep working.
+	RequireAgentTokens bool
+	// AgentTokens overrides the agent token verifier. Normally nil: the server
+	// verifies against the token Secrets through Client. Tests hand one in.
+	AgentTokens agentTokenVerifier
 	// WSAllowedOrigins are Origins allowed to open /api/v1/ws in addition to
 	// same-origin. See wsOriginAllowed.
 	WSAllowedOrigins []string
@@ -505,6 +519,8 @@ func New(deps Deps) (*Server, error) {
 		pluginCtxKeys:          pluginctx.NewLoader(deps.Client, deps.Namespace),
 		pluginMCP:              deps.PluginMCP,
 		internalValidateSecret: deps.InternalValidateSecret,
+		agentTokens:            agentTokensFor(deps),
+		requireAgentTokens:     deps.RequireAgentTokens,
 		skillsMCPToken:         deps.SkillsMCPToken,
 		agentMCPEnabled:        deps.AgentMCPEnabled,
 		wsAllowedOrigins:       deps.WSAllowedOrigins,

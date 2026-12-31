@@ -80,9 +80,14 @@ func (s *Server) writeCtx(resourceType string, h namedContextHandler) http.Handl
 // without the token.
 func (s *Server) internalTask(h namedHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.requireInternalToken(w, r) {
+		caller, ok := s.authenticateAgentREST(w, r)
+		if !ok {
 			return
 		}
-		h(w, r, r.PathValue("name"))
+		name := r.PathValue("name")
+		if refuseOtherAgent(w, caller, name) {
+			return
+		}
+		h(w, r, name)
 	}
 }

@@ -87,3 +87,14 @@ func TestValidate(t *testing.T) {
 		})
 	}
 }
+func TestLoadPrefersAgentToken(t *testing.T) {
+	t.Setenv("HUB_INTERNAL_VALIDATE_SECRET", "shared")
+	t.Setenv("AINSEL_AGENT_TOKEN", "agt.developer.c2VjcmV0")
+	if got := Load().HubInternalToken; got != "agt.developer.c2VjcmV0" {
+		t.Fatalf("HubInternalToken = %q, want the agent token", got)
+	}
+	t.Setenv("AINSEL_AGENT_TOKEN", "")
+	if got := Load().HubInternalToken; got != "shared" {
+		t.Fatalf("HubInternalToken = %q, want the shared secret as fallback", got)
+	}
+}

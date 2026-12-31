@@ -14,6 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
+	"github.com/ainsel-project/ainsel/shared/api/agenttoken"
 	ainselv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
 	"github.com/ainsel-project/ainsel/shared/api/llmprovider"
 	sharedpersonas "github.com/ainsel-project/ainsel/shared/api/personas"
@@ -361,6 +362,10 @@ func buildAgentEnv(ctx context.Context, agent *ainselv1alpha1.Agent, agentName s
 		// below so image config can never override it (see
 		// platformManagedAgentEnv).
 		{Name: "HUB_INTERNAL_VALIDATE_SECRET", Value: resolveHubInternalToken()},
+		// AINSEL_AGENT_TOKEN is the agent's own hub credential (issue #458),
+		// by reference to its token Secret. It is emitted before the MCP
+		// entries so MCP_SERVER_TOKENS can substitute $(AINSEL_AGENT_TOKEN).
+		agentTokenEnv(agent),
 	}
 	// Egress proxy vars (issue #356): platform-enforced when the chart
 	// enables agentEgress.proxy — imageProfileEnv below drops image/agent
@@ -481,7 +486,7 @@ func imageProfileEnv(agent *ainselv1alpha1.Agent, img *ainselv1alpha1.AgentImage
 	managedEnv := platformManagedAgentEnv()
 	var envs []corev1.EnvVar
 	for _, e := range profileEnv {
-		if _, reserved := managedEnv[e.Name]; reserved {
+		if _, reserved := managedEnv[e.Name]; reserved || e.Name == agenttoken.EnvName {
 			continue
 		}
 		envs = append(envs, corev1.EnvVar{
@@ -643,7 +648,9 @@ func (r *AgentReconciler) stampPodTemplateAnnotations(ctx context.Context, agent
 	// Compute a stable hash of all referenced secrets and annotate the
 	// pod template. When a secret changes, the hash changes, which causes
 	// Kubernetes to perform a rolling restart automatically.
-	hashRefs := llmSecretHashRefs(agent)
+	// The hub token joins the hash so a rotated token (its Secret deleted and
+	// minted again) rolls the pods onto the new one.
+	hashRefs := append(llmSecretHashRefs(agent), hubTokenSecretRef(agent))
 	hash, err := r.computeSecretHash(ctx, agent.Namespace, hashRefs, agentName+"-image-env")
 	if err != nil {
 		return fmt.Errorf("computing secret hash: %w", err)

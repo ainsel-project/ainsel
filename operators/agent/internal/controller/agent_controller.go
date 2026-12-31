@@ -35,6 +35,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/ainsel-project/ainsel/shared/api/agenttoken"
 	ainselv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
 	"github.com/ainsel-project/ainsel/shared/api/llmprovider"
 	sharedpersonas "github.com/ainsel-project/ainsel/shared/api/personas"
@@ -225,6 +226,12 @@ func (r *AgentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 	// 4.6. Credential volume for ChatGPT sign-in (must exist before the pods
 	// that mount it; deleted again when the agent switches to an API key).
 	if err := r.reconcileCredentialVolume(ctx, &agent, agentName); err != nil {
+		return ctrl.Result{}, err
+	}
+
+	// 4.7. The agent's own hub token (issue #458). Must exist before the pods
+	// that reference it, or they fail with CreateContainerConfigError.
+	if err := r.reconcileHubTokenSecret(ctx, &agent); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -530,6 +537,11 @@ func (r *AgentReconciler) reconcileImageEnvSecret(ctx context.Context, agent *ai
 	secretData := make(map[string][]byte, len(profileEnv))
 	managedEnv := platformManagedAgentEnv()
 	for _, e := range profileEnv {
+		if e.Name == agenttoken.EnvName {
+			// Never stored here: the agent's token lives in its own Secret
+			// and an image or agent value must not stand in for it.
+			continue
+		}
 		if v, reserved := managedEnv[e.Name]; reserved {
 			// Platform-owned names always carry the canonical platform value
 			// so sidecars and $(VAR) substitutions referencing the secret
