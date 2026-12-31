@@ -4,6 +4,7 @@ use (
 	./operators/agent
 	./operators/event-gateway
 	./services/chat-mcp
+	./services/egress-proxy
 	./services/hub
 	./services/mcp
 	./services/webhook-receiver

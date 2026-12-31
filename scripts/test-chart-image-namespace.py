@@ -39,8 +39,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CHART = ROOT / "chart"
 HELM = os.environ.get("HELM", "helm")
 
-# mcp is disabled by default; enable it so its image renders too.
-BASE_SETS = ["mcp.enabled=true"]
+# mcp and the egress proxy are disabled by default; enable them so their
+# images render too.
+BASE_SETS = ["mcp.enabled=true", "agentEgress.proxy.enabled=true"]
 
 #: Every image this project publishes, as the bare `image.repository` default.
 PROJECT_IMAGES = [
@@ -51,6 +52,7 @@ PROJECT_IMAGES = [
     "ainsel-mcp",
     "ainsel-chat-mcp",
     "ainsel-webhook-receiver",
+    "ainsel-egress-proxy",
     "ainsel-pi",
 ]
 
