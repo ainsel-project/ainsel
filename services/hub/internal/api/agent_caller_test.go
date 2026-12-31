@@ -9,6 +9,7 @@ import (
 
 	"github.com/ainsel-project/ainsel/services/hub/internal/agenttokens"
 	"github.com/ainsel-project/ainsel/services/hub/internal/httpx"
+	"github.com/ainsel-project/ainsel/shared/api/agenttoken"
 )
 
 // fakeAgentTokens accepts the tokens it lists, each for its agent.
@@ -21,17 +22,32 @@ func (f fakeAgentTokens) Verify(_ context.Context, token string) (string, error)
 	return "", agenttokens.ErrInvalid
 }
 
-const (
-	tokenA1 = "agt.a-1.c2VjcmV0LW9uZQ" // #nosec G101 -- fake test token
-	tokenA2 = "agt.a-2.c2VjcmV0LXR3bw" // #nosec G101 -- fake test token
+// Well-formed tokens for two agents. The bearer path only treats a value as
+// an agent token when it has the full token shape, so fakes must have it too.
+var (
+	tokenA1 = mustAgentToken("a-1")
+	tokenA2 = mustAgentToken("a-2")
 )
 
-// forgedA1 has a-1's shape but not its secret.
-const forgedA1 = "agt.a-1.forged" // #nosec G101 -- fake test token
+func mustAgentToken(agent string) string {
+	tok, err := agenttoken.New(agent)
+	if err != nil {
+		panic(err)
+	}
+	return tok
+}
 
+// forgedA1 has a-1's full token shape but not its secret.
+var forgedA1 = mustAgentToken("a-1")
+
+// agentTokenServer is the full route stack with the shared secret set and
+// two agents' tokens known.
 func agentTokenServer(t *testing.T) *Server {
 	t.Helper()
-	s := testServer(t)
+	return withAgentTokens(fullRouteServer(t))
+}
+
+func withAgentTokens(s *Server) *Server {
 	s.internalValidateSecret = "s3cret"
 	s.agentTokens = fakeAgentTokens{tokenA1: "a-1", tokenA2: "a-2"}
 	return s
@@ -55,7 +71,7 @@ func TestInternalTaskGuardAgentToken(t *testing.T) {
 		got = agentName
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"agent": agentName})
 	}
-	s := agentTokenServer(t)
+	s := withAgentTokens(testServer(t))
 	s.routes().HandleFunc("POST /api/internal/agents/{name}/tasks/{id}/ack", s.internalTask(inner))
 
 	if code := callAPI(t, s, http.MethodPost, "/api/internal/agents/a-1/tasks/7/ack", "", map[string]string{"X-Agent-Token": tokenA1}); code != http.StatusOK || got != "a-1" {
