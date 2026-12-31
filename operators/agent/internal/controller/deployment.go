@@ -372,8 +372,9 @@ func buildAgentEnv(ctx context.Context, agent *ainselv1alpha1.Agent, agentName s
 	// entries for these names and reconcileImageEnvSecret writes the
 	// canonical values into the image-env Secret. Emitted before the profile
 	// env so Kubernetes last-wins resolution keeps the canonical values even
-	// for images built against an older operator.
-	envs = append(envs, egressProxyEnvList()...)
+	// for images built against an older operator. The proxy login is the
+	// agent's token, emitted above (issue #478).
+	envs = append(envs, egressProxyEnvList(true)...)
 	envs = append(envs, llmProviderEnv(agent)...)
 	envs = append(envs, enabledToolsEnv(agent)...)
 

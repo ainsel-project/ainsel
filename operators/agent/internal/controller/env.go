@@ -12,6 +12,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 
+	"github.com/ainsel-project/ainsel/shared/api/agenttoken"
 	ainselv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
 	"github.com/ainsel-project/ainsel/shared/api/llmprovider"
 	sharedskills "github.com/ainsel-project/ainsel/shared/api/skills"
@@ -160,16 +161,47 @@ func egressProxyEnv() map[string]string {
 
 // egressProxyEnvList returns egressProxyEnv as env vars in the fixed
 // egressProxyEnvOrder, or nil when no proxy is configured.
-func egressProxyEnvList() []corev1.EnvVar {
+//
+// With withToken the proxy URL carries the agent's own token as the proxy
+// password (issue #478): "http://agent:$(AINSEL_AGENT_TOKEN)@proxy:3128".
+// Kubernetes expands the reference from the container's AINSEL_AGENT_TOKEN
+// entry, which must come earlier in the same env list, so the token never
+// appears in the pod spec. The proxy reads the agent from the token and
+// enforces that agent's allow-list. Without withToken (a container that holds
+// no agent token) the URL is bare and the proxy refuses the container's
+// tunnels: it cannot tell whose policy applies.
+func egressProxyEnvList(withToken bool) []corev1.EnvVar {
 	values := egressProxyEnv()
 	if len(values) == 0 {
 		return nil
 	}
+	proxyURL := values["HTTPS_PROXY"]
+	if withToken {
+		proxyURL = egressProxyURLWithToken(proxyURL)
+	}
 	envs := make([]corev1.EnvVar, 0, len(egressProxyEnvOrder))
 	for _, name := range egressProxyEnvOrder {
-		envs = append(envs, corev1.EnvVar{Name: name, Value: values[name]})
+		value := values[name]
+		if name != "NO_PROXY" && name != "no_proxy" {
+			value = proxyURL
+		}
+		envs = append(envs, corev1.EnvVar{Name: name, Value: value})
 	}
 	return envs
+}
+
+// egressProxyLoginUser is the user name in the proxy URL. The proxy ignores
+// it; the token is the password.
+const egressProxyLoginUser = "agent"
+
+// egressProxyURLWithToken puts the agent token reference into a proxy URL's
+// user info.
+func egressProxyURLWithToken(proxyURL string) string {
+	scheme, rest, ok := strings.Cut(proxyURL, "://")
+	if !ok {
+		scheme, rest = "http", proxyURL
+	}
+	return scheme + "://" + egressProxyLoginUser + ":$(" + agenttoken.EnvName + ")@" + rest
 }
 
 // egressProxyEnforcedNames is the set of env names the egress proxy policy
@@ -227,7 +259,7 @@ func platformSidecarEnv(agent *ainselv1alpha1.Agent) []corev1.EnvVar {
 	// The agent's own hub token (issue #458): the chat sidecar speaks to the
 	// hub for this agent, so it carries the agent's credential.
 	envs = append(envs, agentTokenEnv(agent))
-	envs = append(envs, egressProxyEnvList()...)
+	envs = append(envs, egressProxyEnvList(true)...)
 	return envs
 }
 

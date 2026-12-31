@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	ainselv1alpha1 "github.com/ainsel-project/ainsel/shared/api/api/v1alpha1"
@@ -76,10 +77,10 @@ func TestEgressProxyEnv_AgentEnvEnforced(t *testing.T) {
 
 	got := envValues(t, envs)
 	want := map[string]string{
-		"HTTP_PROXY":  "http://agent-egress-proxy:3128",
-		"HTTPS_PROXY": "http://agent-egress-proxy:3128",
-		"http_proxy":  "http://agent-egress-proxy:3128",
-		"https_proxy": "http://agent-egress-proxy:3128",
+		"HTTP_PROXY":  loginProxyURL,
+		"HTTPS_PROXY": loginProxyURL,
+		"http_proxy":  loginProxyURL,
+		"https_proxy": loginProxyURL,
 		"NO_PROXY":    "hub.ainsel.svc.cluster.local,cluster.local",
 		"no_proxy":    "hub.ainsel.svc.cluster.local,cluster.local",
 	}
@@ -91,6 +92,54 @@ func TestEgressProxyEnv_AgentEnvEnforced(t *testing.T) {
 	// The attempted image override must not survive as a second entry.
 	if _, ok := got["MY_TOKEN"]; !ok {
 		t.Error("unrelated image env MY_TOKEN was dropped")
+	}
+}
+
+// loginProxyURL is the proxy URL the operator injects next to an agent token
+// (issue #478): Kubernetes expands $(AINSEL_AGENT_TOKEN) from the earlier
+// entry, so the pod spec never holds the token itself.
+const loginProxyURL = "http://agent:$(AINSEL_AGENT_TOKEN)@agent-egress-proxy:3128" // #nosec G101 -- an env reference, not a credential
+
+// assertTokenBeforeProxy fails unless AINSEL_AGENT_TOKEN comes before every
+// proxy URL entry: Kubernetes only expands a $(VAR) defined earlier in the
+// same list, and leaves a later one as literal text.
+func assertTokenBeforeProxy(t *testing.T, envs []corev1.EnvVar) {
+	t.Helper()
+	tokenAt := -1
+	for i, e := range envs {
+		if e.Name == "AINSEL_AGENT_TOKEN" {
+			tokenAt = i
+		}
+		if strings.Contains(e.Value, "$(AINSEL_AGENT_TOKEN)") && (tokenAt < 0 || tokenAt > i) {
+			t.Fatalf("%s references the agent token before it is defined", e.Name)
+		}
+	}
+	if tokenAt < 0 {
+		t.Fatal("no AINSEL_AGENT_TOKEN entry")
+	}
+}
+
+func TestEgressProxyEnv_TokenPrecedesProxyURL(t *testing.T) {
+	t.Setenv("HUB_URL", "http://hub:8080")
+	t.Setenv("EGRESS_PROXY_URL", "http://agent-egress-proxy:3128")
+	envs, err := buildAgentEnv(context.Background(), egressProxyTestAgent(), "agent-proxy-agent",
+		egressProxyTestImage(nil), &podPlan{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTokenBeforeProxy(t, envs)
+	assertTokenBeforeProxy(t, platformSidecarEnv(egressProxyTestAgent()))
+}
+
+func TestEgressProxyURLWithToken(t *testing.T) {
+	// #nosec G101 -- env references, not credentials
+	for in, want := range map[string]string{
+		"http://agent-egress-proxy.ns.svc.cluster.local:3128": "http://agent:$(AINSEL_AGENT_TOKEN)@agent-egress-proxy.ns.svc.cluster.local:3128",
+		"agent-egress-proxy:3128":                             "http://agent:$(AINSEL_AGENT_TOKEN)@agent-egress-proxy:3128",
+	} {
+		if got := egressProxyURLWithToken(in); got != want {
+			t.Errorf("egressProxyURLWithToken(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 
@@ -209,9 +258,10 @@ func TestBuildSidecars_EgressProxyForced(t *testing.T) {
 		t.Fatalf("sidecars = %d, want 1", len(sidecars))
 	}
 	got := envValues(t, sidecars[0].Env)
-	if got["HTTPS_PROXY"] != "http://agent-egress-proxy:3128" {
-		t.Errorf("sidecar HTTPS_PROXY = %q, want the platform value", got["HTTPS_PROXY"])
+	if got["HTTPS_PROXY"] != loginProxyURL {
+		t.Errorf("sidecar HTTPS_PROXY = %q, want the platform value with the agent's login", got["HTTPS_PROXY"])
 	}
+	assertTokenBeforeProxy(t, sidecars[0].Env)
 	if got["TOOL_TOKEN"] != "<from-secret>" {
 		t.Errorf("sidecar TOOL_TOKEN = %q, want the image-env Secret reference", got["TOOL_TOKEN"])
 	}
@@ -250,8 +300,13 @@ func TestBuildSidecars_EgressProxyForcedNonMCP(t *testing.T) {
 		t.Fatalf("sidecars = %d, want 1", len(sidecars))
 	}
 	got := envValues(t, sidecars[0].Env) // fails on duplicates
+	// A non-MCP sidecar holds no agent token, so it gets no proxy login
+	// (issue #478): the proxy refuses it rather than guess whose list applies.
 	if got["HTTPS_PROXY"] != "http://agent-egress-proxy:3128" {
-		t.Errorf("non-MCP sidecar HTTPS_PROXY = %q, want the platform value", got["HTTPS_PROXY"])
+		t.Errorf("non-MCP sidecar HTTPS_PROXY = %q, want the bare platform value", got["HTTPS_PROXY"])
+	}
+	if _, ok := got["AINSEL_AGENT_TOKEN"]; ok {
+		t.Error("non-MCP sidecar received the agent token")
 	}
 	if got["TOOL_TOKEN"] != "<from-secret>" {
 		t.Errorf("non-MCP sidecar TOOL_TOKEN = %q, want the image-env Secret reference", got["TOOL_TOKEN"])

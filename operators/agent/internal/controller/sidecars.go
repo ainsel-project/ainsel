@@ -83,8 +83,10 @@ func buildSidecars(agent *ainselv1alpha1.Agent, agentName string, img *ainselv1a
 			// proxy URL at all instead of the platform one. Emission order
 			// is fixed by egressProxyEnvOrder, and the list is empty when
 			// no proxy is configured, keeping the default-off render
-			// unchanged.
-			sidecarEnv = append(sidecarEnv, egressProxyEnvList()...)
+			// unchanged. A non-MCP sidecar holds no agent token, so its URL
+			// carries no proxy login and the proxy refuses its tunnels
+			// (issue #478): it cannot say whose allow-list applies.
+			sidecarEnv = append(sidecarEnv, egressProxyEnvList(false)...)
 		}
 		for _, e := range sc.Env {
 			if forced[e.Name] {
