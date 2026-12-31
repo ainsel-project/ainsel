@@ -7,7 +7,7 @@ on:
       - 'services/egress-proxy/**'
       - 'shared/api/**'
       - 'go.work'
-      - '.github/workflows/dev-image-services-webhook-receiver.yml'
+      - '.github/workflows/dev-image-services-egress-proxy.yml'
       - '.github/workflows/dev-image.yml'
   pull_request:
     branches: [main]
@@ -16,7 +16,7 @@ on:
       - 'services/egress-proxy/**'
       - 'shared/api/**'
       - 'go.work'
-      - '.github/workflows/dev-image-services-webhook-receiver.yml'
+      - '.github/workflows/dev-image-services-egress-proxy.yml'
       - '.github/workflows/dev-image.yml'
   workflow_dispatch:
     inputs:

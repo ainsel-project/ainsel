@@ -62,12 +62,20 @@ func (s *Store) Put(ctx context.Context, scope Scope, id string, list egress.Lis
 	if list.Empty() {
 		return s.Delete(ctx, scope, id)
 	}
+	// The columns are NOT NULL; a nil slice would bind as NULL.
+	domains, presets := list.Domains, list.Presets
+	if domains == nil {
+		domains = []string{}
+	}
+	if presets == nil {
+		presets = []string{}
+	}
 	_, err := s.pool.Exec(ctx, `
 		INSERT INTO egress_allow_lists (scope, scope_id, domains, presets, updated_by, updated_at)
 		VALUES ($1, $2, $3, $4, $5, now())
 		ON CONFLICT (scope, scope_id) DO UPDATE
 		SET domains = $3, presets = $4, updated_by = $5, updated_at = now()`,
-		string(scope), id, list.Domains, list.Presets, actor)
+		string(scope), id, domains, presets, actor)
 	if err != nil {
 		return fmt.Errorf("egressrules.Put: %w", err)
 	}
