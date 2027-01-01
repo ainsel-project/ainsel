@@ -3,7 +3,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useForm } from 'react-hook-form'
 import type { AgentResponse } from '../../api/agents'
-import { ContextWindowField, ProviderFields, TemperatureField } from './ProviderFields'
+import {
+  ContextWindowField,
+  MaxOutputTokensField,
+  ProviderFields,
+  TemperatureField,
+} from './ProviderFields'
 import { hasStoredKey } from './llmProviders'
 
 type Shape = {
@@ -13,6 +18,7 @@ type Shape = {
   authMethod: 'APIKey' | 'ChatGPTSignIn'
   temperature?: number
   contextWindow?: number
+  maxOutputTokens?: number
 }
 
 function Harness({
@@ -45,6 +51,7 @@ function Harness({
       />
       <TemperatureField provider={provider} registration={register('temperature')} />
       <ContextWindowField provider={provider} registration={register('contextWindow')} />
+      <MaxOutputTokensField provider={provider} registration={register('maxOutputTokens')} />
     </>
   )
 }
@@ -64,6 +71,20 @@ describe('ProviderFields', () => {
       (screen.getByLabelText(/^provider$/i) as HTMLSelectElement).options,
     ).map((o) => o.text)
     expect(labels).not.toContain('Select a provider…')
+  })
+
+  it('names the default output limit that applies to the provider', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial="custom" mode="edit" />)
+    expect(screen.getByLabelText('Max Output Tokens')).toHaveAttribute(
+      'placeholder',
+      '16384 (default)',
+    )
+    await user.selectOptions(screen.getByLabelText(/^provider$/i), 'anthropic')
+    expect(screen.getByLabelText('Max Output Tokens')).toHaveAttribute(
+      'placeholder',
+      "From Pi's model catalog",
+    )
   })
 
   it('shows no key placeholder when creating', () => {

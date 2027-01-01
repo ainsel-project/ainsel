@@ -326,6 +326,16 @@ spec:
                     - input
                     - output
                     type: object
+                  maxOutputTokens:
+                    description: |-
+                      MaxOutputTokens caps the tokens of one model reply, thinking included,
+                      written as "maxTokens" to the agent's generated models.json. A reply
+                      that reaches the cap is cut off, so a reasoning model on a large task
+                      can spend all of it thinking and answer nothing. pi lowers the cap by
+                      itself when less room is left in the context window. Unset means pi's
+                      default: 16384, or the catalog value for openai, anthropic and google.
+                    minimum: 1024
+                    type: integer
                   maxTurns:
                     type: integer
                   model:

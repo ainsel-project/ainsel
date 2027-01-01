@@ -176,3 +176,35 @@ export function ContextWindowField({
     </Field>
   )
 }
+
+/**
+ * The cap on one model reply. Blank leaves pi's default in place: 16384, or
+ * the catalog value for Pi's built-in providers.
+ */
+export function MaxOutputTokensField({
+  provider,
+  registration,
+  error,
+}: {
+  provider: string | undefined
+  registration: UseFormRegisterReturn
+  error?: string
+}) {
+  const builtIn = findLlmProvider(provider)?.piBuiltIn ?? false
+  return (
+    <Field
+      label="Max Output Tokens"
+      htmlFor="llm.maxOutputTokens"
+      error={error}
+      hint="Most tokens one reply may use, thinking included. A reply that reaches it is cut off; raise it if a reasoning model runs out while thinking."
+    >
+      <Input
+        id="llm.maxOutputTokens"
+        type="number"
+        min={1024}
+        placeholder={builtIn ? "From Pi's model catalog" : '16384 (default)'}
+        {...registration}
+      />
+    </Field>
+  )
+}

@@ -3673,6 +3673,7 @@ components:
               $ref: '#/components/schemas/LlmProvider'
             maxTurns: { type: integer }
             temperature: { type: number }
+            maxOutputTokens: { type: integer, minimum: 1024, description: 'Cap on one model reply, thinking included. Omitted on update means unchanged.' }
             vision: { type: boolean, description: 'Tri-state on update: omitted means unchanged.' }
             baseUrl: { type: string }
         persona:
@@ -3769,6 +3770,7 @@ components:
               $ref: '#/components/schemas/LlmProvider'
             maxTurns: { type: integer }
             temperature: { type: number }
+            maxOutputTokens: { type: integer, minimum: 1024, description: 'Cap on one model reply, thinking included. Omitted on update means unchanged.' }
             vision: { type: boolean }
         persona:
           type: object
@@ -3829,6 +3831,7 @@ components:
               description: Empty or absent leaves the stored provider unchanged; unknown is 400.
             maxTurns: { type: integer }
             temperature: { type: number }
+            maxOutputTokens: { type: integer, minimum: 1024, description: 'Cap on one model reply, thinking included. Omitted on update means unchanged.' }
             vision: { type: boolean }
         persona:
           type: object

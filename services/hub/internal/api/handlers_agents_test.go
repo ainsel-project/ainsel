@@ -635,7 +635,8 @@ func TestUpdateAgent_PartialLLMUpdate_ContextWindow(t *testing.T) {
 
 	// An explicit contextWindow must round-trip through the Agent spec.
 	cw := 131072
-	updateReq := SimpleAgentUpdateRequest{LLM: &AgentLLMInfo{ContextWindow: &cw}}
+	maxOut := 32768
+	updateReq := SimpleAgentUpdateRequest{LLM: &AgentLLMInfo{ContextWindow: &cw, MaxOutputTokens: &maxOut}}
 	ub, _ := json.Marshal(updateReq)
 	ureq := httptest.NewRequest(http.MethodPut, "/api/v1/agents/"+created.ID, bytes.NewReader(ub))
 	ureq.Header.Set("Content-Type", "application/json")
@@ -653,6 +654,9 @@ func TestUpdateAgent_PartialLLMUpdate_ContextWindow(t *testing.T) {
 	}
 	if updated.LLM.ContextWindow == nil || *updated.LLM.ContextWindow != 131072 {
 		t.Errorf("expected contextWindow updated to 131072, got %v", updated.LLM.ContextWindow)
+	}
+	if updated.LLM.MaxOutputTokens == nil || *updated.LLM.MaxOutputTokens != maxOut {
+		t.Errorf("expected maxOutputTokens updated to %d, got %v", maxOut, updated.LLM.MaxOutputTokens)
 	}
 }
 

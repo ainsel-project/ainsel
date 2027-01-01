@@ -18,7 +18,12 @@ import {
   type RuntimeFormInput,
   type RuntimeFormValues,
 } from '../agentFormModel'
-import { ContextWindowField, ProviderFields, TemperatureField } from '../ProviderFields'
+import {
+  ContextWindowField,
+  MaxOutputTokensField,
+  ProviderFields,
+  TemperatureField,
+} from '../ProviderFields'
 import { hasStoredKey, storedAuthMethod } from '../llmProviders'
 
 type RuntimeSettingsProps = {
@@ -67,6 +72,7 @@ function toFormValues(agent: AgentResponse): RuntimeFormInput {
       maxTurns: agent.llm?.maxTurns,
       temperature: agent.llm?.temperature,
       contextWindow: agent.llm?.contextWindow,
+      maxOutputTokens: agent.llm?.maxOutputTokens,
       vision: agent.llm?.vision ?? false,
       modelLicense: agent.llm?.modelLicense ?? '',
     },
@@ -161,6 +167,11 @@ export function RuntimeSettings({ agent }: RuntimeSettingsProps) {
               provider={provider}
               registration={register('llm.contextWindow')}
               error={errors.llm?.contextWindow?.message}
+            />
+            <MaxOutputTokensField
+              provider={provider}
+              registration={register('llm.maxOutputTokens')}
+              error={errors.llm?.maxOutputTokens?.message}
             />
             <Field
               label="Model License"

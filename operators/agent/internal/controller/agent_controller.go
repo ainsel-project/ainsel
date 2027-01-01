@@ -412,6 +412,12 @@ func (r *AgentReconciler) reconcilePiModelsConfigMap(ctx context.Context, agent 
 	if agent.Spec.LLM.ContextWindow != nil && *agent.Spec.LLM.ContextWindow > 0 {
 		contextWindow = *agent.Spec.LLM.ContextWindow
 	}
+	// Written only when set, so an agent without it renders byte-for-byte what
+	// it did before the field and pi applies its own default.
+	maxTokensBlock := ""
+	if n := agent.Spec.LLM.MaxOutputTokens; n != nil && *n > 0 {
+		maxTokensBlock = fmt.Sprintf(",\n                    \"maxTokens\": %d", *n)
+	}
 	// Without spec levels the provider's fragment is written verbatim, so an
 	// agent that sets none renders byte-for-byte what it did before the field.
 	thinkingLevelMapBlock := ""
@@ -466,14 +472,14 @@ func (r *AgentReconciler) reconcilePiModelsConfigMap(ctx context.Context, agent 
             "models": [
                 {
                     "id": %q,
-                    "contextWindow": %d,
+                    "contextWindow": %d%s,
                     "input": %s,
                     "reasoning": true%s%s%s%s
                 }
             ]
         }
     }%s
-}`, pp.Name, pp.API, apiKeyRef, pp.BaseURL, providerCompatBlock, agent.Spec.LLM.Model, contextWindow, input, pp.Compat, thinkingLevelMapBlock, modelCompatBlock, costBlock, ainselBlock)
+}`, pp.Name, pp.API, apiKeyRef, pp.BaseURL, providerCompatBlock, agent.Spec.LLM.Model, contextWindow, maxTokensBlock, input, pp.Compat, thinkingLevelMapBlock, modelCompatBlock, costBlock, ainselBlock)
 	}
 
 	cm := &corev1.ConfigMap{
@@ -989,6 +995,9 @@ func builtInModelsJSON(agent *ainselv1alpha1.Agent, pp piProviderConfig, apiKeyR
 	}
 	if w := agent.Spec.LLM.ContextWindow; w != nil && *w > 0 {
 		override["contextWindow"] = *w
+	}
+	if n := agent.Spec.LLM.MaxOutputTokens; n != nil && *n > 0 {
+		override["maxTokens"] = *n
 	}
 	// Pi merges a model override's thinkingLevelMap over its catalog's, so the
 	// spec's levels are written alone: the catalog keeps every level they omit.

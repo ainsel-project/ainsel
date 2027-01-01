@@ -877,3 +877,28 @@ func TestUpdateAgent_ThinkingLevelMapInvalidJSON(t *testing.T) {
 		t.Fatalf("expected a thinking_level_map JSON error; got: %+v", result)
 	}
 }
+
+func TestUpdateAgent_MaxOutputTokens(t *testing.T) {
+	hub, rec := stubHub(t, http.StatusOK, `{"id":"a-director"}`)
+	at := &AgentTools{HubURL: hub.URL, HTTPClient: hub.Client()}
+
+	result, err := callAgent(t, at, at.UpdateAgent, map[string]any{"name": "a-director", "max_output_tokens": 32768.0})
+	if err != nil || result.IsError {
+		t.Fatalf("update failed: %v %+v", err, result)
+	}
+	if !strings.Contains(rec.body, `"maxOutputTokens":32768`) {
+		t.Errorf("maxOutputTokens missing from the request body: %s", rec.body)
+	}
+
+	rec.method = ""
+	result, err = callAgent(t, at, at.UpdateAgent, map[string]any{"name": "a-director", "max_output_tokens": 0.0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.IsError || !strings.Contains(result.Content[0].(mcp.TextContent).Text, "at least 1024") {
+		t.Errorf("expected the minimum guard; got %+v", result)
+	}
+	if rec.method != "" {
+		t.Error("a refused value must not reach the hub")
+	}
+}

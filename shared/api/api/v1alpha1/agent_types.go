@@ -198,6 +198,15 @@ type AgentLLM struct {
 	// +optional
 	// +kubebuilder:validation:Minimum=1024
 	ContextWindow *int `json:"contextWindow,omitempty"`
+	// MaxOutputTokens caps the tokens of one model reply, thinking included,
+	// written as "maxTokens" to the agent's generated models.json. A reply
+	// that reaches the cap is cut off, so a reasoning model on a large task
+	// can spend all of it thinking and answer nothing. pi lowers the cap by
+	// itself when less room is left in the context window. Unset means pi's
+	// default: 16384, or the catalog value for openai, anthropic and google.
+	// +optional
+	// +kubebuilder:validation:Minimum=1024
+	MaxOutputTokens *int `json:"maxOutputTokens,omitempty"`
 	// ThinkingLevelMap translates pi's thinking levels (off, minimal, low,
 	// medium, high, xhigh, max) into the value the model accepts, written to
 	// the model's "thinkingLevelMap" in the generated pi models.json. pi sends
