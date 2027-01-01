@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -20,7 +21,7 @@ func TestEventIDFromDeliveryIsDeterministic(t *testing.T) {
 	if a != b {
 		t.Fatalf("same delivery gave two ids: %q and %q", a, b)
 	}
-	if want := "evt_c-1_d_72d3162e-cc78-11e3-81ab-4c9367dc0958"; a != want {
+	if want := "evt_c-1_d_9514e6751b793abb198c32e333740b61b580a65d749f15221ae766d020e698c4"; a != want {
 		t.Fatalf("EventID = %q, want %q", a, want)
 	}
 	if other := publisher.EventID("c-2", "72d3162e-cc78-11e3-81ab-4c9367dc0958", time.Unix(1, 0)); other == a {
@@ -29,27 +30,40 @@ func TestEventIDFromDeliveryIsDeterministic(t *testing.T) {
 }
 
 func TestEventIDFallsBackWithoutDelivery(t *testing.T) {
-	for _, d := range []string{"", "/// \n\t"} {
-		a := publisher.EventID("c-1", d, time.Unix(0, 1))
-		b := publisher.EventID("c-1", d, time.Unix(0, 2))
+	a := publisher.EventID("c-1", "", time.Unix(0, 1))
+	b := publisher.EventID("c-1", "", time.Unix(0, 2))
+	if a == b {
+		t.Fatalf("fallback ids must differ per delivery, both %q", a)
+	}
+	if strings.Contains(a, "_d_") {
+		t.Fatalf("fallback id %q looks delivery-derived", a)
+	}
+}
+
+// Ids that stripping or truncating would make equal must stay distinct, or the
+// hub would drop a new delivery as a duplicate.
+func TestEventIDKeepsDistinctDeliveriesDistinct(t *testing.T) {
+	long := strings.Repeat("x", 128)
+	for _, pair := range [][2]string{{"a/b", "ab"}, {long + "1", long + "2"}, {"///", "//"}} {
+		a := publisher.EventID("c-1", pair[0], time.Unix(0, 0))
+		b := publisher.EventID("c-1", pair[1], time.Unix(0, 0))
 		if a == b {
-			t.Fatalf("delivery %q: fallback ids must differ per delivery, both %q", d, a)
-		}
-		if strings.Contains(a, "_d_") {
-			t.Fatalf("delivery %q: fallback id %q looks delivery-derived", d, a)
+			t.Errorf("deliveries %q and %q share event id %q", pair[0], pair[1], a)
 		}
 	}
 }
 
-func TestEventIDSanitizesDelivery(t *testing.T) {
-	got := publisher.EventID("c-1", "ab/c\r\nd e"+strings.Repeat("x", 500), time.Unix(0, 0))
-	prefix := "evt_c-1_d_"
-	if !strings.HasPrefix(got, prefix) {
-		t.Fatalf("EventID = %q", got)
-	}
-	rest := strings.TrimPrefix(got, prefix)
-	if !strings.HasPrefix(rest, "abcde") || len(rest) > 128 || strings.ContainsAny(rest, "/\r\n ") {
-		t.Fatalf("delivery part not sanitized: %q", rest)
+// Any non-empty delivery id, however odd, gives a stable, bounded, safe id.
+func TestEventIDIsSafeForAnyDelivery(t *testing.T) {
+	safe := regexp.MustCompile(`^evt_c-1_d_[0-9a-f]{64}$`)
+	for _, d := range []string{"///", "ab/c\r\nd e", strings.Repeat("x", 5000), "\u00fc"} {
+		a := publisher.EventID("c-1", d, time.Unix(1, 0))
+		if b := publisher.EventID("c-1", d, time.Unix(2, 0)); a != b {
+			t.Errorf("delivery %q gave two ids: %q and %q", d, a, b)
+		}
+		if !safe.MatchString(a) {
+			t.Errorf("delivery %q: unsafe event id %q", d, a)
+		}
 	}
 }
 
@@ -89,7 +103,7 @@ func TestRedeliveryIsANoOp(t *testing.T) {
 	if len(events) != 2 {
 		t.Fatalf("hub saw %d distinct events, want 2 (one per delivery): %v", len(events), events)
 	}
-	if events["evt_c-1_d_delivery-42"] != 2 {
+	if events[publisher.EventID("c-1", "delivery-42", time.Time{})] != 2 {
 		t.Fatalf("redelivery must reuse the first event id: %v", events)
 	}
 }

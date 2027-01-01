@@ -467,6 +467,7 @@ func TestDeliveryID(t *testing.T) {
 		{"github", map[string]string{"X-GitHub-Delivery": "gh-1"}, "", "gh-1"},
 		{"forgejo", map[string]string{"X-Forgejo-Delivery": "fj-1"}, "", "fj-1"},
 		{"gitea", map[string]string{"X-Gitea-Delivery": "gt-1"}, "", "gt-1"},
+		{"gogs", map[string]string{"X-Gogs-Delivery": "gg-1"}, "", "gg-1"},
 		{"configured header wins", map[string]string{"X-Sentry-Hook-Id": "s-1", "X-GitHub-Delivery": "gh-1"}, "X-Sentry-Hook-Id", "s-1"},
 		{"configured header absent falls back", map[string]string{"X-GitHub-Delivery": "gh-1"}, "X-Sentry-Hook-Id", "gh-1"},
 		{"none", map[string]string{"X-Request-Id": "r-1"}, "", ""},

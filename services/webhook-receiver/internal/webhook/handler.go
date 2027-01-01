@@ -58,9 +58,10 @@ type Publisher interface {
 }
 
 // knownDeliveryHeaders are the headers well-known senders put their own
-// per-delivery id in. A redelivery (the sender's "Redeliver" button, or an
-// automatic retry after a timeout) repeats the id, which is what makes it
-// usable as an idempotency key.
+// per-delivery id in. A request that repeats the id is the same delivery, which
+// makes it usable as an idempotency key. GitHub's "Redeliver" repeats the
+// original id. Forgejo and Gitea create a new delivery with a new id for a
+// manual redelivery, so that one is a new event.
 var knownDeliveryHeaders = []string{
 	"X-GitHub-Delivery",
 	"X-Forgejo-Delivery",

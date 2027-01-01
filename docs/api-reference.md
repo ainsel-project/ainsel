@@ -592,8 +592,8 @@ Plugin-authenticated callers may additionally send `"managedBy": "plugin-<their 
 `X-Hub-Signature-256`; `groupId` is required when access control is enabled.
 `deliveryHeader` is optional: it names the header the source puts its own
 per-delivery id in. The receiver builds the event id from that id
-(`evt_<connector>_d_<delivery id>`), so a redelivered webhook is dropped by the
-hub instead of becoming a second event. `X-GitHub-Delivery`,
+(`evt_<connector>_d_<SHA-256 of the delivery id>`), so a webhook sent again with
+the same id is dropped by the hub instead of becoming a second event. `X-GitHub-Delivery`,
 `X-Forgejo-Delivery`, `X-Gitea-Delivery` and `X-Gogs-Delivery` are always read;
 a request with none of them gets a fresh, time-based event id as before.
 
