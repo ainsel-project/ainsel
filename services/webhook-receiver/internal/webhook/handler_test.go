@@ -24,13 +24,14 @@ type fakePublisher struct {
 	err       error
 }
 
-func (f *fakePublisher) Publish(logger *slog.Logger, connector string, headers map[string]string, body []byte) error {
+func (f *fakePublisher) Publish(logger *slog.Logger, connector, deliveryID string, headers map[string]string, body []byte) error {
 	var data map[string]any
 	_ = json.Unmarshal(body, &data)
 	f.published = append(f.published, map[string]any{
-		"connector": connector,
-		"headers":   headers,
-		"data":      data,
+		"connector":  connector,
+		"deliveryID": deliveryID,
+		"headers":    headers,
+		"data":       data,
 	})
 	return f.err
 }
@@ -47,7 +48,7 @@ func TestHandlerAcceptsValidSignature(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("my-connector", secret, sigHeader, pub)
+	h := webhook.New("my-connector", secret, sigHeader, "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	sig := sign(secret, sigHeader, body)
@@ -71,7 +72,7 @@ func TestHandlerAcceptsValidSignature(t *testing.T) {
 
 func TestHandlerRejectsInvalidSignature(t *testing.T) {
 	pub := &fakePublisher{}
-	h := webhook.New("my-connector", "secret", "X-Hub-Signature-256", pub)
+	h := webhook.New("my-connector", "secret", "X-Hub-Signature-256", "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	req := httptest.NewRequest(http.MethodPost, "/publish", bytes.NewReader(body))
@@ -90,7 +91,7 @@ func TestHandlerRejectsInvalidSignature(t *testing.T) {
 
 func TestHandlerHealthz(t *testing.T) {
 	pub := &fakePublisher{}
-	h := webhook.New("conn", "secret", "X-Sig", pub)
+	h := webhook.New("conn", "secret", "X-Sig", "", pub)
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	rr := httptest.NewRecorder()
@@ -105,7 +106,7 @@ func TestHandlerPassesHeadersToPublisher(t *testing.T) {
 	secret := "sec"
 	sigHeader := "X-Forgejo-Signature"
 	pub := &fakePublisher{}
-	h := webhook.New("forgejo-conn", secret, sigHeader, pub)
+	h := webhook.New("forgejo-conn", secret, sigHeader, "", pub)
 
 	body := []byte(`{"issue":{"number":1}}`)
 	mac := hmac.New(sha256.New, []byte(secret))
@@ -134,7 +135,7 @@ func TestHandlerEchoesUpstreamRequestID(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("my-connector", secret, sigHeader, pub)
+	h := webhook.New("my-connector", secret, sigHeader, "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	sig := sign(secret, sigHeader, body)
@@ -158,7 +159,7 @@ func TestHandlerEchoesGitHubDeliveryID(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("my-connector", secret, sigHeader, pub)
+	h := webhook.New("my-connector", secret, sigHeader, "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	sig := sign(secret, sigHeader, body)
@@ -182,7 +183,7 @@ func TestHandlerMintsUUIDv4WhenNoUpstreamID(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("my-connector", secret, sigHeader, pub)
+	h := webhook.New("my-connector", secret, sigHeader, "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	sig := sign(secret, sigHeader, body)
@@ -209,7 +210,7 @@ func TestHandlerIncrementsOkCounter(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("ok-conn", secret, sigHeader, pub)
+	h := webhook.New("ok-conn", secret, sigHeader, "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	sig := sign(secret, sigHeader, body)
@@ -228,7 +229,7 @@ func TestHandlerIncrementsOkCounter(t *testing.T) {
 
 func TestHandlerIncrementsInvalidSigCounter(t *testing.T) {
 	pub := &fakePublisher{}
-	h := webhook.New("badsig-conn", "secret", "X-Hub-Signature-256", pub)
+	h := webhook.New("badsig-conn", "secret", "X-Hub-Signature-256", "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	req := httptest.NewRequest(http.MethodPost, "/publish", bytes.NewReader(body))
@@ -247,7 +248,7 @@ func TestHandlerIncrementsPublishErrorCounter(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{err: http.ErrAbortHandler}
-	h := webhook.New("err-conn", secret, sigHeader, pub)
+	h := webhook.New("err-conn", secret, sigHeader, "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	sig := sign(secret, sigHeader, body)
@@ -271,7 +272,7 @@ func TestHandlerHistogramObservesPublishDuration(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("hist-conn", secret, sigHeader, pub)
+	h := webhook.New("hist-conn", secret, sigHeader, "", pub)
 
 	body := []byte(`{"action":"opened"}`)
 	sig := sign(secret, sigHeader, body)
@@ -324,7 +325,7 @@ func TestHandlerUnwrapsFormURLEncodedPayload(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("gh-conn", secret, sigHeader, pub)
+	h := webhook.New("gh-conn", secret, sigHeader, "", pub)
 
 	// GitHub-style form body: the JSON is URL-encoded in the "payload" field.
 	formBody := []byte(`payload=%7B%22action%22%3A%22opened%22%2C%22issue%22%3A%7B%22number%22%3A42%7D%7D`)
@@ -364,7 +365,7 @@ func TestHandlerUnwrapsFormWithCharsetParam(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("gh-conn", secret, sigHeader, pub)
+	h := webhook.New("gh-conn", secret, sigHeader, "", pub)
 
 	formBody := []byte(`payload=%7B%22action%22%3A%22opened%22%7D`)
 	sig := sign(secret, sigHeader, formBody)
@@ -390,7 +391,7 @@ func TestHandlerUnwrapsFormWithCharsetParam(t *testing.T) {
 
 func TestHandlerFormInvalidSignatureRejected(t *testing.T) {
 	pub := &fakePublisher{}
-	h := webhook.New("gh-conn", "secret", "X-Hub-Signature-256", pub)
+	h := webhook.New("gh-conn", "secret", "X-Hub-Signature-256", "", pub)
 
 	formBody := []byte(`payload=%7B%22action%22%3A%22opened%22%7D`)
 	req := httptest.NewRequest(http.MethodPost, "/publish", bytes.NewReader(formBody))
@@ -412,7 +413,7 @@ func TestHandlerFormMissingPayloadRejected(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("gh-conn", secret, sigHeader, pub)
+	h := webhook.New("gh-conn", secret, sigHeader, "", pub)
 
 	formBody := []byte(`foo=bar`)
 	sig := sign(secret, sigHeader, formBody)
@@ -436,7 +437,7 @@ func TestHandlerFormNonJSONPayloadRejected(t *testing.T) {
 	secret := "test-secret"
 	sigHeader := "X-Hub-Signature-256"
 	pub := &fakePublisher{}
-	h := webhook.New("gh-conn", secret, sigHeader, pub)
+	h := webhook.New("gh-conn", secret, sigHeader, "", pub)
 
 	formBody := []byte(`payload=not-json`)
 	sig := sign(secret, sigHeader, formBody)
@@ -453,5 +454,53 @@ func TestHandlerFormNonJSONPayloadRejected(t *testing.T) {
 	}
 	if len(pub.published) != 0 {
 		t.Fatal("expected no published events when payload is not JSON")
+	}
+}
+
+func TestDeliveryID(t *testing.T) {
+	cases := []struct {
+		name       string
+		headers    map[string]string
+		configured string
+		want       string
+	}{
+		{"github", map[string]string{"X-GitHub-Delivery": "gh-1"}, "", "gh-1"},
+		{"forgejo", map[string]string{"X-Forgejo-Delivery": "fj-1"}, "", "fj-1"},
+		{"gitea", map[string]string{"X-Gitea-Delivery": "gt-1"}, "", "gt-1"},
+		{"configured header wins", map[string]string{"X-Sentry-Hook-Id": "s-1", "X-GitHub-Delivery": "gh-1"}, "X-Sentry-Hook-Id", "s-1"},
+		{"configured header absent falls back", map[string]string{"X-GitHub-Delivery": "gh-1"}, "X-Sentry-Hook-Id", "gh-1"},
+		{"none", map[string]string{"X-Request-Id": "r-1"}, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/publish", nil)
+			for k, v := range tc.headers {
+				req.Header.Set(k, v)
+			}
+			if got := webhook.DeliveryID(req, tc.configured); got != tc.want {
+				t.Fatalf("DeliveryID = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHandlerPassesDeliveryIDToPublisher(t *testing.T) {
+	secret := "test-secret"
+	sigHeader := "X-Hub-Signature-256"
+	pub := &fakePublisher{}
+	h := webhook.New("my-connector", secret, sigHeader, "X-Custom-Delivery", pub)
+
+	body := []byte(`{"action":"opened"}`)
+	req := httptest.NewRequest(http.MethodPost, "/publish", bytes.NewReader(body))
+	req.Header.Set(sigHeader, sign(secret, sigHeader, body))
+	req.Header.Set("X-Custom-Delivery", "abc-123")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusAccepted && rr.Code != http.StatusOK {
+		t.Fatalf("status = %d", rr.Code)
+	}
+	if len(pub.published) != 1 || pub.published[0]["deliveryID"] != "abc-123" {
+		t.Fatalf("published = %+v, want deliveryID abc-123", pub.published)
 	}
 }

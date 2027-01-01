@@ -178,6 +178,32 @@ func TestCreateWebhookConnector_CustomSignatureHeader(t *testing.T) {
 	}
 }
 
+// TestCreateWebhookConnector_DeliveryHeader pins #452: the optional delivery
+// header reaches the CR (the operator hands it to the receiver as
+// DELIVERY_HEADER) and the response.
+func TestCreateWebhookConnector_DeliveryHeader(t *testing.T) {
+	s := connectorTestServer(t)
+
+	code, created := createWebhookConnectorForTest(t, s, WebhookConnectorCreateRequest{
+		Name:            "Sentry",
+		SignatureHeader: "X-Sentry-Auth-Signature",
+		DeliveryHeader:  " Sentry-Hook-Resource-Id ",
+	})
+	if code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", code)
+	}
+	if created.DeliveryHeader != "Sentry-Hook-Resource-Id" {
+		t.Errorf("response deliveryHeader = %q", created.DeliveryHeader)
+	}
+	var cr connectorv1alpha1.WebhookConnector
+	if err := s.client.Get(context.Background(), types.NamespacedName{Name: created.ID, Namespace: s.ns}, &cr); err != nil {
+		t.Fatalf("failed to fetch created connector CR: %v", err)
+	}
+	if cr.Spec.DeliveryHeader != "Sentry-Hook-Resource-Id" {
+		t.Errorf("CR deliveryHeader = %q", cr.Spec.DeliveryHeader)
+	}
+}
+
 func TestCreateWebhookConnector_RequiresName(t *testing.T) {
 	s := connectorTestServer(t)
 

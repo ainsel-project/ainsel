@@ -7,6 +7,9 @@ export interface ConnectorCreateRequest {
   name: string
   groupId?: string
   signatureHeader?: string
+  /** Header a generic sender puts its per-delivery id in; the well-known
+   *  ones (X-GitHub-Delivery, X-Forgejo-Delivery, …) are always read. */
+  deliveryHeader?: string
 }
 
 export interface ConnectorUpdateRequest {
@@ -33,6 +36,7 @@ export interface ConnectorResponse {
    *  the hub predates the field. */
   groupId?: string
   signatureHeader: string
+  deliveryHeader?: string
   webhookEndpoint?: string
   webhookSecretValue?: string // Only on create response
   status?: ConnectorStatus

@@ -277,6 +277,17 @@ forge them ([#457](https://github.com/ainsel-project/ainsel/issues/457)). The
 route is removed and now answers `404`. Use `GET /api/v1/auth/me`, which answers
 from the authenticated credential; the console already does.
 
+#### Redelivered webhooks no longer run agents twice
+
+The webhook receiver now builds the event id from the sender's delivery id
+(`X-GitHub-Delivery`, `X-Forgejo-Delivery`, `X-Gitea-Delivery`,
+`X-Gogs-Delivery`, or the header named in the connector's new optional
+`spec.deliveryHeader`), as `evt_<connector>_d_<delivery id>`. The hub already
+drops an event whose id it has seen, so a redelivery becomes a no-op
+([#452](https://github.com/ainsel-project/ainsel/issues/452)). A request with no
+delivery header keeps the time-based id. Apply the updated `WebhookConnector`
+CRD (see [CRD upgrades](#crd-upgrades)) before setting `deliveryHeader`.
+
 #### Every agent gets its own hub token
 
 The agent-operator now mints a token per Agent into the Agent-owned Secret

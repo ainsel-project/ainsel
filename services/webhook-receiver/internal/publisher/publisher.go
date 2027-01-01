@@ -30,10 +30,43 @@ func New(hubURL, internalSecret string) *HTTPPublisher {
 	}
 }
 
+// maxDeliveryIDLen bounds the part of an event id taken from a sender's
+// delivery header; real ids (UUIDs) are far shorter.
+const maxDeliveryIDLen = 128
+
+// EventID is the id of the event for one delivery. With a delivery id it is
+// deterministic — evt_<connector>_d_<delivery id> — so a redelivery of the same
+// webhook gets the same id and the hub's insert (ON CONFLICT (id) DO NOTHING)
+// drops it instead of routing it to agents a second time. Without one, or when
+// the id has no usable characters, it falls back to a fresh time-based id.
+func EventID(connector, deliveryID string, now time.Time) string {
+	if d := sanitizeDeliveryID(deliveryID); d != "" {
+		return fmt.Sprintf("evt_%s_d_%s", connector, d)
+	}
+	return fmt.Sprintf("evt_%s_%d", connector, now.UnixNano())
+}
+
+// sanitizeDeliveryID keeps the characters that are safe in an id ([A-Za-z0-9._-]),
+// drops the rest and caps the length. The header value is sender-controlled, so
+// it must not smuggle separators or control characters into the id.
+func sanitizeDeliveryID(v string) string {
+	var b strings.Builder
+	for _, r := range v {
+		if b.Len() >= maxDeliveryIDLen {
+			break
+		}
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 // Publish builds an Event and POSTs it to the hub's ingest endpoint.
-func (p *HTTPPublisher) Publish(logger *slog.Logger, connector string, headers map[string]string, body []byte) error {
+func (p *HTTPPublisher) Publish(logger *slog.Logger, connector, deliveryID string, headers map[string]string, body []byte) error {
 	evt := ainselapishared.Event{
-		ID:        fmt.Sprintf("evt_%s_%d", connector, time.Now().UnixNano()),
+		ID:        EventID(connector, deliveryID, time.Now()),
 		Version:   "1",
 		Connector: connector,
 		Timestamp: time.Now().UTC(),

@@ -30,6 +30,7 @@ const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   signatureHeaderPreset: z.string().default('X-Hub-Signature-256'),
   signatureHeaderCustom: z.string().optional(),
+  deliveryHeader: z.string().optional(),
   groupId: z.string().optional(),
 })
 
@@ -63,6 +64,7 @@ export function ConnectorForm() {
       name: '',
       signatureHeaderPreset: 'X-Hub-Signature-256',
       signatureHeaderCustom: '',
+      deliveryHeader: '',
       groupId: '',
     },
   })
@@ -78,6 +80,7 @@ export function ConnectorForm() {
         name: existing.data.name,
         signatureHeaderPreset: preset ? preset.value : 'custom',
         signatureHeaderCustom: preset ? '' : (existing.data.signatureHeader ?? ''),
+        deliveryHeader: existing.data.deliveryHeader ?? '',
       })
     }
   }, [existing.data, reset])
@@ -104,6 +107,12 @@ export function ConnectorForm() {
         const saved = await create.mutateAsync({
           name: values.name,
           signatureHeader,
+          // Only a custom (generic) sender needs it: the presets' delivery
+          // headers are read without configuration.
+          deliveryHeader:
+            values.signatureHeaderPreset === 'custom'
+              ? values.deliveryHeader?.trim() || undefined
+              : undefined,
           groupId: values.groupId,
         })
         setCreated(saved)
@@ -295,6 +304,20 @@ export function ConnectorForm() {
                   id="signatureHeaderCustom"
                   placeholder="e.g. X-My-Signature"
                   {...register('signatureHeaderCustom')}
+                />
+              </Field>
+            ) : null}
+
+            {signatureHeaderPreset === 'custom' ? (
+              <Field
+                label="Delivery ID Header (optional)"
+                htmlFor="deliveryHeader"
+                hint="Header the sender puts its per-delivery id in. A redelivery with the same id is dropped instead of running agents twice."
+              >
+                <Input
+                  id="deliveryHeader"
+                  placeholder="e.g. X-My-Delivery"
+                  {...register('deliveryHeader')}
                 />
               </Field>
             ) : null}

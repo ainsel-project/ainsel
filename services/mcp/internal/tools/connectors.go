@@ -126,6 +126,7 @@ func (c *ConnectorTools) CreateConnectorTool() mcp.Tool {
 		mcp.WithString("name", mcp.Required(), mcp.Description("Display name for the new connector (e.g. connector-sentry). The hub assigns the c-prefixed connector id and returns it in the response.")),
 		mcp.WithString("groupId", mcp.Description("Group to assign the connector to; must be a group the caller has write access to. Required on hubs with access control enabled.")),
 		mcp.WithString("signature_header", mcp.Description("HTTP header the source signs with, e.g. X-Sentry-Auth-Signature or X-Forgejo-Signature. Defaults to X-Hub-Signature-256.")),
+		mcp.WithString("delivery_header", mcp.Description("HTTP header the source puts its per-delivery id in, used to drop redeliveries of the same webhook. X-GitHub-Delivery, X-Forgejo-Delivery, X-Gitea-Delivery and X-Gogs-Delivery are always read; set this only for a source that uses another header.")),
 	)
 }
 
@@ -145,6 +146,9 @@ func (c *ConnectorTools) CreateConnector(ctx context.Context, req mcp.CallToolRe
 		// header as "not set" and applies its own default, so "" is a no-op rather
 		// than a way to store an empty header.
 		payload["signatureHeader"] = v
+	}
+	if v, _ := args["delivery_header"].(string); v != "" {
+		payload["deliveryHeader"] = v
 	}
 
 	bodyData, err := json.Marshal(payload)

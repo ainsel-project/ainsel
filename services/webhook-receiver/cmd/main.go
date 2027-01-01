@@ -27,10 +27,14 @@ func main() {
 	signatureHeader := requireEnv("SIGNATURE_HEADER")
 	hubURL := requireEnv("HUB_URL")
 	internalSecret := os.Getenv("HUB_INTERNAL_SECRET")
+	// Optional: the header a generic sender puts its per-delivery id in. The
+	// well-known ones (X-GitHub-Delivery, X-Forgejo-Delivery, ...) are always read.
+	deliveryHeader := os.Getenv("DELIVERY_HEADER")
 
 	slog.Info("starting webhook-receiver",
 		"connector", connectorName,
 		"signatureHeader", signatureHeader,
+		"deliveryHeader", deliveryHeader,
 		"hubURL", hubURL,
 		"listenAddr", listenAddr,
 	)
@@ -39,7 +43,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.Handler())
-	mux.Handle("/", webhook.New(connectorName, secret, signatureHeader, pub))
+	mux.Handle("/", webhook.New(connectorName, secret, signatureHeader, deliveryHeader, pub))
 
 	slog.Info("listening", "listenAddr", listenAddr)
 	srv := &http.Server{
