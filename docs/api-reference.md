@@ -583,12 +583,19 @@ Plugin-authenticated callers may additionally send `"managedBy": "plugin-<their 
 {
   "name": "connector-sentry",
   "signatureHeader": "X-Sentry-Auth-Signature",
+  "deliveryHeader": "Sentry-Hook-Resource-Id",
   "groupId": "my-group"
 }
 ```
 
 `name` (display label) is required; `signatureHeader` defaults to
 `X-Hub-Signature-256`; `groupId` is required when access control is enabled.
+`deliveryHeader` is optional: it names the header the source puts its own
+per-delivery id in. The receiver builds the event id from that id
+(`evt_<connector>_d_<SHA-256 of the delivery id>`), so a webhook sent again with
+the same id is dropped by the hub instead of becoming a second event. `X-GitHub-Delivery`,
+`X-Forgejo-Delivery`, `X-Gitea-Delivery` and `X-Gogs-Delivery` are always read;
+a request with none of them gets a fresh, time-based event id as before.
 
 The hub generates an HMAC webhook secret, stores it in a Kubernetes Secret,
 and returns it **once** in this response as `webhookSecretValue` — put it into
@@ -601,6 +608,7 @@ the per-connector receiver Deployment, Service and ingress path.
   "id": "c-1a2b3c",
   "name": "connector-sentry",
   "signatureHeader": "X-Sentry-Auth-Signature",
+  "deliveryHeader": "Sentry-Hook-Resource-Id",
   "webhookEndpoint": "https://ainsel.example.com/webhooks/c-1a2b3c",
   "webhookSecretValue": "<hex secret, shown once>",
   "disabled": false

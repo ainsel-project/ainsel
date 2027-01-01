@@ -52,6 +52,15 @@ spec:
           spec:
             description: WebhookConnectorSpec defines the desired state of a WebhookConnector.
             properties:
+              deliveryHeader:
+                description: |-
+                  DeliveryHeader is the HTTP header a generic sender puts its per-delivery
+                  id in. The receiver derives the event id from it, so a redelivery of the
+                  same webhook is dropped instead of running agents a second time. The
+                  well-known headers (X-GitHub-Delivery, X-Forgejo-Delivery,
+                  X-Gitea-Delivery, X-Gogs-Delivery) are always read; set this only for a
+                  sender that uses another one. Empty means only those.
+                type: string
               disabled:
                 description: Disabled scales the Deployment to zero when true.
                 type: boolean

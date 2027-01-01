@@ -49,9 +49,41 @@ func init() {
 	prometheus.MustRegister(WebhookReceivedTotal, WebhookPublishDuration)
 }
 
-// Publisher publishes a received webhook payload.
+// Publisher publishes a received webhook payload. deliveryID is the
+// sender's own id for this delivery (see DeliveryID), or "" when the sender
+// sent none; a publisher derives the event id from it so a redelivery of the
+// same webhook lands on the same event.
 type Publisher interface {
-	Publish(logger *slog.Logger, connector string, headers map[string]string, body []byte) error
+	Publish(logger *slog.Logger, connector, deliveryID string, headers map[string]string, body []byte) error
+}
+
+// knownDeliveryHeaders are the headers well-known senders put their own
+// per-delivery id in. A request that repeats the id is the same delivery, which
+// makes it usable as an idempotency key. GitHub's "Redeliver" repeats the
+// original id. Forgejo and Gitea create a new delivery with a new id for a
+// manual redelivery, so that one is a new event.
+var knownDeliveryHeaders = []string{
+	"X-GitHub-Delivery",
+	"X-Forgejo-Delivery",
+	"X-Gitea-Delivery",
+	"X-Gogs-Delivery",
+}
+
+// DeliveryID returns the sender's delivery id for r, or "" when it sent none.
+// A configured header (spec.deliveryHeader, for generic senders) is checked
+// first, then the well-known ones.
+func DeliveryID(r *http.Request, configured string) string {
+	if configured != "" {
+		if v := strings.TrimSpace(r.Header.Get(configured)); v != "" {
+			return v
+		}
+	}
+	for _, h := range knownDeliveryHeaders {
+		if v := strings.TrimSpace(r.Header.Get(h)); v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // Handler is the HTTP handler for generic webhook events.
@@ -59,15 +91,18 @@ type Handler struct {
 	connectorName   string
 	secret          string
 	signatureHeader string
+	deliveryHeader  string
 	publisher       Publisher
 }
 
-// New creates a webhook handler.
-func New(connectorName, secret, signatureHeader string, pub Publisher) *Handler {
+// New creates a webhook handler. deliveryHeader names an extra header that
+// carries the sender's delivery id; "" means only the well-known ones.
+func New(connectorName, secret, signatureHeader, deliveryHeader string, pub Publisher) *Handler {
 	return &Handler{
 		connectorName:   connectorName,
 		secret:          secret,
 		signatureHeader: signatureHeader,
+		deliveryHeader:  deliveryHeader,
 		publisher:       pub,
 	}
 }
@@ -90,10 +125,12 @@ func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	deliveryID := DeliveryID(r, h.deliveryHeader)
+
 	// Determine request ID: honour upstream headers, otherwise mint a UUID v4.
 	requestID := r.Header.Get("X-Request-Id")
 	if requestID == "" {
-		requestID = r.Header.Get("X-GitHub-Delivery")
+		requestID = deliveryID
 	}
 	if requestID == "" {
 		requestID = uuid.NewString()
@@ -116,6 +153,7 @@ func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request) {
 		"connector", h.connectorName,
 		"body_size", len(body),
 		"sig_trunc", sigTrunc,
+		"delivery_id", deliveryID,
 	)
 
 	if !h.validSignature(body, sig) {
@@ -143,7 +181,7 @@ func (h *Handler) handlePublish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	start := time.Now()
-	if err := h.publisher.Publish(logger, h.connectorName, headers, body); err != nil {
+	if err := h.publisher.Publish(logger, h.connectorName, deliveryID, headers, body); err != nil {
 		elapsed := time.Since(start)
 		logger.Error("publish failed",
 			"log_type", "error_event",

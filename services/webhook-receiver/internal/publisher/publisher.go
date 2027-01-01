@@ -4,6 +4,7 @@ package publisher
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -30,10 +31,25 @@ func New(hubURL, internalSecret string) *HTTPPublisher {
 	}
 }
 
+// EventID is the id of the event for one delivery. With a delivery id it is
+// deterministic — evt_<connector>_d_<SHA-256 of the delivery id, hex> — so a
+// request that repeats the id gets the same event id and the hub's insert
+// (ON CONFLICT (id) DO NOTHING) drops it instead of routing it to agents a
+// second time. The id is hashed whole because the header is sender-controlled:
+// the result is bounded and safe in an id, and, unlike stripping or truncating,
+// keeps distinct deliveries distinct. Only without a delivery id does it fall
+// back to a fresh time-based id.
+func EventID(connector, deliveryID string, now time.Time) string {
+	if deliveryID != "" {
+		return fmt.Sprintf("evt_%s_d_%x", connector, sha256.Sum256([]byte(deliveryID)))
+	}
+	return fmt.Sprintf("evt_%s_%d", connector, now.UnixNano())
+}
+
 // Publish builds an Event and POSTs it to the hub's ingest endpoint.
-func (p *HTTPPublisher) Publish(logger *slog.Logger, connector string, headers map[string]string, body []byte) error {
+func (p *HTTPPublisher) Publish(logger *slog.Logger, connector, deliveryID string, headers map[string]string, body []byte) error {
 	evt := ainselapishared.Event{
-		ID:        fmt.Sprintf("evt_%s_%d", connector, time.Now().UnixNano()),
+		ID:        EventID(connector, deliveryID, time.Now()),
 		Version:   "1",
 		Connector: connector,
 		Timestamp: time.Now().UTC(),

@@ -297,6 +297,7 @@ including the webhook endpoint, HMAC verification, and container image.
 | `managedBy` | string | No | External manager name (pattern `^[a-z0-9][a-z0-9.-]{0,62}$`). Any value other than empty/`user` makes the connector read-only for the hub API (`409` on mutation, including secret rotation) and the console, except for the plugin a `plugin-<id>` value names — a plugin-authenticated create may stamp its own `plugin-<id>` |
 | `webhookEndpoint` | string | Yes | URL to paste into the source webhook settings. Set by the hub when creating the connector; read-only thereafter |
 | `signatureHeader` | string | Yes | HTTP header the sender puts the HMAC-SHA256 signature in (e.g. `X-Hub-Signature-256` for GitHub, `X-Forgejo-Signature` for Forgejo) |
+| `deliveryHeader` | string | No | HTTP header a generic sender puts its per-delivery id in. The receiver derives the event id from it, so a redelivery that repeats the id is dropped instead of becoming a second event. `X-GitHub-Delivery`, `X-Forgejo-Delivery`, `X-Gitea-Delivery` and `X-Gogs-Delivery` are always read; without any delivery header the event id is time-based |
 | `webhookSecret.secretRef.name` | string | Yes | Name of the K8s Secret holding the MAC key |
 | `webhookSecret.secretRef.key` | string | Yes | Key in the Secret (key: `secret`) |
 | `image.repository` | string | Yes | Container image repository |

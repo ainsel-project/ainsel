@@ -177,6 +177,7 @@ func (r *WebhookConnectorReconciler) reconcileWebhookDeployment(ctx context.Cont
 							Env: []corev1.EnvVar{
 								{Name: "CONNECTOR_NAME", Value: cr.Name},
 								{Name: "SIGNATURE_HEADER", Value: cr.Spec.SignatureHeader},
+								{Name: "DELIVERY_HEADER", Value: cr.Spec.DeliveryHeader},
 								{Name: "HUB_URL", Value: hubURL},
 								{Name: "HUB_INTERNAL_SECRET", Value: r.HubInternalSecret},
 								{

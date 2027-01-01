@@ -97,6 +97,14 @@ type WebhookConnectorSpec struct {
 	// signature in. E.g. "X-Hub-Signature-256" for GitHub,
 	// "X-Forgejo-Signature" for Forgejo.
 	SignatureHeader string `json:"signatureHeader"`
+	// DeliveryHeader is the HTTP header a generic sender puts its per-delivery
+	// id in. The receiver derives the event id from it, so a redelivery of the
+	// same webhook is dropped instead of running agents a second time. The
+	// well-known headers (X-GitHub-Delivery, X-Forgejo-Delivery,
+	// X-Gitea-Delivery, X-Gogs-Delivery) are always read; set this only for a
+	// sender that uses another one. Empty means only those.
+	// +optional
+	DeliveryHeader string `json:"deliveryHeader,omitempty"`
 	// WebhookSecret references the K8s Secret holding the HMAC key (key: "secret").
 	WebhookSecret SecretKeyRef `json:"webhookSecret"`
 	// Image for the webhook-receiver container.

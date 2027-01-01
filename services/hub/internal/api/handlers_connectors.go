@@ -23,6 +23,9 @@ type WebhookConnectorCreateRequest struct {
 	Name            string `json:"name"`
 	GroupID         string `json:"groupId"`
 	SignatureHeader string `json:"signatureHeader"`
+	// DeliveryHeader names the header a generic sender puts its per-delivery
+	// id in (spec.deliveryHeader); optional — the well-known ones are always read.
+	DeliveryHeader string `json:"deliveryHeader,omitempty"`
 	// ManagedBy stamps this connector's author at create. A plugin-authenticated
 	// caller may name itself ("plugin-<its id>"); any other value is a 400 and
 	// every other caller's value is ignored (the connector stays console-owned).
@@ -42,6 +45,7 @@ type WebhookConnectorResponse struct {
 	ID                 string                  `json:"id"`
 	Name               string                  `json:"name"`
 	SignatureHeader    string                  `json:"signatureHeader"`
+	DeliveryHeader     string                  `json:"deliveryHeader,omitempty"`
 	WebhookEndpoint    string                  `json:"webhookEndpoint,omitempty"`
 	WebhookSecretValue string                  `json:"webhookSecretValue,omitempty"`
 	Status             *WebhookConnectorStatus `json:"status,omitempty"`
@@ -256,6 +260,7 @@ func (s *Server) createConnector(ctx context.Context, w http.ResponseWriter, r *
 			DisplayName:     req.Name,
 			WebhookEndpoint: webhookEndpoint,
 			SignatureHeader: signatureHeader,
+			DeliveryHeader:  strings.TrimSpace(req.DeliveryHeader),
 			WebhookSecret: connectorv1alpha1.SecretKeyRef{
 				SecretRef: connectorv1alpha1.SecretRef{
 					Name: secretName,
@@ -348,6 +353,7 @@ func toWebhookConnectorResponse(c connectorv1alpha1.WebhookConnector) WebhookCon
 		ID:              c.Name,
 		Name:            c.Spec.DisplayName,
 		SignatureHeader: c.Spec.SignatureHeader,
+		DeliveryHeader:  c.Spec.DeliveryHeader,
 		WebhookEndpoint: c.Spec.WebhookEndpoint,
 		Disabled:        c.Spec.Disabled,
 		ManagedBy:       c.Spec.ManagedBy,
