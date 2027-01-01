@@ -64,7 +64,7 @@ func PluginCallerFrom(ctx context.Context) (*PluginCaller, bool) {
 // - Token verification (401 if invalid)
 // - Plugin CR exists and is Ready (401 if missing/disabled/not ready, 503 on other errors)
 // - Effective permissions = token permissions ∩ current spec.approvedPermissions
-// - Effective groups (for plugin kind) = token groups ∩ current spec.groupAccess
+// - Effective groups (for plugin kind) = current spec.groupAccess, re-read per request (#440)
 // - Route gate (403 if not available or permission lacks)
 // - User kind only: disabledGuard
 // - Audit write requests
@@ -163,12 +163,15 @@ func (p *PluginCredentialChain) handle(w http.ResponseWriter, r *http.Request, n
 	// Compute effective permissions: token ∩ current approvals
 	effectivePerms := intersect(claims.Permissions, plugin.Spec.ApprovedPermissions)
 
-	// Compute effective groups (for plugin kind)
-	// (agents keep their owning group; groupAccess only governs the
-	// plugin's own background identity)
+	// Compute effective groups. A plugin's background identity acts for the
+	// groups its live spec.groupAccess names, not the ones copied into the
+	// token at mint: otherwise a group added after the mint stays invisible
+	// until the token expires (#440), while a removed one drops out at once.
+	// Agent and user credentials keep their claims (an agent its owning
+	// group; groupAccess only governs the plugin's own background identity).
 	effectiveGroups := claims.Groups
 	if claims.Kind == plugincreds.KindPlugin {
-		effectiveGroups = intersectGroups(claims.Groups, plugin.Spec.GroupAccess)
+		effectiveGroups = pluginGroupGrants(plugin.Spec.GroupAccess)
 	}
 
 	// Set up request context
@@ -328,18 +331,15 @@ func (s *Server) MintPluginBackgroundCredential(ctx context.Context, pluginID st
 		return "", time.Time{}, err
 	}
 
-	// Build groups from spec.groupAccess with writer role
-	var groups []plugincreds.GroupGrant
-	for _, gid := range plugin.Spec.GroupAccess {
-		groups = append(groups, plugincreds.GroupGrant{ID: gid, Role: string(authz.RoleWriter)})
-	}
-
+	// The groups are recorded in the token for plugins that read their own
+	// claims, but the hub does not trust them: every request re-reads
+	// spec.groupAccess (see PluginCredentialChain.handle).
 	claims := plugincreds.Claims{
 		PluginID:    pluginID,
 		Kind:        plugincreds.KindPlugin,
 		Sub:         "plugin:" + pluginID,
 		Permissions: plugin.Spec.ApprovedPermissions,
-		Groups:      groups,
+		Groups:      pluginGroupGrants(plugin.Spec.GroupAccess),
 	}
 
 	return s.pluginCreds.Issue(claims)
@@ -390,18 +390,14 @@ func intersect(a, b []string) []string {
 	return result
 }
 
-// intersectGroups returns groups that appear in both the token groups and the allowed list
-func intersectGroups(tokenGroups []plugincreds.GroupGrant, allowedGroupIDs []string) []plugincreds.GroupGrant {
-	var result []plugincreds.GroupGrant
-	for _, tg := range tokenGroups {
-		for _, ag := range allowedGroupIDs {
-			if tg.ID == ag {
-				result = append(result, tg)
-				break
-			}
-		}
+// pluginGroupGrants is a plugin background identity's groups: every group in
+// spec.groupAccess, with the writer role.
+func pluginGroupGrants(groupAccess []string) []plugincreds.GroupGrant {
+	var grants []plugincreds.GroupGrant
+	for _, gid := range groupAccess {
+		grants = append(grants, plugincreds.GroupGrant{ID: gid, Role: string(authz.RoleWriter)})
 	}
-	return result
+	return grants
 }
 
 // contains checks if a string is in a slice
