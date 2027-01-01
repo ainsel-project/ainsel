@@ -30,6 +30,14 @@
  * with no tools) and logged loudly: silently falling back to "everything" would
  * turn a typo in the Agent CR into a wider tool set than was asked for. The
  * empty grant is the same rule with the same outcome, only intended.
+ *
+ * One task-scoped exception: a `chat.message` task also gets the chat
+ * sidecar's tools (`mcp__chat`). The platform routes the event, adds the
+ * sidecar and tells the model to answer through `mcp__chat__send_reply`; that
+ * delivery channel is not one of the agent's own tools, and withholding it
+ * left a console chat with no reply (issue #441). The grant is widened for
+ * that task only — the runner sets `AINSEL_EVENT_TYPE` before the turn starts
+ * — and never for issue, push, cron or any other event.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -134,6 +142,21 @@ export function allowsToolName(allow: string[], toolName: string): boolean {
 	return false;
 }
 
+/** The event type whose task brings the chat sidecar's tools with it. */
+const CHAT_EVENT_TYPE = "chat.message";
+/** The chat sidecar's MCP server, granted as a whole for a chat task. */
+const CHAT_SERVER_GRANT = "mcp__chat";
+
+/**
+ * The allowlist in effect for one task: the agent's own grant, plus the chat
+ * sidecar's tools when the task is a `chat.message`. `eventType` is the
+ * runner's `AINSEL_EVENT_TYPE`; anything else leaves the grant as it is.
+ */
+export function taskAllowlist(allow: string[], eventType: string | undefined): string[] {
+	if (eventType !== CHAT_EVENT_TYPE || allow.includes(CHAT_SERVER_GRANT)) return allow;
+	return [...allow, CHAT_SERVER_GRANT];
+}
+
 /** The registered tools an allowlist selects, in registration order. */
 export function selectTools(allow: string[], registered: string[]): string[] {
 	return registered.filter((t) => allowsToolName(allow, t));
@@ -179,10 +202,16 @@ export default function ainselToolsExtension(pi: ExtensionAPI): void {
 
 	let warned = false;
 
+	/** The grant for the task running now. Read per call: the runner sets
+	 *  AINSEL_EVENT_TYPE once it has fetched the task, after session_start. */
+	function currentAllow(): string[] {
+		return taskAllowlist(allow, process.env.AINSEL_EVENT_TYPE);
+	}
+
 	/** Narrow the declared tool set to the agent's selection. */
 	function applySelection(source: string): void {
 		const registered = pi.getAllTools().map((t) => t.name);
-		const selected = selectTools(allow, registered);
+		const selected = selectTools(currentAllow(), registered);
 		pi.setActiveTools(selected);
 
 		if (!warned) {
@@ -220,7 +249,7 @@ export default function ainselToolsExtension(pi: ExtensionAPI): void {
 
 	pi.on("tool_call", (event) => {
 		const name = event.toolName;
-		if (!allowsToolName(allow, name)) {
+		if (!allowsToolName(currentAllow(), name)) {
 			return {
 				block: true,
 				reason: `ainsel-tools: "${name}" is not in this agent's tool selection`,

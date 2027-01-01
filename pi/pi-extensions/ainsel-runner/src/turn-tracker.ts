@@ -53,7 +53,14 @@ export interface TurnTracker {
 	 *  tasks. When set, turn_end flushes newly captured messages to the hub
 	 *  incrementally (live conversation tracking). See TaskPostContext. */
 	postCtx: TaskPostContext | null;
+	/** Successful `mcp__chat__send_reply` calls in the active turn, reset on
+	 *  beginTurn. A chat.message turn that ends with none delivered nothing to
+	 *  the user and must not be acked (issue #441). */
+	chatRepliesSent: number;
 }
+
+/** The chat sidecar's reply tool, as pi-ainsel-mcp registers it. */
+export const CHAT_REPLY_TOOL = "mcp__chat__send_reply";
 
 export function createTurnTracker(): TurnTracker {
 	return {
@@ -66,6 +73,7 @@ export function createTurnTracker(): TurnTracker {
 		settled: true,
 		settleResolve: null,
 		postCtx: null,
+		chatRepliesSent: 0,
 	};
 }
 
@@ -77,6 +85,7 @@ export function beginTurn(tracker: TurnTracker): Promise<void> {
 	tracker.errorMessage = null;
 	tracker.assistantMessageCompleted = false;
 	tracker.capturedMessages = [];
+	tracker.chatRepliesSent = 0;
 	tracker.settled = false;
 	return new Promise<void>((resolve) => {
 		tracker.resolve = resolve;
@@ -91,6 +100,15 @@ export function endTurn(tracker: TurnTracker) {
 	tracker.resolve = null;
 	tracker.activeGeneration = 0;
 	r?.();
+}
+
+/** Called by the tool_execution_end event handler. Counts a chat reply only
+ *  when the call ran and succeeded: a call ainsel-tools blocked, or one the
+ *  sidecar answered with an error, ends with isError and delivered nothing.
+ *  Stale events (no active turn) are ignored. */
+export function recordToolExecutionEnd(tracker: TurnTracker, toolName: string, isError: boolean) {
+	if (tracker.activeGeneration === 0) return;
+	if (toolName === CHAT_REPLY_TOOL && !isError) tracker.chatRepliesSent++;
 }
 
 /** Called by the message_end event handler. Only records state if the
@@ -236,6 +254,7 @@ export type TurnOutcomeKind =
 	| "llm-error"
 	| "no-assistant-message"
 	| "generation-mismatch"
+	| "no-chat-reply"
 	| "already-failed";
 
 export interface TurnOutcome {
@@ -261,6 +280,7 @@ export function evaluateTurnOutcome(
 	tracker: TurnTracker,
 	thisGeneration: number,
 	succeeded: boolean,
+	requiresChatReply = false,
 ): TurnOutcome {
 	if (!succeeded) return { ok: false, reason: "", kind: "already-failed" };
 	if (tracker.activeGeneration !== 0 && tracker.activeGeneration !== thisGeneration) {
@@ -278,6 +298,17 @@ export function evaluateTurnOutcome(
 			ok: false,
 			reason: "Turn ended without producing an assistant message",
 			kind: "no-assistant-message",
+		};
+	}
+	// A chat.message task exists to answer the user, and the only way an
+	// answer reaches the chat session is a successful send_reply. A turn that
+	// ended without one looked like success before and left the user with
+	// nothing (issue #441).
+	if (requiresChatReply && tracker.chatRepliesSent === 0) {
+		return {
+			ok: false,
+			reason: `chat.message run ended without a successful ${CHAT_REPLY_TOOL} call; no reply reached the chat session`,
+			kind: "no-chat-reply",
 		};
 	}
 	return { ok: true, reason: "", kind: "ok" };

@@ -25,6 +25,14 @@ With a grant in effect:
 | `tool_call` (any tool) | A call naming a tool outside the selection is blocked, even if something activated it behind our back. |
 | `tool_call` (shell) | A shell command whose command position runs a catalog tool (`AINSEL_TOOLS_DIR` executable) that the selection does not name is blocked. |
 
+**Chat tasks bring their reply channel.** When the runner has set
+`AINSEL_EVENT_TYPE=chat.message`, the selection for that task is the grant plus
+`mcp__chat` (the chat sidecar's `send_reply`, `send_status`, `get_history`,
+`list_sessions`). The platform adds that sidecar and tells the model to reply
+through it, so it is delivery infrastructure, not one of the agent's own tools
+(issue #441). No other event type gets it, and the stored `spec.enabledTools`
+is not changed.
+
 ### Name matching
 
 | Selection entry | Matches |

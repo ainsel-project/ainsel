@@ -9,6 +9,7 @@ import ainselToolsExtension, {
 	selectTools,
 	blockedShellCommand,
 	listCatalogTools,
+	taskAllowlist,
 } from "./index.ts";
 
 // ---------------------------------------------------------------------------
@@ -311,5 +312,84 @@ describe("ainsel-tools extension", () => {
 				assert.deepEqual(results, [undefined]);
 			},
 		);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// chat.message brings the chat sidecar's tools (issue #441)
+// ---------------------------------------------------------------------------
+
+describe("taskAllowlist", () => {
+	it("adds the chat server for a chat.message task only", () => {
+		assert.deepEqual(taskAllowlist(["mcp__cookbook"], "chat.message"), ["mcp__cookbook", "mcp__chat"]);
+		for (const other of ["issues", "push", "cron", "", undefined]) {
+			assert.deepEqual(taskAllowlist(["mcp__cookbook"], other), ["mcp__cookbook"], `event ${other}`);
+		}
+	});
+
+	it("leaves an empty grant empty outside chat tasks (#368)", () => {
+		assert.deepEqual(taskAllowlist([], "issues"), []);
+		assert.deepEqual(taskAllowlist([], undefined), []);
+	});
+
+	it("does not duplicate an explicit chat grant", () => {
+		assert.deepEqual(taskAllowlist(["mcp__chat"], "chat.message"), ["mcp__chat"]);
+	});
+});
+
+describe("ainsel-tools extension on a chat task", () => {
+	const registered = [
+		"read",
+		"mcp__cookbook__search",
+		"mcp__chat__send_reply",
+		"mcp__chat__send_status",
+		"mcp__chat__get_history",
+		"mcp__chat__list_sessions",
+	];
+	const chatTools = registered.filter((t) => t.startsWith("mcp__chat__"));
+
+	afterEach(() => {
+		delete process.env.AGENT_TOOLS;
+		delete process.env.AINSEL_EVENT_TYPE;
+	});
+
+	it("offers and allows the chat tools to a cookbook-only grant for chat.message", async () => {
+		await withEnv({ AGENT_TOOLS: "mcp__cookbook", AINSEL_EVENT_TYPE: undefined }, async () => {
+			const h = makePi(registered);
+			ainselToolsExtension(h.pi);
+			// session_start runs before the runner has fetched the task.
+			await h.fire("session_start", {});
+			assert.deepEqual(h.state.active, ["mcp__cookbook__search"]);
+
+			process.env.AINSEL_EVENT_TYPE = "chat.message";
+			await h.fire("before_agent_start", {});
+			assert.deepEqual(h.state.active, ["mcp__cookbook__search", ...chatTools]);
+			for (const toolName of chatTools) {
+				const [result] = await h.fire("tool_call", { toolName, input: {} });
+				assert.equal(result, undefined, `${toolName} was blocked`);
+			}
+			const [read] = await h.fire("tool_call", { toolName: "read", input: {} });
+			assert.equal(read.block, true, "the chat exception must not widen other tools");
+		});
+	});
+
+	it("keeps the chat tools withheld from the same grant for other events", async () => {
+		await withEnv({ AGENT_TOOLS: "mcp__cookbook", AINSEL_EVENT_TYPE: "issues" }, async () => {
+			const h = makePi(registered);
+			ainselToolsExtension(h.pi);
+			await h.fire("before_agent_start", {});
+			assert.deepEqual(h.state.active, ["mcp__cookbook__search"]);
+			const [result] = await h.fire("tool_call", { toolName: "mcp__chat__send_reply", input: {} });
+			assert.equal(result.block, true);
+		});
+	});
+
+	it("gives an empty grant only the chat tools on a chat task", async () => {
+		await withEnv({ AGENT_TOOLS: "", AINSEL_EVENT_TYPE: "chat.message" }, async () => {
+			const h = makePi(registered);
+			ainselToolsExtension(h.pi);
+			await h.fire("before_agent_start", {});
+			assert.deepEqual(h.state.active, chatTools);
+		});
 	});
 });

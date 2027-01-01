@@ -61,7 +61,7 @@ field from the webhook payload to produce a compound event type:
 
 | Type | Behaviour |
 |------|-----------|
-| `chat.message` | Builds a chat prompt; agent replies via `mcp__chat__send_reply` |
+| `chat.message` | Builds a chat prompt; agent replies via `mcp__chat__send_reply`. A run with no successful `send_reply` call (counted from `tool_execution_end`; blocked or failed calls do not count) is nacked with a clear reason instead of acked (issue #441) |
 | `cron` | Builds a prompt from `data.prompt`; no forge target |
 
 ## Authentication

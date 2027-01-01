@@ -50,13 +50,14 @@ import {
 	markSettled,
 } from "./src/turn-tracker.ts";
 import { writeAgentPidFile } from "./src/pidfile.ts";
-import { registerUsageEvents, runOneShot } from "./src/task-loop.ts";
+import { registerChatReplyTracking, registerUsageEvents, runOneShot } from "./src/task-loop.ts";
 import { registerToolNameRepair } from "./src/tool-name-repair.ts";
 
 export default function ainselRunnerExtension(pi: ExtensionAPI) {
 	const tracker = createTurnTracker();
 	registerToolNameRepair(pi);
 	registerUsageEvents(pi, tracker);
+	registerChatReplyTracking(pi, tracker);
 
 	// turn_end fires after EACH LLM response in the tool-use loop — too early
 	// to resolve the task, but the turn's assistant message and tool results

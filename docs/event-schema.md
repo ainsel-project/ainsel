@@ -181,4 +181,12 @@ directly as a task for the target agent with the header `type` set to
 `"chat.message"`. The agent responds via the `mcp__chat__send_reply` MCP
 tool, not by posting a Forgejo comment.
 
+The reply channel comes with the task: for a `chat.message` task the
+`ainsel-tools` extension adds the chat sidecar's tools (`mcp__chat`) to the
+agent's `spec.enabledTools` grant, for that task only. A chat run that ends
+without a successful `mcp__chat__send_reply` is nacked with the reason
+`chat.message run ended without a successful mcp__chat__send_reply call`,
+not acked as success, so the run shows as failed instead of silently leaving
+the user without an answer (issue #441).
+
 The task `data` payload contains `session_id` and `message` fields.
