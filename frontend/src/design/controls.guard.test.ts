@@ -26,10 +26,7 @@ const SRC = join(__dirname, '..')
 
 /** Files still rendering a raw `<select>`, and how often. Shrink it, never
  *  grow it: add the page to `primitives/` usage instead. */
-const BASELINE: Record<string, number> = {
-  'pages/audit/AuditEvents.tsx': 1,
-  'pages/channels/ChannelEditor.tsx': 2,
-}
+const BASELINE: Record<string, number> = {}
 
 function walkTsx(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {

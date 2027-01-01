@@ -11,10 +11,13 @@
     <script>
       (function () {
         try {
+          // Mirrors applyTheme in src/theme.ts, so the first paint already
+          // carries the stored theme (peat and tallow are dark themes too).
           var theme = localStorage.getItem('ainsel-theme')
-          var isDark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
-          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
+          var known = theme === 'light' || theme === 'dark' || theme === 'peat' || theme === 'tallow'
+          var resolved = known ? theme : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          document.documentElement.dataset.theme = resolved
+          document.documentElement.style.colorScheme = resolved === 'light' ? 'light' : 'dark'
         } catch (e) {}
       })()
     </script>

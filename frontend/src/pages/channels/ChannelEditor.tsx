@@ -27,10 +27,16 @@ import {
 } from '../../api/invocations'
 import { sectionPath } from '../agents/workspace/sections'
 import { Panel } from '../../primitives/Panel'
+import { Select } from '../../primitives/Select'
 import { SectionStatus } from '../../primitives/SectionStatus'
 import { Tag } from '../../primitives/Tag'
 import { formatISO, formatRelative } from '../../utils/time'
 import './ChannelsPage.css'
+
+const BRIDGE_DIRECTIONS = [
+  { value: 'in', label: 'pull into this channel from…' },
+  { value: 'out', label: 'push from this channel into…' },
+] as const
 
 // The run's own state — the axis the Activity page's State filter narrows. The
 // match verdict is the other axis and renders through MatchTag; taking match
@@ -300,27 +306,22 @@ function BridgeEditor({ detail }: { detail: ChannelDetail }) {
           )
         }}
       >
-        <select
+        <Select
           aria-label="Bridge direction"
+          size="sm"
           value={dir}
-          onChange={(e) => setDir(e.target.value as 'in' | 'out')}
-        >
-          <option value="in">pull into this channel from…</option>
-          <option value="out">push from this channel into…</option>
-        </select>
-        <select
+          onChange={(v) => setDir(v as 'in' | 'out')}
+          options={BRIDGE_DIRECTIONS}
+        />
+        <Select
           aria-label="Bridge target channel"
+          size="sm"
           value={target}
-          onChange={(e) => setTarget(e.target.value)}
+          onChange={setTarget}
           required
-        >
-          <option value="">channel…</option>
-          {candidates.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} ({c.kind})
-            </option>
-          ))}
-        </select>
+          emptyLabel="channel…"
+          options={candidates.map((c) => ({ value: c.id, label: `${c.name} (${c.kind})` }))}
+        />
         <input
           aria-label="Bridge name"
           placeholder="label (optional)"

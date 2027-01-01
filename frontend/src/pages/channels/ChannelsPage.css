@@ -82,6 +82,11 @@
   padding-top: 10px;
   margin-top: 6px;
 }
+/* The Select primitive fills its container; in this wrapping row each
+   control keeps its own width instead. */
+.bridge-form .select {
+  width: auto;
+}
 
 /* "Last 24h" stats — fixed grid tracks + tabular figures so the numbers
    line up down the table. The unmatched track stays in place (visually
