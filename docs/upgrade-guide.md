@@ -269,6 +269,14 @@ helm rollback ainsel <revision> -n <namespace>
 
 ### Unreleased
 
+#### `GET /api/v1/me` is gone
+
+`GET /api/v1/me` echoed the `Remote-User`, `Remote-Name`, `Remote-Email` and
+`Remote-Groups` request headers as the caller's identity, so any client could
+forge them ([#457](https://github.com/ainsel-project/ainsel/issues/457)). The
+route is removed and now answers `404`. Use `GET /api/v1/auth/me`, which answers
+from the authenticated credential; the console already does.
+
 #### Every agent gets its own hub token
 
 The agent-operator now mints a token per Agent into the Agent-owned Secret

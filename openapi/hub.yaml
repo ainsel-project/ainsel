@@ -2480,24 +2480,6 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
-  /api/v1/me:
-    get:
-      operationId: getMe
-      x-mcp-not-exposed: "console identity echo; an MCP caller's identity is the bearer it forwards, and every tool call is authorized on it (#359)"
-      summary: Echo the authenticated user as forwarded by the ingress middleware
-      description: >-
-        Reads `Remote-User`, `Remote-Name`, `Remote-Email`, `Remote-Groups`; when
-        the user header is missing, `username` defaults to "anonymous".
-      responses:
-        '200':
-          description: The caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MeResponse'
-        default:
-          $ref: '#/components/responses/Error'
-
   /api/v1/me/resources:
     get:
       operationId: getMyResources
@@ -4964,14 +4946,6 @@ components:
       properties:
         type: { type: string, enum: [stats, event, error] }
         data: { type: object }
-    MeResponse:
-      type: object
-      description: 'The caller''s identity. `groups` is a comma-joined string, not an array.'
-      properties:
-        username: { type: string }
-        name: { type: string }
-        email: { type: string }
-        groups: { type: string }
     MCPServer:
       type: object
       description: >-

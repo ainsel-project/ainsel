@@ -2510,19 +2510,6 @@ Immediately after the upgrade the server writes one `stats` snapshot. The `event
 
 ---
 
-## Me
-
-### GET /api/v1/me
-
-Echo the authenticated user as forwarded by the ingress middleware (Authelia or equivalent). The hub reads the `Remote-User`, `Remote-Name`, `Remote-Email`, and `Remote-Groups` headers; when the user header is missing, `username` defaults to `"anonymous"`.
-
-**Response:** `200 OK`
-```json
-{"username": "alice", "name": "Alice Doe", "email": "alice@example.com", "groups": "admins,operators"}
-```
-
----
-
 ## Audit
 
 ### GET /api/v1/audit/auth-events

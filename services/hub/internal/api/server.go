@@ -599,7 +599,6 @@ func New(deps Deps) (*Server, error) {
 	mux.HandleFunc("/api/v1/tokens", s.handleTokens)
 	mux.HandleFunc("/api/v1/stats", s.handleStats)
 	mux.HandleFunc("/api/v1/ws", s.handleWs)
-	mux.HandleFunc("/api/v1/me", s.handleMe)
 	mux.HandleFunc("/api/v1/auth/me", s.handleAuthMe)
 	mux.HandleFunc("/api/v1/plugin-context", s.handlePluginContext)
 	mux.HandleFunc("/api/v1/plugin-context/visible", s.handlePluginContextVisible)
