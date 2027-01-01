@@ -22,8 +22,8 @@ const minContextWindow = 1024
 // spec.llm.maxOutputTokens, for the same reason.
 const minMaxOutputTokens = 1024
 
-// maxOutputTokensHelp describes the argument on create_agent and update_agent.
-const maxOutputTokensHelp = "Most tokens one model reply may use, thinking included. A reply that reaches it is cut off, so raise it for a reasoning model that runs out while thinking. Unset means 16384, or the model's catalog value for openai, anthropic and google. Minimum 1024."
+// replyLimitHelp describes the argument on create_agent and update_agent.
+const replyLimitHelp = "Most tokens one model reply may use, thinking included. A reply that reaches it is cut off, so raise it for a reasoning model that runs out while thinking. Unset means 16384, or the model's catalog value for openai, anthropic and google. Minimum 1024."
 
 // maxOutputTokensArg copies the max_output_tokens argument into llm, or
 // returns the message for a value the Agent schema would refuse.
@@ -135,7 +135,7 @@ func (a *AgentTools) CreateAgentTool() mcp.Tool {
 		mcp.WithNumber("max_turns", mcp.Description("Maximum turns per invocation")),
 		mcp.WithNumber("temperature", mcp.Description("LLM temperature")),
 		mcp.WithNumber("context_window", mcp.Description("Context window in tokens declared for the model. Defaults to 131072 (128k); it must match the limit the endpoint enforces, not the model's paper limit. Minimum 1024.")),
-		mcp.WithNumber("max_output_tokens", mcp.Description(maxOutputTokensHelp)),
+		mcp.WithNumber("max_output_tokens", mcp.Description(replyLimitHelp)),
 		mcp.WithString("thinking_level_map", mcp.Description("JSON object mapping pi thinking levels (off, minimal, low, medium, high, xhigh, max) to the reasoning-effort value the model accepts, e.g. {\"minimal\":\"low\",\"medium\":\"high\"} for a model that rejects those levels (Qwen4 400s on \"medium\"). \"\" marks a level unsupported. Levels left out keep the provider's own mapping or pass through unchanged.")),
 		mcp.WithBoolean("vision", mcp.Description("Whether pi may send image content to the model. The platform never probes the endpoint; set true only for models that accept images.")),
 		mcp.WithString("model_license", mcp.Description("Licence the model arrives under, as reviewed by whoever set it (docs/model-licensing.md). Stored verbatim; the hub never verifies it.")),
@@ -362,7 +362,7 @@ func (a *AgentTools) UpdateAgentTool() mcp.Tool {
 		mcp.WithNumber("max_turns", mcp.Description("Maximum turns per invocation")),
 		mcp.WithNumber("temperature", mcp.Description("LLM temperature")),
 		mcp.WithNumber("context_window", mcp.Description("Context window in tokens declared for the model. Defaults to 131072 (128k) on every provider; raise it only if the endpoint actually allows more. It must match the limit the endpoint enforces, not the model's paper limit: a declared window larger than the endpoint's real one silently disables compaction until the endpoint rejects the request, while a smaller one only makes compaction fire early. Minimum 1024; 0 is rejected rather than treated as a reset — omit the argument to leave the window alone (agents that never set it run on the 131072 default).")),
-		mcp.WithNumber("max_output_tokens", mcp.Description(maxOutputTokensHelp)),
+		mcp.WithNumber("max_output_tokens", mcp.Description(replyLimitHelp)),
 		mcp.WithString("thinking_level_map", mcp.Description("JSON object mapping pi thinking levels (off, minimal, low, medium, high, xhigh, max) to the reasoning-effort value the model accepts, e.g. {\"minimal\":\"low\",\"medium\":\"high\"} for a model that rejects those levels (Qwen4 400s on \"medium\"). \"\" marks a level unsupported. Replaces the whole map: omit to preserve, {} to clear. Takes effect when the agent's pod next starts.")),
 		mcp.WithBoolean("vision", mcp.Description("Whether pi may send image content (screenshots, image files read from disk) to the model. This is a switch, not a capability readout: the platform never probes the endpoint, so while it is false pi sends text even to a model that can see images, and while it is true a model that cannot see them will reject the request. Set it true only for models that accept images. Takes effect when the agent's pod next starts; omit the argument to leave it alone, and send false explicitly to turn image input off.")),
 		mcp.WithString("model_license", mcp.Description("Licence the model arrives under, as reviewed by whoever set it (docs/model-licensing.md). Stored verbatim; the hub never verifies it.")),
