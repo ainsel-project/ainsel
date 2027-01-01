@@ -168,3 +168,71 @@ func (t *SkillTools) DeleteSkill(ctx context.Context, req mcp.CallToolRequest) (
 	}
 	return mcp.NewToolResultText(fmt.Sprintf("skill %s deleted", id)), nil
 }
+
+// Skill assignment edits one agent's spec.skills a skill at a time. The hub
+// authorises the write against the agent (agents:write), not the skill,
+// because the agent CR is what changes (issue #355); the tools forward the
+// bearer and check nothing themselves (issue #359).
+
+func (t *SkillTools) ListSkillAssignmentsTool() mcp.Tool {
+	return mcp.NewTool("list_skill_assignments",
+		mcp.WithDescription("The agents that select a skill, as {\"items\": [{\"agentName\": ..., \"agentId\": ...}]}. Use it before delete_skill or before changing a skill's body, to see who it reaches. Default limit: 50."),
+		mcp.WithString("id", mcp.Required(), mcp.Description("Skill id (slug)")),
+		mcp.WithNumber("limit", mcp.Description("Maximum number of agents to return (default: 50)")),
+	)
+}
+
+func (t *SkillTools) ListSkillAssignments(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	args, _ := req.Params.Arguments.(map[string]any)
+	id, _ := args["id"].(string)
+	if id == "" {
+		return mcp.NewToolResultError("id is required"), nil
+	}
+	body, err := hubGet(ctx, t.HTTPClient, t.HubURL, "/api/v1/skills/"+url.PathEscape(id)+"/assignments")
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("failed to list assignments of skill %s: %v", id, err)), nil
+	}
+	limit := defaultArgInt(args, "limit", 50)
+	body = capAndAnnotateArray(body, "items", limit, "more agents select this skill — pass limit=N to fetch more")
+	return mcp.NewToolResultText(string(body)), nil
+}
+
+func (t *SkillTools) AssignSkillToAgentTool() mcp.Tool {
+	return mcp.NewTool("assign_skill_to_agent",
+		mcp.WithDescription("Add a skill to one agent's skill selection. Idempotent: assigning a skill the agent already has changes nothing. Needs write access to the agent (not the skill). Writes the agent, never its image; the agent picks the skill up on its next run."),
+		mcp.WithString("id", mcp.Required(), mcp.Description("Skill id (slug)")),
+		mcp.WithString("agent", mcp.Required(), mcp.Description("Agent resource name (its API id, as list_agents returns it)")),
+	)
+}
+
+func (t *SkillTools) AssignSkillToAgent(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return t.assignment(ctx, req, http.MethodPut, "assign skill %s to agent %s", "skill %s assigned to agent %s")
+}
+
+func (t *SkillTools) RemoveSkillFromAgentTool() mcp.Tool {
+	return mcp.NewTool("remove_skill_from_agent",
+		mcp.WithDescription("Remove a skill from one agent's skill selection. Idempotent: removing a skill the agent does not have changes nothing. Needs write access to the agent. The skill itself is not deleted."),
+		mcp.WithString("id", mcp.Required(), mcp.Description("Skill id (slug)")),
+		mcp.WithString("agent", mcp.Required(), mcp.Description("Agent resource name (its API id)")),
+	)
+}
+
+func (t *SkillTools) RemoveSkillFromAgent(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	return t.assignment(ctx, req, http.MethodDelete, "remove skill %s from agent %s", "skill %s removed from agent %s")
+}
+
+// assignment sends PUT or DELETE /api/v1/skills/{id}/assignments/{agent}; the
+// hub answers 204 to both.
+func (t *SkillTools) assignment(ctx context.Context, req mcp.CallToolRequest, method, failFmt, okFmt string) (*mcp.CallToolResult, error) {
+	args, _ := req.Params.Arguments.(map[string]any)
+	id, _ := args["id"].(string)
+	agent, _ := args["agent"].(string)
+	if id == "" || agent == "" {
+		return mcp.NewToolResultError("id and agent are required"), nil
+	}
+	path := "/api/v1/skills/" + url.PathEscape(id) + "/assignments/" + url.PathEscape(agent)
+	if _, err := hubRequestWithCodes(ctx, t.HTTPClient, method, t.HubURL, path, nil, http.StatusNoContent, http.StatusOK); err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("failed to "+failFmt+": %v", id, agent, err)), nil
+	}
+	return mcp.NewToolResultText(fmt.Sprintf(okFmt, id, agent)), nil
+}

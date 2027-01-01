@@ -127,14 +127,23 @@ func New(log *slog.Logger, b Backends) *server.MCPServer {
 	s.AddTool(skills.CreateSkillTool(), skills.CreateSkill)
 	s.AddTool(skills.UpdateSkillTool(), skills.UpdateSkill)
 	s.AddTool(skills.DeleteSkillTool(), skills.DeleteSkill)
+	s.AddTool(skills.ListSkillAssignmentsTool(), skills.ListSkillAssignments)
+	s.AddTool(skills.AssignSkillToAgentTool(), skills.AssignSkillToAgent)
+	s.AddTool(skills.RemoveSkillFromAgentTool(), skills.RemoveSkillFromAgent)
 
 	// Groups are the access-control containers every groupId argument points
-	// at, so creating resources from scratch needs them. Read + create only —
-	// group update, delete and membership stay on the hub REST API.
+	// at, so creating resources from scratch needs them, and membership is
+	// what grants access to everything else. The writes are owner-only and the
+	// hub enforces that on the forwarded bearer.
 	groups := tools.NewGroupTools(b.HubURL)
 	s.AddTool(groups.ListGroupsTool(), groups.ListGroups)
 	s.AddTool(groups.GetGroupTool(), groups.GetGroup)
 	s.AddTool(groups.CreateGroupTool(), groups.CreateGroup)
+	s.AddTool(groups.UpdateGroupTool(), groups.UpdateGroup)
+	s.AddTool(groups.DeleteGroupTool(), groups.DeleteGroup)
+	s.AddTool(groups.AddGroupMembersTool(), groups.AddGroupMembers)
+	s.AddTool(groups.RemoveGroupMemberTool(), groups.RemoveGroupMember)
+	s.AddTool(groups.GetGroupResourcesTool(), groups.GetGroupResources)
 
 	errs := tools.NewErrorTools(b.HubURL)
 	s.AddTool(errs.GetRecentErrorsTool(), errs.GetRecentErrors)
