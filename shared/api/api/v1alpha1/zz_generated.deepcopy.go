@@ -391,6 +391,11 @@ func (in *AgentLLM) DeepCopyInto(out *AgentLLM) {
 		*out = new(int)
 		**out = **in
 	}
+	if in.MaxOutputTokens != nil {
+		in, out := &in.MaxOutputTokens, &out.MaxOutputTokens
+		*out = new(int)
+		**out = **in
+	}
 	if in.ThinkingLevelMap != nil {
 		in, out := &in.ThinkingLevelMap, &out.ThinkingLevelMap
 		*out = make(map[string]string, len(*in))

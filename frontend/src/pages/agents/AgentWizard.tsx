@@ -22,7 +22,12 @@ import {
   type AgentFormInput,
   type AgentFormValues,
 } from './agentFormModel'
-import { ContextWindowField, ProviderFields, TemperatureField } from './ProviderFields'
+import {
+  ContextWindowField,
+  MaxOutputTokensField,
+  ProviderFields,
+  TemperatureField,
+} from './ProviderFields'
 import { findLlmProvider } from './llmProviders'
 
 /**
@@ -43,6 +48,7 @@ const STEPS = [
       'llm.maxTurns',
       'llm.temperature',
       'llm.contextWindow',
+      'llm.maxOutputTokens',
       'llm.modelLicense',
       'llm.vision',
       'customProviderUrl',
@@ -397,6 +403,11 @@ export function AgentWizard() {
                     provider={provider}
                     registration={register('llm.contextWindow')}
                     error={errors.llm?.contextWindow?.message}
+                  />
+                  <MaxOutputTokensField
+                    provider={provider}
+                    registration={register('llm.maxOutputTokens')}
+                    error={errors.llm?.maxOutputTokens?.message}
                   />
                   <Field
                     label="Model License"

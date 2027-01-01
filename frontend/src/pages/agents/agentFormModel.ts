@@ -33,6 +33,11 @@ const llmSchema = z.object({
     (v) => (v === '' || v === undefined || v === null ? undefined : v),
     z.coerce.number().int().min(1024).optional(),
   ),
+  // Blank means pi's default, and on update "leave unchanged", as above.
+  maxOutputTokens: z.preprocess(
+    (v) => (v === '' || v === undefined || v === null ? undefined : v),
+    z.coerce.number().int().min(1024).optional(),
+  ),
   // Always a concrete boolean in the payload: the hub treats a missing
   // `vision` on update as "leave unchanged", so the form must send false
   // explicitly to turn image input back off.
@@ -217,6 +222,7 @@ export const agentDefaults: AgentFormInput = {
     temperature: 1,
     vision: false,
     contextWindow: undefined,
+    maxOutputTokens: undefined,
     modelLicense: undefined,
   },
   customProviderUrl: '',

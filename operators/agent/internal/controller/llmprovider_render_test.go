@@ -132,6 +132,7 @@ func TestCustomProviderUsesAinselCustomKey(t *testing.T) {
 func TestNewProvidersModelsJSON(t *testing.T) {
 	vision := true
 	window := 400000
+	maxOut := 32768
 	cases := []struct{ provider, keyRef string }{
 		{"openai", "$OPENAI_API_KEY"},
 		{"anthropic", "$ANTHROPIC_API_KEY"},
@@ -142,6 +143,7 @@ func TestNewProvidersModelsJSON(t *testing.T) {
 			a := providerAgent(c.provider)
 			a.Spec.LLM.Vision = &vision
 			a.Spec.LLM.ContextWindow = &window
+			a.Spec.LLM.MaxOutputTokens = &maxOut
 			a.Spec.LLM.Cost = &ainselv1alpha1.AgentLLMCost{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75}
 			providers := modelsProviders(t, renderModelsJSON(t, a))
 			p, ok := providers[c.provider]
@@ -159,6 +161,9 @@ func TestNewProvidersModelsJSON(t *testing.T) {
 			over := p["modelOverrides"].(map[string]any)["m1"].(map[string]any)
 			if over["contextWindow"] != float64(window) {
 				t.Errorf("contextWindow override = %v, want %d", over["contextWindow"], window)
+			}
+			if over["maxTokens"] != float64(maxOut) {
+				t.Errorf("maxTokens override = %v, want %d", over["maxTokens"], maxOut)
 			}
 			if mustJSON(t, over["input"]) != `["text","image"]` {
 				t.Errorf("input override = %v, want text+image", over["input"])
@@ -185,6 +190,9 @@ func TestBuiltInProviderKeepsCatalogDefaults(t *testing.T) {
 	over := p["modelOverrides"].(map[string]any)["m1"].(map[string]any)
 	if _, set := over["contextWindow"]; set {
 		t.Errorf("contextWindow forced to %v; Pi's catalog value must stand", over["contextWindow"])
+	}
+	if _, set := over["maxTokens"]; set {
+		t.Errorf("maxTokens forced to %v; Pi's catalog value must stand", over["maxTokens"])
 	}
 	if mustJSON(t, over["input"]) != `["text"]` {
 		t.Errorf("input override = %v, want text only", over["input"])
@@ -360,5 +368,28 @@ func TestThinkingLevelMapBuiltInOverride(t *testing.T) {
 	over := modelsProviders(t, renderModelsJSON(t, a))["openai"]["modelOverrides"].(map[string]any)["m1"].(map[string]any)
 	if got := mustJSON(t, over["thinkingLevelMap"]); got != `{"xhigh":null}` {
 		t.Errorf("thinkingLevelMap override = %s, want {\"xhigh\":null}", got)
+	}
+}
+
+// The custom provider's model entry carries maxTokens only when the spec sets
+// it; otherwise pi's own default applies and the render stays as it was.
+func TestCustomProviderMaxOutputTokens(t *testing.T) {
+	a := providerAgent(ainselv1alpha1.AgentLLMProviderCustom)
+	a.Spec.CustomProvider = &ainselv1alpha1.AgentCustomProvider{URL: "http://llm.example/v1"}
+	model := func() map[string]any {
+		t.Helper()
+		for _, p := range modelsProviders(t, renderModelsJSON(t, a)) {
+			return p["models"].([]any)[0].(map[string]any)
+		}
+		t.Fatal("no provider rendered")
+		return nil
+	}
+	if v, set := model()["maxTokens"]; set {
+		t.Errorf("maxTokens = %v without spec.llm.maxOutputTokens, want it absent", v)
+	}
+	maxOut := 32768
+	a.Spec.LLM.MaxOutputTokens = &maxOut
+	if v := model()["maxTokens"]; v != float64(maxOut) {
+		t.Errorf("maxTokens = %v, want %d", v, maxOut)
 	}
 }

@@ -207,6 +207,9 @@ type AgentLLMInfo struct {
 	// should match the context limit the actual LLM endpoint enforces. A
 	// pointer keeps it distinguishable from "unset".
 	ContextWindow *int `json:"contextWindow,omitempty"`
+	// MaxOutputTokens mirrors spec.llm.maxOutputTokens: the cap on one model
+	// reply, thinking included. Nil means pi's default.
+	MaxOutputTokens *int `json:"maxOutputTokens,omitempty"`
 	// ThinkingLevelMap mirrors spec.llm.thinkingLevelMap: pi thinking level ->
 	// the value the model accepts ("" marks a level unsupported). On update,
 	// an absent map keeps the stored one, {} clears it, and any other map
@@ -420,6 +423,7 @@ func toSimpleAgentResponse(a agentv1alpha1.Agent, imageDisplayName string) Simpl
 			Temperature:   a.Spec.LLM.Temperature,
 			Vision:        a.Spec.LLM.Vision,
 			ContextWindow:    a.Spec.LLM.ContextWindow,
+			MaxOutputTokens:  a.Spec.LLM.MaxOutputTokens,
 			ThinkingLevelMap: a.Spec.LLM.ThinkingLevelMap,
 			ModelLicense:     a.Spec.LLM.ModelLicense,
 		},
@@ -1257,6 +1261,9 @@ func (s *Server) applyAgentRequest(ctx context.Context, in agentApplyInput) erro
 		}
 		if req.LLM.ContextWindow != nil {
 			spec.LLM.ContextWindow = req.LLM.ContextWindow
+		}
+		if req.LLM.MaxOutputTokens != nil {
+			spec.LLM.MaxOutputTokens = req.LLM.MaxOutputTokens
 		}
 		if req.LLM.ThinkingLevelMap != nil {
 			if msg := thinkingLevelMapProblem(req.LLM.ThinkingLevelMap); msg != "" {
