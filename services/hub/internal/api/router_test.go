@@ -104,7 +104,6 @@ var goldenRoutePatterns = []string{
 	"/api/v1/llm/check",
 	"/api/v1/mcp-servers",
 	"/api/v1/mcp-servers/",
-	"/api/v1/me",
 	"/api/v1/me/resources",
 	"/api/v1/observability/conversations",
 	"/api/v1/observability/logs",
@@ -782,5 +781,38 @@ func asCaller(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := oidc.ContextWithUser(r.Context(), &oidc.User{Sub: "u1", Username: "u1"})
 		h(w, r.WithContext(ctx))
+	}
+}
+
+// TestForgedRemoteUserIsNotAnIdentity guards #457: GET /api/v1/me used to
+// echo the Remote-User/Remote-Groups request headers as the caller's
+// identity, so any client could claim to be anyone. The route is gone, and
+// the identity endpoint that remains answers from the authenticated caller
+// whatever headers the request carries.
+func TestForgedRemoteUserIsNotAnIdentity(t *testing.T) {
+	s := fullRouteServer(t)
+	forge := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Remote-User", "mallory")
+		req.Header.Set("Remote-Groups", "admins")
+		req.Header.Set("Remote-Email", "mallory@example.com")
+		req = req.WithContext(oidc.ContextWithUser(req.Context(), &oidc.User{Sub: "alice-sub", Username: "alice"}))
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if rec := forge("/api/v1/me"); rec.Code != http.StatusNotFound {
+		t.Fatalf("GET /api/v1/me = %d, want 404 (route removed); body %s", rec.Code, rec.Body.String())
+	} else if strings.Contains(rec.Body.String(), "mallory") {
+		t.Fatalf("GET /api/v1/me echoed the forged header: %s", rec.Body.String())
+	}
+
+	rec := forge("/api/v1/auth/me")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/auth/me = %d; body %s", rec.Code, rec.Body.String())
+	}
+	if body := rec.Body.String(); strings.Contains(body, "mallory") || !strings.Contains(body, `"alice"`) {
+		t.Fatalf("GET /api/v1/auth/me must answer from the authenticated caller, got %s", body)
 	}
 }
