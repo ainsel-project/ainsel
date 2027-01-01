@@ -603,6 +603,14 @@ table.reg tr.reg-detail > td {
   background-color: var(--paper-deep);
   color: var(--ink-3);
 }
+/* The open option list is drawn by the browser. color-scheme (tokens.css)
+   makes it follow the theme; where the browser lets an <option> be styled,
+   paint it from the palette too. */
+.select option {
+  background-color: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--ui);
+}
 .select.sm {
   font-size: 11px;
   padding: 4px 24px 4px 8px;

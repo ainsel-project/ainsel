@@ -4,6 +4,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { Button } from '../../primitives/Button'
 import { Input } from '../../primitives/Input'
 import { Panel } from '../../primitives/Panel'
+import { Select } from '../../primitives/Select'
 import { RegisterTable, type Column } from '../../primitives/RegisterTable'
 import { Titleblock } from '../../layout/Titleblock'
 import type { AuthEvent } from '../../api/auditEvents'
@@ -197,18 +198,13 @@ export function AuditEvents() {
             </label>
             <label style={{ display: 'grid', gap: 4 }}>
               <span className="label">Type</span>
-              <select
+              <Select
                 value={draftType}
-                onChange={(e) => setDraftType(e.target.value)}
+                onChange={setDraftType}
+                emptyLabel="All types"
+                options={AUTH_EVENT_TYPES.map((t) => ({ value: t, label: t }))}
                 style={{ minWidth: 180 }}
-              >
-                <option value="">All types</option>
-                {AUTH_EVENT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             <label style={{ display: 'grid', gap: 4 }}>
               <span className="label">From</span>

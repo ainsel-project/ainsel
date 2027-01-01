@@ -297,7 +297,11 @@ the console read as one product rather than as one page.
 - **No native form controls in pages.** Pages compose the primitives
   (`Select`, `Input`, `Autocomplete`, …); a raw `<select>` beside a custom
   control is exactly the inconsistency this rule exists for.
-  `frontend/src/design/controls.guard.test.ts` ratchets the residue.
+  No raw `<select>` is left in `pages/`: ESLint (`no-restricted-syntax`) rejects
+  one anywhere in `frontend/src` outside `primitives/`, and
+  `frontend/src/design/controls.guard.test.ts` keeps the ratchet at zero. Native
+  popups (a `Select`'s open list, scrollbars, date pickers) follow the theme
+  through the `color-scheme` each theme block in `tokens.css` declares.
 - **Empty panels are not rendered.** A panel with nothing to show — no
   identity in no-auth mode, no data, an action that cannot succeed in this
   mode — is not rendered at all. An empty frame is worse than no frame.

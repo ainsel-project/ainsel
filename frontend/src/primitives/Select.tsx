@@ -1,4 +1,4 @@
-import type { FocusEventHandler } from 'react'
+import type { CSSProperties, FocusEventHandler } from 'react'
 
 type Option = {
   value: string
@@ -14,7 +14,9 @@ type SelectProps = {
   emptyLabel?: string
   size?: 'md' | 'sm'
   disabled?: boolean
+  required?: boolean
   className?: string
+  style?: CSSProperties
   'aria-label'?: string
   onFocus?: FocusEventHandler<HTMLSelectElement>
   onBlur?: FocusEventHandler<HTMLSelectElement>
@@ -28,7 +30,9 @@ export function Select({
   emptyLabel,
   size = 'md',
   disabled,
+  required,
   className,
+  style,
   onFocus,
   onBlur,
   ...rest
@@ -40,6 +44,8 @@ export function Select({
       className={cls}
       value={value}
       disabled={disabled}
+      required={required}
+      style={style}
       onChange={(e) => onChange(e.target.value)}
       aria-label={rest['aria-label']}
       onFocus={onFocus}

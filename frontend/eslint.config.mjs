@@ -24,6 +24,22 @@ export default [
       'react-hooks/refs': 'off',
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/incompatible-library': 'off',
+      // A raw <select> renders the browser's default widget next to the styled
+      // primitives (issue #442). primitives/ is exempt below: that is where the
+      // styled one lives.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message: 'Use Select from primitives/Select.tsx instead of a raw <select>.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/primitives/**/*.tsx', 'src/**/*.test.tsx'],
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
 ]
