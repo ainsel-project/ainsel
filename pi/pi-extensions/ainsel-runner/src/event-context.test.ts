@@ -198,11 +198,10 @@ describe("extractEventContext", () => {
 });
 
 describe("eventSubject", () => {
-	it("uses the full repo name, org, type and issue number for a repo event", () => {
+	it("uses the full repo name, type and issue number for a repo event", () => {
 		const s = eventSubject({ type: "issue_comment.created", owner: "ainsel-project", repo: "ainsel", number: 410 });
 		assert.deepEqual(s, {
 			repo: "ainsel-project/ainsel",
-			org: "ainsel-project",
 			eventType: "issue_comment.created",
 			issueNumber: 410,
 		});
@@ -211,7 +210,6 @@ describe("eventSubject", () => {
 	it("falls back to the bare repo when no owner is present", () => {
 		const s = eventSubject({ type: "issues", repo: "standalone", number: 3 });
 		assert.equal(s.repo, "standalone");
-		assert.equal(s.org, "");
 	});
 
 	it("reports issueNumber 0 when the event carries no number", () => {
@@ -220,12 +218,12 @@ describe("eventSubject", () => {
 		assert.equal(s.repo, "o/r");
 	});
 
-	it("blanks repo and org for chat.message, like the counter labels do", () => {
-		// setAinselEventEnv deliberately reports no repo/org for chat events;
+	it("blanks repo for chat.message, like the counter labels do", () => {
+		// setAinselEventEnv deliberately reports no repo for chat events;
 		// the conversation rows must report the same subject so the two
 		// destinations of the same fact cannot disagree.
 		const s = eventSubject({ type: "chat.message", owner: "ainsel-project", repo: "ainsel", number: 7, chatSessionId: "s-1" });
-		assert.deepEqual(s, { repo: "", org: "", eventType: "chat.message", issueNumber: 0 });
+		assert.deepEqual(s, { repo: "", eventType: "chat.message", issueNumber: 0 });
 	});
 
 	it("defaults type to the empty string when absent", () => {

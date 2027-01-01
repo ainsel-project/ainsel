@@ -10,7 +10,6 @@ import { eventSubject, trackingID, type EventContext } from "./event-context.ts"
 
 export function setAinselEventEnv(ctx: EventContext, agentName: string) {
 	const subject = eventSubject(ctx);
-	process.env.AINSEL_EVENT_ORG = subject.org;
 	process.env.AINSEL_EVENT_REPO = subject.repo;
 	process.env.AINSEL_EVENT_AGENT = agentName;
 	process.env.AINSEL_EVENT_TYPE = subject.eventType;

@@ -262,7 +262,6 @@ function withEventEnv(labels: Record<string, string>, fn: () => Promise<void> | 
 	const keys = [
 		"AINSEL_EVENT_AGENT",
 		"AINSEL_EVENT_REPO",
-		"AINSEL_EVENT_ORG",
 		"AINSEL_EVENT_TYPE",
 		"AINSEL_LLM_MODEL",
 		"OLLAMA_CLOUD_MODEL",
@@ -298,7 +297,6 @@ describe("recordUsage", () => {
 			{
 				AINSEL_EVENT_AGENT: "olli",
 				AINSEL_EVENT_REPO: "ainsel-project/ainsel",
-				AINSEL_EVENT_ORG: "ainsel-project",
 				AINSEL_EVENT_TYPE: "issues.opened",
 			},
 			async () => {

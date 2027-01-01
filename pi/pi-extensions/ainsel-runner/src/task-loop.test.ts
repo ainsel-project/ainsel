@@ -16,7 +16,6 @@ function withEventEnv(labels: Record<string, string>, fn: () => Promise<void> | 
 	const keys = [
 		"AINSEL_EVENT_AGENT",
 		"AINSEL_EVENT_REPO",
-		"AINSEL_EVENT_ORG",
 		"AINSEL_EVENT_TYPE",
 		"AINSEL_LLM_MODEL",
 		"OLLAMA_CLOUD_MODEL",

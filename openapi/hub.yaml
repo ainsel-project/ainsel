@@ -2289,22 +2289,40 @@ paths:
     get:
       operationId: getTokenMetricsBySubject
       x-mcp-not-exposed: "the MCP metrics tools use the generic /api/v1/observability/metrics/query endpoint"
-      summary: One row per (agent, org, repo, eventType, model) tuple with priced cost
+      summary: One row per (agent, repo, eventType, model) tuple with priced cost
       description: >-
         Rows written before migration 0024 carry no subject and group under the
-        empty string. `groupBy` collapses the rows to one per (agent, org) or
-        (agent, repo), summing tokens and cost; the `cacheReported`/`costReported`
-        flags of a collapsed row are true when any contributing row reported the
-        figure. Completed days past the raw conversation retention come from
-        `token_rollups`.
+        empty string. The subject (`repo`) is an opaque string the hub splits on
+        `/`; `match` filters it and `group` folds the rows to one per (agent,
+        captured segment), summing tokens and cost into a row whose `group`
+        holds the capture. The `cacheReported`/`costReported` flags of a grouped
+        row are true when any contributing row reported the figure. Completed
+        days past the raw conversation retention come from `token_rollups`.
       parameters:
         - $ref: '#/components/parameters/tokenRangeParam'
         - $ref: '#/components/parameters/tokenFromParam'
         - $ref: '#/components/parameters/tokenToParam'
+        - name: match
+          in: query
+          description: >-
+            Keep only rows whose subject matches this pattern. Segments are split
+            on `/`; `*` matches within one segment, `**` matches any number of
+            whole segments (e.g. `acme/**`). A malformed pattern is 400.
+          schema: { type: string }
+        - name: group
+          in: query
+          description: >-
+            Fold rows by the segment that the one `{}` in this pattern captures:
+            `{}/**` buckets by the first segment, `acme/{}` by the second segment
+            under `acme/`. Rows the pattern does not match are left out. The
+            empty subject captures as the empty string. A pattern without
+            exactly one whole-segment `{}` is 400.
+          schema: { type: string }
         - name: groupBy
           in: query
-          description: Collapse dimension. Any other value is 400.
-          schema: { type: string, enum: ["", org, repo], default: "" }
+          deprecated: true
+          description: Removed (issue #418); any value is 400. Use `group` — `group={}/**` replaces `groupBy=org`.
+          schema: { type: string }
       responses:
         '200':
           description: The rows.
@@ -4804,10 +4822,12 @@ components:
         agent: { type: string }
         agentName: { type: string }
         agentId: { type: string }
-        org: { type: string }
         repo: { type: string }
         eventType: { type: string }
         model: { type: string }
+        group:
+          type: string
+          description: The segment a `group` pattern captured; present only on grouped rows, where `repo`, `eventType` and `model` are empty.
         inputTokens: { type: number }
         outputTokens: { type: number }
         cacheReadTokens: { type: number }
@@ -4877,7 +4897,7 @@ components:
       description: >-
         One LLM turn. `costUsd` is absent when the model is unpriced or the runtime
         predates cost reporting — a present zero is a measured free run, which is a
-        different fact. `repo` / `org` / `eventType` / `issueNumber` label the token
+        different fact. `repo` / `eventType` / `issueNumber` label the token
         tables group by; rows written before those columns existed carry the zero
         values, which readers must render as "unknown".
       properties:
@@ -4895,7 +4915,6 @@ components:
         costUsd: { type: number }
         stopReason: { type: string }
         repo: { type: string }
-        org: { type: string }
         eventType: { type: string }
         issueNumber: { type: integer }
         createdAt: { type: string, format: date-time }
@@ -5430,7 +5449,6 @@ components:
         costUsd: { type: number }
         stopReason: { type: string }
         repo: { type: string }
-        org: { type: string }
         eventType: { type: string }
         issueNumber: { type: integer }
         createdAt: { type: string, format: date-time }

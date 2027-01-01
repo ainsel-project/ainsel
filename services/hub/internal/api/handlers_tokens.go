@@ -204,7 +204,7 @@ func issueNumberLabel(n int) string {
 func (s *Server) listTokensFromPrometheus(w http.ResponseWriter, r *http.Request, q url.Values) {
 	// Build PromQL query with optional label filters.
 	// The agent emits agent_tokens_used_total with labels
-	// {agent, repo, org, event_type, issue_id, model, token_type}.
+	// {agent, repo, event_type, issue_id, model, token_type}.
 	// The JSON API still exposes "repository"/"issueNumber" so the frontend
 	// doesn't have to change.
 	filters := ""

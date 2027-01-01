@@ -14,7 +14,6 @@ describe("toConversationPayloads", () => {
 		invocationId: "inv-1",
 		correlationId: "corr-1",
 		repo: "ainsel-project/ainsel",
-		org: "ainsel-project",
 		eventType: "issue_comment.created",
 		issueNumber: 410,
 	};
@@ -39,7 +38,7 @@ describe("toConversationPayloads", () => {
 		// Subject labels travel on every payload, not just assistant rows:
 		// a row with no subject is still consumption (issue #410).
 		assert.equal(out[0].repo, "ainsel-project/ainsel");
-		assert.equal(out[0].org, "ainsel-project");
+		assert.equal("org" in out[0], false, "org is not a token dimension (issue #418)");
 		assert.equal(out[0].eventType, "issue_comment.created");
 		assert.equal(out[0].issueNumber, 410);
 		assert.equal(out[0].role, "user");
@@ -438,7 +437,6 @@ describe("toConversationPayloads — compaction and branch-summary rows", () => 
 		invocationId: "inv-1",
 		correlationId: "corr-1",
 		repo: "ainsel-project/ainsel",
-		org: "ainsel-project",
 		eventType: "issues.opened",
 		issueNumber: 76,
 	};

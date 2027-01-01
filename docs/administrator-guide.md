@@ -726,7 +726,7 @@ What to know:
 ### Token management
 
 Agents emit per-invocation token metrics
-(`agent_tokens_used_total{agent,repo,org,event_type,token_type,model}`)
+(`agent_tokens_used_total{agent,repo,event_type,token_type,model}`)
 to Prometheus, and the runner reports the same four components with each
 conversation message it posts to the hub. The hub's observability endpoints
 expose a 24h summary, a sparkline, and a per-agent / per-repo / per-model
@@ -752,7 +752,7 @@ Token counts only become a bill once models are priced. Set `spec.llm.cost`
 (USD per million tokens) on the Agent and the operator writes it into the
 agent's generated `models.json`; pi then prices every message (`usage.cost`).
 The runner reports that per-message cost with its conversation rows and
-raises `agent_cost_usd_total{agent,repo,org,event_type,model}` for
+raises `agent_cost_usd_total{agent,repo,event_type,model}` for
 Prometheus. The hub sums both into the token summary tile, the by-subject
 and by-event tables, the conversation ledger and the `get_token_usage` MCP
 tool. Without `spec.llm.cost` there is no cost figure to report: the runner
@@ -813,8 +813,9 @@ tasks and unrouted events are preserved; a non-positive value falls back to the
 30-day default.
 
 So `tokens/by-subject?range=90d`, or `?from=…&to=…` up to the rollup horizon,
-answers from the hub's own records; `groupBy=org` (or `repo`) collapses the
-table to one row per agent-and-org(–repo). What stays bounded by the raw
+answers from the hub's own records; `group={}/**` folds the table to one row
+per agent and first subject segment (`match=acme/**` filters to one owner's
+repositories). What stays bounded by the raw
 retention: transcript drill-down links and the per-event token table, both of
 which need per-invocation rows the rollups deliberately do not keep.
 

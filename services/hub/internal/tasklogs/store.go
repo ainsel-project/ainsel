@@ -154,12 +154,12 @@ func (s *Store) CountByLevelSince(ctx context.Context, level string, since time.
 func (s *Store) InsertConversation(ctx context.Context, m *ConversationMessage) error {
 	return s.pool.QueryRow(ctx, `
 		INSERT INTO task_conversations
-			(invocation_id, correlation_id, agent_name, role, content, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, stop_reason, repo, org, event_type, issue_number)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+			(invocation_id, correlation_id, agent_name, role, content, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, stop_reason, repo, event_type, issue_number)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id, created_at
 	`, m.InvocationID, m.CorrelationID, m.AgentName, m.Role, m.Content,
 		m.Model, m.InputTokens, m.OutputTokens, m.CacheReadTokens, m.CacheWriteTokens, m.CostUSD, m.StopReason,
-		m.Repo, m.Org, m.EventType, m.IssueNumber).Scan(&m.ID, &m.CreatedAt)
+		m.Repo, m.EventType, m.IssueNumber).Scan(&m.ID, &m.CreatedAt)
 }
 
 // ListConversations returns conversation messages matching opts, oldest-first
@@ -167,7 +167,7 @@ func (s *Store) InsertConversation(ctx context.Context, m *ConversationMessage) 
 // or correlation ID when provided; AgentNames restricts to a set of agents and
 // is how the API scopes results to the agents a caller may read.
 func (s *Store) ListConversations(ctx context.Context, opts ConversationListOptions) ([]ConversationMessage, error) {
-	query := `SELECT id, invocation_id, correlation_id, agent_name, role, content, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, stop_reason, repo, org, event_type, issue_number, created_at
+	query := `SELECT id, invocation_id, correlation_id, agent_name, role, content, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, stop_reason, repo, event_type, issue_number, created_at
 		FROM task_conversations WHERE 1=1`
 	args := []any{}
 	argN := 1
@@ -214,7 +214,7 @@ func (s *Store) ListConversations(ctx context.Context, opts ConversationListOpti
 		if err := rows.Scan(&m.ID, &m.InvocationID, &m.CorrelationID,
 			&m.AgentName, &m.Role, &m.Content, &m.Model,
 			&m.InputTokens, &m.OutputTokens, &m.CacheReadTokens, &m.CacheWriteTokens,
-			&m.CostUSD, &m.StopReason, &m.Repo, &m.Org, &m.EventType, &m.IssueNumber,
+			&m.CostUSD, &m.StopReason, &m.Repo, &m.EventType, &m.IssueNumber,
 			&m.CreatedAt); err != nil {
 			return nil, fmt.Errorf("tasklogs.ListConversations scan: %w", err)
 		}
@@ -433,7 +433,7 @@ func (s *Store) AgentTokenUsageSince(ctx context.Context, since, until time.Time
 // does not serve it (the query constrains none of its leading columns), which
 // is acceptable while the retention loop keeps the table at 7 days of rows.
 func (s *Store) TokenUsageBySubject(ctx context.Context, since, until time.Time) ([]TokenSubjectUsageRow, error) {
-	query := `SELECT agent_name, org, repo, event_type, model,
+	query := `SELECT agent_name, repo, event_type, model,
 			COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
 			COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 			COALESCE(SUM(cost_usd), 0),
@@ -454,7 +454,7 @@ func (s *Store) TokenUsageBySubject(ctx context.Context, since, until time.Time)
 
 	// Deterministic order so the API's stable sort has a stable input; the
 	// frontend re-sorts by total anyway.
-	query += " GROUP BY agent_name, org, repo, event_type, model ORDER BY agent_name, org, repo, event_type, model"
+	query += " GROUP BY agent_name, repo, event_type, model ORDER BY agent_name, repo, event_type, model"
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -465,7 +465,7 @@ func (s *Store) TokenUsageBySubject(ctx context.Context, since, until time.Time)
 	var out []TokenSubjectUsageRow
 	for rows.Next() {
 		var r TokenSubjectUsageRow
-		if err := rows.Scan(&r.AgentName, &r.Org, &r.Repo, &r.EventType, &r.Model,
+		if err := rows.Scan(&r.AgentName, &r.Repo, &r.EventType, &r.Model,
 			&r.InputTokens, &r.OutputTokens, &r.CacheReadTokens, &r.CacheWriteTokens,
 			&r.CostUSD, &r.CacheReported, &r.CostReported); err != nil {
 			return nil, fmt.Errorf("tasklogs.TokenUsageBySubject scan: %w", err)
@@ -617,11 +617,11 @@ func (s *Store) RollupCompletedDays(ctx context.Context, notBefore time.Time) (i
 	end := time.Now().UTC().Truncate(24 * time.Hour)
 	query := `
 		INSERT INTO token_rollups
-			(day, agent_name, org, repo, event_type, model,
+			(day, agent_name, repo, event_type, model,
 			 input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 			 cost_usd, invocations, cache_reported, cost_reported)
 		SELECT date_trunc('day', created_at)::date,
-			COALESCE(agent_name, ''), COALESCE(org, ''), COALESCE(repo, ''),
+			COALESCE(agent_name, ''), COALESCE(repo, ''),
 			COALESCE(event_type, ''), COALESCE(model, ''),
 			COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
 			COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
@@ -637,7 +637,7 @@ func (s *Store) RollupCompletedDays(ctx context.Context, notBefore time.Time) (i
 		args = append(args, notBefore.UTC().Truncate(24*time.Hour))
 	}
 	query += `
-		GROUP BY 1, 2, 3, 4, 5, 6
+		GROUP BY 1, 2, 3, 4, 5
 		ON CONFLICT DO NOTHING`
 
 	tag, err := s.pool.Exec(ctx, query, args...)
@@ -695,11 +695,11 @@ func (s *Store) TokenUsageRollupSince(ctx context.Context, sinceDay, untilDay ti
 }
 
 // TokenUsageBySubjectRollup groups the rollup rows over the UTC day window
-// [sinceDay, untilDay) by (agent_name, org, repo, event_type, model) — the
+// [sinceDay, untilDay) by (agent_name, repo, event_type, model) — the
 // same grain TokenUsageBySubject gives the raw path — so a window that spans
 // the raw-retention horizon can merge both halves without a shape change.
 func (s *Store) TokenUsageBySubjectRollup(ctx context.Context, sinceDay, untilDay time.Time) ([]TokenSubjectUsageRow, error) {
-	query := `SELECT agent_name, org, repo, event_type, model,
+	query := `SELECT agent_name, repo, event_type, model,
 			COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
 			COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 			COALESCE(SUM(cost_usd), 0),
@@ -716,7 +716,7 @@ func (s *Store) TokenUsageBySubjectRollup(ctx context.Context, sinceDay, untilDa
 		query += fmt.Sprintf(" AND day < $%d::date", argN)
 		args = append(args, untilDay)
 	}
-	query += " GROUP BY agent_name, org, repo, event_type, model ORDER BY agent_name, org, repo, event_type, model"
+	query += " GROUP BY agent_name, repo, event_type, model ORDER BY agent_name, repo, event_type, model"
 
 	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -727,7 +727,7 @@ func (s *Store) TokenUsageBySubjectRollup(ctx context.Context, sinceDay, untilDa
 	var out []TokenSubjectUsageRow
 	for rows.Next() {
 		var r TokenSubjectUsageRow
-		if err := rows.Scan(&r.AgentName, &r.Org, &r.Repo, &r.EventType, &r.Model,
+		if err := rows.Scan(&r.AgentName, &r.Repo, &r.EventType, &r.Model,
 			&r.InputTokens, &r.OutputTokens, &r.CacheReadTokens, &r.CacheWriteTokens,
 			&r.CostUSD, &r.CacheReported, &r.CostReported); err != nil {
 			return nil, fmt.Errorf("tasklogs.TokenUsageBySubjectRollup scan: %w", err)

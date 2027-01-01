@@ -53,7 +53,6 @@ export interface ConversationPayload {
 	// normalised values the agent_tokens_used_total counter carries, sent to
 	// a second destination so the counter and the row cannot disagree.
 	repo: string;
-	org: string;
 	eventType: string;
 	issueNumber: number;
 }
@@ -66,7 +65,6 @@ export interface SerializeMeta {
 	// Optional so partial callers (tests, future report paths) still produce a
 	// complete payload — the subject just decodes as "unknown" on the hub.
 	repo?: string;
-	org?: string;
 	eventType?: string;
 	issueNumber?: number;
 }
@@ -88,7 +86,6 @@ export function toConversationPayloads(messages: PiMessage[] | null | undefined,
 		invocationId: meta.invocationId,
 		correlationId: meta.correlationId,
 		repo: meta.repo ?? "",
-		org: meta.org ?? "",
 		eventType: meta.eventType ?? "",
 		issueNumber: meta.issueNumber ?? 0,
 		model: "",
