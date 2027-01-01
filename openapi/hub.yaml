@@ -242,7 +242,7 @@ paths:
   /api/v1/agents/{name}/persona:
     get:
       operationId: getAgentPersona
-      x-mcp-not-exposed: "planned in #329 (get_agent_persona): the only path to agent-owned persona text"
+      x-mcp-not-exposed: "no typed MCP tool yet (get_agent_persona), the only path to agent-owned persona text; untracked since #329 closed; open an issue to schedule it"
       summary: The agent's persona as the agent sees it
       description: >-
         `ref` is present even when the persona no longer exists, which
@@ -290,7 +290,7 @@ paths:
   /api/v1/llm/check:
     post:
       operationId: checkLLM
-      x-mcp-not-exposed: "planned in #329 (check_llm_provider)"
+      x-mcp-not-exposed: "no typed MCP tool yet (check_llm_provider); untracked since #329 closed; open an issue to schedule it"
       summary: Ask whether a (provider, model) pair can serve a request
       description: >-
         The hub picks a representative agent visible to the caller, preferring
@@ -431,7 +431,7 @@ paths:
   /api/v1/agent-images/{name}/refresh-mcp:
     post:
       operationId: refreshAgentImageMCP
-      x-mcp-not-exposed: "planned in #329 (refresh_agent_image_mcp)"
+      x-mcp-not-exposed: "no typed MCP tool yet (refresh_agent_image_mcp); untracked since #329 closed; open an issue to schedule it"
       summary: Re-discover the image's MCP tools into `spec.tools`
       description: >-
         Each server is queried with the credential its registry row names
@@ -545,7 +545,7 @@ paths:
   /api/v1/connectors/{id}/rotate-secret:
     post:
       operationId: rotateConnectorSecret
-      x-mcp-not-exposed: "planned in #329 (rotate_connector_secret)"
+      x-mcp-not-exposed: "no typed MCP tool yet (rotate_connector_secret); untracked since #329 closed; open an issue to schedule it"
       summary: Rotate the connector's webhook HMAC secret
       description: The new secret is returned once as `webhookSecretValue`.
       parameters:
@@ -731,7 +731,7 @@ paths:
   /api/v1/plugins/{id}/ui/{path}:
     get:
       operationId: getPluginUI
-      x-mcp-not-exposed: "plugin UI/API proxy for browser and agent runtimes; a plugin's operations reach MCP as its own typed tools"
+      x-mcp-not-exposed: "untyped plugin UI proxy for browsers; a plugin's operations reach MCP as its own typed tools through the aggregator, and a raw proxy would be the generic API escape #326 rejected (#359)"
       summary: Reverse-proxy a plugin UI asset
       description: >-
         No auth; GET and HEAD only (else 405). Forwarded only to a verified
@@ -753,7 +753,7 @@ paths:
   /api/v1/plugins/{id}/api/{path}:
     get:
       operationId: callPluginAPIGet
-      x-mcp-not-exposed: "plugin UI/API proxy for browser and agent runtimes; a plugin's operations reach MCP as its own typed tools"
+      x-mcp-not-exposed: "untyped plugin API proxy for browsers and agent runtimes; a plugin's operations reach MCP as its own typed tools through the aggregator, and a raw proxy would be the generic API escape #326 rejected (#359)"
       summary: Reverse-proxy a plugin API request (GET)
       parameters:
         - $ref: '#/components/parameters/pluginId'
@@ -768,7 +768,7 @@ paths:
           $ref: '#/components/responses/Error'
     post:
       operationId: callPluginAPIPost
-      x-mcp-not-exposed: "plugin UI/API proxy for browser and agent runtimes; a plugin's operations reach MCP as its own typed tools"
+      x-mcp-not-exposed: "untyped plugin API proxy for browsers and agent runtimes; a plugin's operations reach MCP as its own typed tools through the aggregator, and a raw proxy would be the generic API escape #326 rejected (#359)"
       summary: Reverse-proxy a plugin API request (POST)
       parameters:
         - $ref: '#/components/parameters/pluginId'
@@ -784,7 +784,7 @@ paths:
   /api/v1/plugins/{id}/mcp:
     post:
       operationId: callPluginMCP
-      x-mcp-not-exposed: "the plugin's own MCP endpoint, proxied for agent runtimes; plugin tools reach MCP through the aggregator"
+      x-mcp-not-exposed: "the plugin's own MCP endpoint, proxied for agent runtimes; plugin tools reach MCP as typed tools through the aggregator (#359)"
       summary: Reverse-proxy a plugin MCP streamable-HTTP session
       parameters:
         - $ref: '#/components/parameters/pluginId'
@@ -1345,7 +1345,7 @@ paths:
   /api/v1/chat/sessions:
     get:
       operationId: listChatSessions
-      x-mcp-not-exposed: "planned in #329 (list_chat_sessions)"
+      x-mcp-not-exposed: "console chat history: transcripts carry the same payload risk as observability conversations, and chat stays console-side with the chat writes (#359)"
       summary: List chat sessions for the authenticated user
       parameters:
         - name: page
@@ -1394,7 +1394,7 @@ paths:
   /api/v1/chat/sessions/{id}:
     get:
       operationId: getChatSession
-      x-mcp-not-exposed: "planned in #329 (get_chat_session)"
+      x-mcp-not-exposed: "console chat history: a full transcript per call, the same payload risk as observability conversations (#359)"
       summary: Fetch a chat session with its full message history
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -1588,7 +1588,7 @@ paths:
   /api/v1/mcp-servers/{name}/tools:
     get:
       operationId: listMCPServerTools
-      x-mcp-not-exposed: "planned in #329 (discover_mcp_server_tools)"
+      x-mcp-not-exposed: "no typed MCP tool yet (discover_mcp_server_tools); untracked since #329 closed; open an issue to schedule it"
       summary: List the tools an MCP server offers
       description: >-
         The row names the credential (`tokenFromEnv`) but stores no value; the
@@ -1754,7 +1754,7 @@ paths:
   /api/v1/personas/{id}/rollback:
     post:
       operationId: rollbackPersona
-      x-mcp-not-exposed: "planned in #329 (rollback_persona)"
+      x-mcp-not-exposed: "no typed MCP tool yet (rollback_persona); untracked since #329 closed; open an issue to schedule it"
       summary: Copy an older version's text into a new current version
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -1876,7 +1876,7 @@ paths:
   /api/v1/skills/{id}/assignments:
     get:
       operationId: listSkillAssignments
-      x-mcp-not-exposed: "no typed MCP tool yet: skill-to-agent assignment is console-managed (gap noted in #329)"
+      x-mcp-tool: list_skill_assignments
       summary: List the agents that select this skill
       description: >-
         Assignments edit an agent's `spec.skills` one skill at a time; they write
@@ -1895,7 +1895,7 @@ paths:
   /api/v1/skills/{id}/assignments/{agentName}:
     put:
       operationId: assignSkill
-      x-mcp-not-exposed: "no typed MCP tool yet: skill-to-agent assignment is console-managed (gap noted in #329)"
+      x-mcp-tool: assign_skill_to_agent
       summary: Add the skill to an agent's selection (idempotent)
       description: >-
         Authorisation targets the **agent** — an assignment is a write to the
@@ -1913,7 +1913,7 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       operationId: unassignSkill
-      x-mcp-not-exposed: "no typed MCP tool yet: skill-to-agent assignment is console-managed (gap noted in #329)"
+      x-mcp-tool: remove_skill_from_agent
       summary: Remove the skill from an agent's selection (idempotent)
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -1948,7 +1948,7 @@ paths:
   /api/v1/events:
     get:
       operationId: listEvents
-      x-mcp-not-exposed: "planned in #329 (list_events)"
+      x-mcp-not-exposed: "console Activity page; list_recent_events and get_channel_events already serve event reads over MCP (#359)"
       summary: List recent events (the Activity page), newest first
       description: >-
         An event is visible when the caller can read the connector that ingested
@@ -2011,7 +2011,7 @@ paths:
   /api/v1/events/{id}:
     get:
       operationId: getEvent
-      x-mcp-not-exposed: "planned in #329 (get_event)"
+      x-mcp-not-exposed: "console Activity page; list_recent_events and get_channel_events already serve event reads over MCP (#359)"
       summary: One event, same shape as a list entry
       description: >-
         An event the caller may not read returns 404 rather than 403, so an event
@@ -2390,7 +2390,7 @@ paths:
   /api/v1/observability/conversations:
     get:
       operationId: listConversations
-      x-mcp-not-exposed: "no typed MCP tool yet: full conversation transcripts are a console read and a payload-size risk (gap noted in #329)"
+      x-mcp-not-exposed: "full agent transcripts, the largest payload in the spec; a future tool must be a bounded, agent-scoped read with its own docs/mcp.md limit row, not a mirror (#359)"
       summary: Agent conversation messages captured from agent turns
       description: >-
         `content` is always a JSON-encoded string: for `user`/`assistant` it
@@ -2483,7 +2483,7 @@ paths:
   /api/v1/me:
     get:
       operationId: getMe
-      x-mcp-not-exposed: "console identity echo; an MCP caller's identity is the bearer it forwards"
+      x-mcp-not-exposed: "console identity echo; an MCP caller's identity is the bearer it forwards, and every tool call is authorized on it (#359)"
       summary: Echo the authenticated user as forwarded by the ingress middleware
       description: >-
         Reads `Remote-User`, `Remote-Name`, `Remote-Email`, `Remote-Groups`; when
@@ -2501,7 +2501,7 @@ paths:
   /api/v1/me/resources:
     get:
       operationId: getMyResources
-      x-mcp-not-exposed: "console resource-access view; the hub applies the same authorization to every MCP tool call"
+      x-mcp-not-exposed: "console resource-access view; the hub applies the same authorization to every MCP tool call, so a second what-may-I-see read would only go stale (#359)"
       summary: Every resource of one type the caller owns or may read
       description: >-
         `type` is required — this endpoint answers for one resource type per call,
@@ -2727,7 +2727,7 @@ paths:
           $ref: '#/components/responses/Error'
     patch:
       operationId: patchGroup
-      x-mcp-not-exposed: "no typed MCP tool yet: group and membership administration is console-managed (gap noted in #329)"
+      x-mcp-tool: update_group
       summary: Update a group (owner only)
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -2748,7 +2748,7 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       operationId: deleteGroup
-      x-mcp-not-exposed: "no typed MCP tool yet: group and membership administration is console-managed (gap noted in #329)"
+      x-mcp-tool: delete_group
       summary: Delete a group (owner only)
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -2759,7 +2759,7 @@ paths:
   /api/v1/groups/{id}/members:
     post:
       operationId: addGroupMembers
-      x-mcp-not-exposed: "no typed MCP tool yet: group and membership administration is console-managed (gap noted in #329)"
+      x-mcp-tool: add_group_members
       summary: Add users to a group with a role (owner only)
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -2776,7 +2776,7 @@ paths:
   /api/v1/groups/{id}/members/{userId}:
     delete:
       operationId: removeGroupMember
-      x-mcp-not-exposed: "no typed MCP tool yet: group and membership administration is console-managed (gap noted in #329)"
+      x-mcp-tool: remove_group_member
       summary: Remove a member from a group (owner only)
       parameters:
         - $ref: '#/components/parameters/resourceId'
@@ -2791,7 +2791,7 @@ paths:
   /api/v1/groups/{id}/resources:
     get:
       operationId: listGroupResources
-      x-mcp-not-exposed: "no typed MCP tool yet: group and membership administration is console-managed (gap noted in #329)"
+      x-mcp-tool: get_group_resources
       summary: Every resource whose group mapping points at this group
       description: >-
         Names are resolved server-side, so items always carry a display name.
@@ -5279,10 +5279,13 @@ components:
         description: { type: string }
     GroupMemberAddRequest:
       type: object
-      required: [userId]
+      description: 'Every user in `userIds` is added with the same role; an existing member gets that role. Users are added one at a time, so a failure part-way leaves the earlier ones added.'
+      required: [userIds]
       properties:
-        userId: { type: string }
-        role: { type: string, enum: [owner, member] }
+        userIds:
+          type: array
+          items: { type: string }
+        role: { type: string, enum: [reader, writer, owner], default: reader }
     GroupResourceItem:
       type: object
       description: 'One resource belonging to (or publicly visible to) a group.'

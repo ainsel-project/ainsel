@@ -47,10 +47,12 @@ registered in [`internal/mcp/server.go`](internal/mcp/server.go):
   `get_persona_version`, `create_persona`, `update_persona`,
   `delete_persona`.
 - **Skills:** `list_skills`, `get_skill`, `create_skill`,
-  `update_skill`, `delete_skill`.
-- **Groups:** `list_groups`, `get_group`, `create_group` — the access-control
-  containers `groupId` arguments refer to. Update, delete and membership stay
-  on the hub REST API.
+  `update_skill`, `delete_skill`; `list_skill_assignments`,
+  `assign_skill_to_agent`, `remove_skill_from_agent` (authorised on the agent).
+- **Groups:** `list_groups`, `get_group`, `create_group`, `update_group`,
+  `delete_group`, `add_group_members`, `remove_group_member`,
+  `get_group_resources` — the access-control containers `groupId` arguments
+  refer to. The writes are owner-only; the hub enforces that.
 - **MCP servers / GitHub apps:** `list_mcp_servers`, `get_mcp_server`,
   `create_mcp_server`, `update_mcp_server`, `delete_mcp_server`,
   `list_github_apps`, `get_github_app`.

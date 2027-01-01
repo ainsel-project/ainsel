@@ -301,6 +301,9 @@ Env entries are `{name, value, secret?}`. The API never returns secret values (t
 | `create_skill` | write | Create a skill (id slug, name, optional description/body). |
 | `update_skill` | write | Update a skill's name/description/body. Omitted fields preserved. |
 | `delete_skill` | write | Delete a skill. Fails with 409 if referenced by any agent image. |
+| `list_skill_assignments` | read | The agents that select a skill (`{"items": [{agentName, agentId}]}`) — who a body change or a delete reaches. |
+| `assign_skill_to_agent` | write | Add a skill to one agent's `spec.skills` (`id`, `agent`). Idempotent. Authorised on the **agent** (`agents:write`), not the skill — it is a write to the agent, never to its image. |
+| `remove_skill_from_agent` | write | Remove a skill from one agent's selection. Idempotent; the skill itself is kept. Same authorisation as the assignment. |
 
 ### MCP servers
 
@@ -329,13 +332,21 @@ other resources belong to. Its **id** is the value `groupId` arguments
 these tools exist: a from-scratch setup no longer needs a REST call to find or
 make one. The hub does the authorization: any authenticated caller may list
 and read groups and becomes the owner of a group it creates; changing a group
-is owner-only and is not exposed here.
+or its membership is owner-only, and the hub answers 403 to anyone else.
+Membership is what grants access to everything the other tools create, so a
+session can now stand up a resource, place it in a group and let someone at it
+without a REST detour.
 
 | Tool | Mode | What it answers |
 |------|------|-----------------|
 | `list_groups` | read | All groups (id, name, description). The hub returns them as a bare array with no pagination, so the tool caps the list itself and reports `truncated`/`hint`. Empty on hubs with access control disabled. |
 | `get_group` | read | One group by id, with its members and roles (`{"group": …, "members": …}`). |
-| `create_group` | write | Create a group (`name`, optional `description`); the caller becomes its owner and the response carries the id to use as `groupId`. Names are unique — a duplicate is refused. Updating, deleting and membership are not exposed over MCP. |
+| `create_group` | write | Create a group (`name`, optional `description`); the caller becomes its owner and the response carries the id to use as `groupId`. Names are unique — a duplicate is refused. |
+| `update_group` | write | Rename a group or change its description (`id`, then `name` and/or `description`). Omitted arguments are unchanged: the hub's PATCH writes both fields, so the tool reads the group first and resends what you did not pass; `description: ""` clears it. Owner only. |
+| `delete_group` | write | Delete a group by exact id. Final: memberships and every resource's mapping to the group go with it. The resources themselves stay, but no longer belong to the group. Owner only. |
+| `add_group_members` | write | Add `user_ids` with one `role` — `reader` (default), `writer` or `owner`; an existing member gets the new role. Users are added one at a time, so a failure part-way leaves the earlier ones in. Owner only. |
+| `remove_group_member` | write | Remove one member by exact `user_id`. Final; 404 when the user is not a member. Owner only. |
+| `get_group_resources` | read | Every resource in the group, across types (`{"items": [{resourceType, resourceName, groupId, visibility, …}]}`), filtered to what the caller may read. `include_public=true` adds public resources. Derived channels and agent-owned personas are not listed. |
 
 ### Plugins
 
@@ -447,8 +458,10 @@ limits** when the caller does not pass an explicit parameter:
 | `list_agent_images` | `pageSize=50` | `page`, `pageSize` |
 | `list_personas` | `pageSize=50` | `page`, `pageSize` |
 | `list_skills` | `pageSize=50` | `page`, `pageSize` |
+| `list_skill_assignments` | 50 (local cap — the hub returns every assigning agent) | `limit` |
 | `list_mcp_servers` | `pageSize=50` | `page`, `pageSize` |
 | `list_groups` | 50 (local cap — the hub endpoint has no pagination) | `limit` |
+| `get_group_resources` | 50 (local cap over the hub's 200-per-type list) | `limit`, `include_public` |
 | `list_plugins` | `pageSize=50` | `page`, `pageSize` |
 | `list_users` | `limit=50` (MCP-side window over the hub's unpaginated list) | `page`, `limit` |
 | `list_user_tokens` | 50 rows (local cap) | — (revoke what you no longer use) |
