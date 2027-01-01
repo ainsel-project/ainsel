@@ -195,3 +195,18 @@ describe("registerChatReplyTracking", () => {
 		assert.equal(tracker.chatRepliesSent, 1);
 	});
 });
+
+describe("registerUsageEvents: incomplete replies", () => {
+	it("records a cut-off reply on the tracker", () => {
+		const handlers: Record<string, (event: any) => void> = {};
+		const pi: any = { on: (event: string, handler: any) => { handlers[event] = handler; } };
+		const tracker = createTurnTracker();
+		registerUsageEvents(pi, tracker);
+		beginTurn(tracker);
+
+		handlers.message_end({ message: { role: "assistant", content: [], stopReason: "length" } });
+		assert.match(tracker.incompleteReply ?? "", /output token limit/);
+		handlers.message_end({ message: { role: "assistant", content: [{ type: "text", text: "Done." }], stopReason: "stop" } });
+		assert.equal(tracker.incompleteReply, null);
+	});
+});

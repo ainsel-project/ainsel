@@ -7,6 +7,7 @@ import {
 	captureMessage,
 	createTurnTracker,
 	evaluateTurnOutcome,
+	incompleteReplyReason,
 	recordToolExecutionEnd,
 	CHAT_REPLY_TOOL,
 	endTurn,
@@ -641,5 +642,110 @@ describe("chat reply tracking (issue #441)", () => {
 		tracker.activeGeneration = 0; // no active turn: a late event
 		recordToolExecutionEnd(tracker, CHAT_REPLY_TOOL, false);
 		assert.equal(tracker.chatRepliesSent, 0);
+	});
+});
+
+describe("incompleteReplyReason", () => {
+	const text = (t: string) => ({ role: "assistant", stopReason: "stop", content: [{ type: "text", text: t }] });
+
+	it("flags a message cut off at the output limit", () => {
+		const reason = incompleteReplyReason({
+			role: "assistant",
+			stopReason: "length",
+			content: [{ type: "thinking", thinking: "let me recall" }],
+			usage: { output: 16384 } as any,
+		});
+		assert.match(reason ?? "", /output token limit \(16384 tokens\)/);
+	});
+
+	it("flags a tool call written as text, and names the tool", () => {
+		const reason = incompleteReplyReason(
+			text('[TOOL_CALLS]mcp__gh__pull_request_review_write[ARGS]{"method": "create"}'),
+		);
+		assert.match(reason ?? "", /tool call as text.*mcp__gh__pull_request_review_write/);
+	});
+
+	it("accepts a finished reply, also one that quotes the syntax", () => {
+		assert.equal(incompleteReplyReason(text("Done.")), null);
+		assert.equal(incompleteReplyReason(text("The model wrote `[TOOL_CALLS]read[ARGS]{}` as text.")), null);
+		assert.equal(incompleteReplyReason({ role: "assistant", stopReason: "stop", content: "Done." }), null);
+	});
+
+	it("accepts a message that also holds a real tool call", () => {
+		assert.equal(
+			incompleteReplyReason({
+				role: "assistant",
+				stopReason: "toolUse",
+				content: [{ type: "text", text: "[TOOL_CALLS]read[ARGS]{}" }, { type: "toolCall", name: "read" }],
+			}),
+			null,
+		);
+	});
+});
+
+describe("runs that ended with their work undone", () => {
+	function activeTracker() {
+		const tracker = createTurnTracker();
+		beginTurn(tracker);
+		recordAssistantEnd(tracker, null);
+		return tracker;
+	}
+	const verdict = (tracker: ReturnType<typeof createTurnTracker>, chat = false) =>
+		evaluateTurnOutcome(tracker, tracker.activeGeneration, true, chat);
+
+	it("nacks a run that settled on an incomplete reply", () => {
+		const tracker = activeTracker();
+		recordAssistantEnd(tracker, null, "cut off");
+		assert.deepStrictEqual(verdict(tracker), { ok: false, reason: "cut off", kind: "incomplete-reply" });
+	});
+
+	it("judges only the last message: a run that went on is fine", () => {
+		const tracker = activeTracker();
+		recordAssistantEnd(tracker, null, "cut off");
+		recordAssistantEnd(tracker, null, null);
+		assert.equal(verdict(tracker).ok, true);
+	});
+
+	it("nacks a run whose MCP calls all failed", () => {
+		const tracker = activeTracker();
+		recordToolExecutionEnd(tracker, "mcp__gh__issue_read", true);
+		recordToolExecutionEnd(tracker, "mcp__gh__pull_request_read", true);
+		const outcome = verdict(tracker);
+		assert.equal(outcome.kind, "all-mcp-calls-failed");
+		assert.equal(outcome.reason, "all 2 MCP tool calls failed");
+	});
+
+	it("acks when one MCP call worked, only one failed, or the failures were built-in tools", () => {
+		const mixed = activeTracker();
+		recordToolExecutionEnd(mixed, "mcp__gh__issue_read", true);
+		recordToolExecutionEnd(mixed, "mcp__gh__issue_read", true);
+		recordToolExecutionEnd(mixed, "mcp__gh__issue_read", false);
+		assert.equal(verdict(mixed).ok, true);
+
+		const single = activeTracker();
+		recordToolExecutionEnd(single, "mcp__gh__issue_read", true);
+		assert.equal(verdict(single).ok, true);
+
+		const builtIn = activeTracker();
+		recordToolExecutionEnd(builtIn, "bash", true);
+		recordToolExecutionEnd(builtIn, "bash", true);
+		assert.equal(verdict(builtIn).ok, true);
+	});
+
+	it("never retries a chat task whose reply was delivered", () => {
+		const tracker = activeTracker();
+		recordToolExecutionEnd(tracker, CHAT_REPLY_TOOL, false);
+		recordAssistantEnd(tracker, null, "cut off");
+		assert.equal(verdict(tracker, true).ok, true);
+	});
+
+	it("resets with the next turn", () => {
+		const tracker = activeTracker();
+		recordAssistantEnd(tracker, null, "cut off");
+		recordToolExecutionEnd(tracker, "mcp__gh__issue_read", true);
+		recordToolExecutionEnd(tracker, "mcp__gh__issue_read", true);
+		beginTurn(tracker);
+		recordAssistantEnd(tracker, null);
+		assert.equal(verdict(tracker).ok, true);
 	});
 });

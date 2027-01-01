@@ -57,6 +57,13 @@ export interface TurnTracker {
 	 *  beginTurn. A chat.message turn that ends with none delivered nothing to
 	 *  the user and must not be acked (issue #441). */
 	chatRepliesSent: number;
+	/** Why the latest assistant message cannot be the end of a run (see
+	 *  incompleteReplyReason), or null. Overwritten by every assistant message:
+	 *  only the one the run settled on counts. */
+	incompleteReply: string | null;
+	/** MCP tool calls in the active turn, by result, reset on beginTurn. */
+	mcpCallsOk: number;
+	mcpCallsFailed: number;
 }
 
 /** The chat sidecar's reply tool, as pi-ainsel-mcp registers it. */
@@ -74,6 +81,9 @@ export function createTurnTracker(): TurnTracker {
 		settleResolve: null,
 		postCtx: null,
 		chatRepliesSent: 0,
+		incompleteReply: null,
+		mcpCallsOk: 0,
+		mcpCallsFailed: 0,
 	};
 }
 
@@ -86,6 +96,9 @@ export function beginTurn(tracker: TurnTracker): Promise<void> {
 	tracker.assistantMessageCompleted = false;
 	tracker.capturedMessages = [];
 	tracker.chatRepliesSent = 0;
+	tracker.incompleteReply = null;
+	tracker.mcpCallsOk = 0;
+	tracker.mcpCallsFailed = 0;
 	tracker.settled = false;
 	return new Promise<void>((resolve) => {
 		tracker.resolve = resolve;
@@ -102,20 +115,57 @@ export function endTurn(tracker: TurnTracker) {
 	r?.();
 }
 
-/** Called by the tool_execution_end event handler. Counts a chat reply only
+/** Called by the tool_execution_end event handler. Counts MCP calls by result,
+ *  for the every-call-failed check, and chat replies. A chat reply counts only
  *  when the call ran and succeeded: a call ainsel-tools blocked, or one the
  *  sidecar answered with an error, ends with isError and delivered nothing.
  *  Stale events (no active turn) are ignored. */
 export function recordToolExecutionEnd(tracker: TurnTracker, toolName: string, isError: boolean) {
 	if (tracker.activeGeneration === 0) return;
 	if (toolName === CHAT_REPLY_TOOL && !isError) tracker.chatRepliesSent++;
+	if (toolName.startsWith("mcp__")) {
+		if (isError) tracker.mcpCallsFailed++;
+		else tracker.mcpCallsOk++;
+	}
+}
+
+/** A tool call the model wrote as text, in the Mistral call syntax the
+ *  endpoint failed to parse: `[TOOL_CALLS]name[ARGS]{...}`. Anchored to the
+ *  start of a text block, so a reply that merely quotes the syntax is fine. */
+const TEXT_TOOL_CALL = /^\s*\[TOOL_CALLS\]\s*([^\s[\]]+)\s*\[ARGS\]/;
+
+/**
+ * Why an assistant message cannot be the end of a run, or null when it can.
+ * pi settles on both of these as if the model had finished, so the task was
+ * acked with its work undone:
+ *   - `length`: the output limit cut the message off, often inside thinking.
+ *   - a tool call written as text: nothing ran it, and the model was not done.
+ */
+export function incompleteReplyReason(message: PiMessage): string | null {
+	if (message.stopReason === "length") {
+		const used = message.usage?.output;
+		return `model reply was cut off at the output token limit${used ? ` (${used} tokens)` : ""}`;
+	}
+	if (!Array.isArray(message.content)) return null;
+	const blocks = message.content as { type?: string; text?: string }[];
+	if (blocks.some((b) => b.type === "toolCall")) return null;
+	for (const b of blocks) {
+		const call = b.type === "text" ? TEXT_TOOL_CALL.exec(b.text ?? "") : null;
+		if (call) return `model wrote a tool call as text instead of calling it: ${call[1].slice(0, 100)}`;
+	}
+	return null;
 }
 
 /** Called by the message_end event handler. Only records state if the
  *  generation matches the active turn. */
-export function recordAssistantEnd(tracker: TurnTracker, errorMessage: string | null) {
+export function recordAssistantEnd(
+	tracker: TurnTracker,
+	errorMessage: string | null,
+	incompleteReply: string | null = null,
+) {
 	if (tracker.activeGeneration === 0) return; // stale event
 	tracker.assistantMessageCompleted = true;
+	tracker.incompleteReply = incompleteReply;
 	if (errorMessage) {
 		tracker.errorMessage = errorMessage;
 	}
@@ -244,6 +294,9 @@ export function flushTurnMessages(tracker: TurnTracker): void {
  *  - "ok": the turn succeeded and the tracker agrees — ack the task.
  *  - "llm-error": the assistant message ended with an error.
  *  - "no-assistant-message": the run settled without completing one.
+ *  - "incomplete-reply": the run settled on a message that was cut off or that
+ *    held a tool call written as text.
+ *  - "all-mcp-calls-failed": the run called MCP tools and not one call worked.
  *  - "generation-mismatch": a newer turn owns the tracker, so its state is
  *    stale and cannot be trusted for this task.
  *  - "already-failed": the caller's turn had already failed (timeout or a
@@ -255,6 +308,8 @@ export type TurnOutcomeKind =
 	| "no-assistant-message"
 	| "generation-mismatch"
 	| "no-chat-reply"
+	| "incomplete-reply"
+	| "all-mcp-calls-failed"
 	| "already-failed";
 
 export interface TurnOutcome {
@@ -264,6 +319,10 @@ export interface TurnOutcome {
 	reason: string;
 	kind: TurnOutcomeKind;
 }
+
+/** One failed call is normal (a probe, a wrong argument) and a run may rightly
+ *  end on it; from two on, with none that worked, the tools were unusable. */
+const MIN_FAILED_MCP_CALLS = 2;
 
 /** Decide whether a turn that reported success really can be acked, from the
  *  tracker state the `agent_settled` / `message_end` handlers left behind.
@@ -309,6 +368,22 @@ export function evaluateTurnOutcome(
 			ok: false,
 			reason: `chat.message run ended without a successful ${CHAT_REPLY_TOOL} call; no reply reached the chat session`,
 			kind: "no-chat-reply",
+		};
+	}
+	// Past this point a chat task has delivered its answer. A retry would send
+	// the user a second one, so how the run ended no longer matters.
+	if (requiresChatReply) return { ok: true, reason: "", kind: "ok" };
+	if (tracker.incompleteReply !== null) {
+		return { ok: false, reason: tracker.incompleteReply, kind: "incomplete-reply" };
+	}
+	// The model explains such a run in a final message nobody reads, e.g. when
+	// every call was refused over an expired credential. No MCP call took
+	// effect, so the retry, after the nack delay, does not repeat one.
+	if (tracker.mcpCallsOk === 0 && tracker.mcpCallsFailed >= MIN_FAILED_MCP_CALLS) {
+		return {
+			ok: false,
+			reason: `all ${tracker.mcpCallsFailed} MCP tool calls failed`,
+			kind: "all-mcp-calls-failed",
 		};
 	}
 	return { ok: true, reason: "", kind: "ok" };

@@ -27,6 +27,7 @@ import {
 	beginTurn,
 	captureMessage,
 	evaluateTurnOutcome,
+	incompleteReplyReason,
 	queueConversationFlush,
 	recordAssistantEnd,
 	recordToolExecutionEnd,
@@ -192,6 +193,17 @@ async function processTask(
 				event_type: evCtx.type,
 				agent: agentName,
 				chat_session_id: evCtx.chatSessionId ?? "",
+			});
+		}
+
+		if (outcome.kind === "incomplete-reply" || outcome.kind === "all-mcp-calls-failed") {
+			succeeded = false;
+			errMsg = outcome.reason;
+			logError("run ended without finishing its work, nacking for retry", {
+				event_type: evCtx.type,
+				agent: agentName,
+				outcome: outcome.kind,
+				error_message: errMsg,
 			});
 		}
 
@@ -376,7 +388,7 @@ export function registerUsageEvents(pi: ExtensionAPI, tracker: TurnTracker): voi
 					errorMessage: errMsg,
 				});
 			}
-			recordAssistantEnd(tracker, errMsg);
+			recordAssistantEnd(tracker, errMsg, incompleteReplyReason(msg));
 		}
 		// Booked on the presence of usage rather than on the role. Read
 		// structurally because pi's AgentMessage union declares usage/model only
@@ -415,7 +427,8 @@ export function registerUsageEvents(pi: ExtensionAPI, tracker: TurnTracker): voi
 	});
 }
 
-/** Count successful chat replies for the no-reply check (issue #441).
+/** Count MCP calls and successful chat replies for the checks in
+ *  evaluateTurnOutcome (no-reply: issue #441).
  *  tool_execution_end carries the outcome of every tool call — including the
  *  blocked ones and nested ones a codemode script made — so it is where a
  *  reply that actually reached the chat sidecar can be told apart from an

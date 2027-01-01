@@ -64,6 +64,24 @@ field from the webhook payload to produce a compound event type:
 | `chat.message` | Builds a chat prompt; agent replies via `mcp__chat__send_reply`. A run with no successful `send_reply` call (counted from `tool_execution_end`; blocked or failed calls do not count) is nacked with a clear reason instead of acked (issue #441) |
 | `cron` | Builds a prompt from `data.prompt`; no forge target |
 
+## Runs that end with their work undone
+
+pi settles without an error on some runs that did not finish. The runner nacks
+these instead of acking them, so they are retried after the nack backoff and
+show as failed with the reason:
+
+| Run ended with | Nack reason |
+|---|---|
+| a reply cut off at the output token limit (`stopReason: length`) | `model reply was cut off at the output token limit (<n> tokens)` |
+| a tool call the model wrote as text (`[TOOL_CALLS]name[ARGS]{…}`) | `model wrote a tool call as text instead of calling it: <name>` |
+| two or more MCP tool calls, all failed (e.g. an expired credential) | `all <n> MCP tool calls failed` |
+
+Only the last reply counts, so a run that recovered is acked. A `chat.message`
+run whose reply was delivered is always acked: a retry would answer twice.
+
+A retry starts the task over. Work done before a cut-off reply may be repeated,
+as with any other nacked run.
+
 ## Authentication
 
 The runner authenticates all hub API calls with the `X-Internal-Token`
