@@ -7,6 +7,8 @@ import {
 	captureMessage,
 	createTurnTracker,
 	evaluateTurnOutcome,
+	recordToolExecutionEnd,
+	CHAT_REPLY_TOOL,
 	endTurn,
 	flushTurnMessages,
 	markSettled,
@@ -589,5 +591,55 @@ describe("evaluateTurnOutcome", () => {
 		assert.equal(tracker.activeGeneration, 4);
 		assert.equal(tracker.errorMessage, null);
 		assert.equal(tracker.assistantMessageCompleted, true);
+	});
+});
+
+describe("chat reply tracking (issue #441)", () => {
+	function activeTracker() {
+		const tracker = createTurnTracker();
+		beginTurn(tracker);
+		tracker.assistantMessageCompleted = true;
+		return tracker;
+	}
+
+	it("acks a chat turn that sent a reply", () => {
+		const tracker = activeTracker();
+		recordToolExecutionEnd(tracker, CHAT_REPLY_TOOL, false);
+		const outcome = evaluateTurnOutcome(tracker, tracker.activeGeneration, true, true);
+		assert.deepStrictEqual(outcome, { ok: true, reason: "", kind: "ok" });
+	});
+
+	it("nacks a chat turn that never called send_reply, with a clear reason", () => {
+		const tracker = activeTracker();
+		recordToolExecutionEnd(tracker, "mcp__cookbook__search", false);
+		const outcome = evaluateTurnOutcome(tracker, tracker.activeGeneration, true, true);
+		assert.equal(outcome.ok, false);
+		assert.equal(outcome.kind, "no-chat-reply");
+		assert.match(outcome.reason, /mcp__chat__send_reply/);
+	});
+
+	it("does not count a blocked or failed send_reply as delivered", () => {
+		const tracker = activeTracker();
+		recordToolExecutionEnd(tracker, CHAT_REPLY_TOOL, true);
+		const outcome = evaluateTurnOutcome(tracker, tracker.activeGeneration, true, true);
+		assert.equal(outcome.kind, "no-chat-reply");
+	});
+
+	it("does not require a reply outside chat tasks", () => {
+		const tracker = activeTracker();
+		const outcome = evaluateTurnOutcome(tracker, tracker.activeGeneration, true, false);
+		assert.equal(outcome.ok, true);
+	});
+
+	it("resets the count on the next turn and ignores stale events", () => {
+		const tracker = activeTracker();
+		recordToolExecutionEnd(tracker, CHAT_REPLY_TOOL, false);
+		beginTurn(tracker);
+		tracker.assistantMessageCompleted = true;
+		assert.equal(tracker.chatRepliesSent, 0);
+
+		tracker.activeGeneration = 0; // no active turn: a late event
+		recordToolExecutionEnd(tracker, CHAT_REPLY_TOOL, false);
+		assert.equal(tracker.chatRepliesSent, 0);
 	});
 });

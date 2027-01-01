@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 import { toConversationPayloads } from "./conversation.ts";
 
-import { registerUsageEvents } from "./task-loop.ts";
+import { registerChatReplyTracking, registerUsageEvents } from "./task-loop.ts";
 
 import { beginTurn, captureMessage, createTurnTracker } from "./turn-tracker.ts";
 
@@ -178,5 +178,20 @@ describe("registerUsageEvents", () => {
 			assert.equal(tracker.capturedMessages.length, 0);
 			assert.equal(await counterValue("agent_tokens_used_total", { model, token_type: "input" }), 12_000);
 		});
+	});
+});
+
+describe("registerChatReplyTracking", () => {
+	it("counts a successful send_reply from tool_execution_end", () => {
+		const handlers: Record<string, (event: any) => void> = {};
+		const pi: any = { on: (event: string, handler: any) => { handlers[event] = handler; } };
+		const tracker = createTurnTracker();
+		registerChatReplyTracking(pi, tracker);
+		beginTurn(tracker);
+
+		handlers.tool_execution_end({ type: "tool_execution_end", toolCallId: "1", toolName: "mcp__chat__send_reply", result: {}, isError: true });
+		assert.equal(tracker.chatRepliesSent, 0);
+		handlers.tool_execution_end({ type: "tool_execution_end", toolCallId: "2", toolName: "mcp__chat__send_reply", result: {}, isError: false });
+		assert.equal(tracker.chatRepliesSent, 1);
 	});
 });

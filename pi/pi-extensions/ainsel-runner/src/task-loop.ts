@@ -29,6 +29,7 @@ import {
 	evaluateTurnOutcome,
 	queueConversationFlush,
 	recordAssistantEnd,
+	recordToolExecutionEnd,
 	waitForSettle,
 	type TurnTracker,
 } from "./turn-tracker.ts";
@@ -159,7 +160,12 @@ async function processTask(
 		// The verdict on a turn that reported success. Pure logic over tracker
 		// state, extracted to evaluateTurnOutcome() so it is unit-testable
 		// without driving a pi turn; each kind keeps its own log line.
-		const outcome = evaluateTurnOutcome(tracker, thisGeneration, succeeded);
+		const outcome = evaluateTurnOutcome(
+			tracker,
+			thisGeneration,
+			succeeded,
+			evCtx.type === "chat.message",
+		);
 		if (outcome.kind === "llm-error") {
 			succeeded = false;
 			errMsg = outcome.reason;
@@ -176,6 +182,16 @@ async function processTask(
 			logError("turn ended without assistant message, nacking for retry", {
 				event_type: evCtx.type,
 				agent: agentName,
+			});
+		}
+
+		if (outcome.kind === "no-chat-reply") {
+			succeeded = false;
+			errMsg = outcome.reason;
+			logError("chat turn ended without a reply, nacking", {
+				event_type: evCtx.type,
+				agent: agentName,
+				chat_session_id: evCtx.chatSessionId ?? "",
 			});
 		}
 
@@ -396,5 +412,16 @@ export function registerUsageEvents(pi: ExtensionAPI, tracker: TurnTracker): voi
 		if (!recordUsage(entry.usage, model, "branch_summary")) return;
 		const row = summaryConversationMessage(entry, "branch_summary", model);
 		if (row) captureMessage(tracker, row);
+	});
+}
+
+/** Count successful chat replies for the no-reply check (issue #441).
+ *  tool_execution_end carries the outcome of every tool call — including the
+ *  blocked ones and nested ones a codemode script made — so it is where a
+ *  reply that actually reached the chat sidecar can be told apart from an
+ *  attempt. Exported for unit testing with a real tracker. */
+export function registerChatReplyTracking(pi: ExtensionAPI, tracker: TurnTracker): void {
+	pi.on("tool_execution_end", (event) => {
+		recordToolExecutionEnd(tracker, event.toolName, event.isError);
 	});
 }
