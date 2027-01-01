@@ -930,91 +930,107 @@ func TestTokensSummary_FromToWindow(t *testing.T) {
 	}
 }
 
-func TestTokensBySubject_GroupByAndOrg(t *testing.T) {
+func TestTokensBySubject_MatchAndGroup(t *testing.T) {
+	var queries []string
 	srv := fakePromServer(t, func(path string, params url.Values) interface{} {
 		q := params.Get("query")
+		queries = append(queries, q)
 		if strings.Contains(q, "agent_cost_usd_total") {
 			return vectorResponse([]vectorSample{
-				{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/web", "event_type": "e", "model": "m"}, Value: "0.5"},
-				{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/api", "event_type": "e", "model": "m"}, Value: "0.25"},
-				{Labels: map[string]string{"agent": "dev", "org": "other", "repo": "other/x", "event_type": "e", "model": "m"}, Value: "0.1"},
+				{Labels: map[string]string{"agent": "dev", "repo": "acme/web", "event_type": "e", "model": "m"}, Value: "0.5"},
+				{Labels: map[string]string{"agent": "dev", "repo": "acme/api", "event_type": "e", "model": "m"}, Value: "0.25"},
+				{Labels: map[string]string{"agent": "dev", "repo": "other/x", "event_type": "e", "model": "m"}, Value: "0.1"},
 			})
 		}
 		return vectorResponse([]vectorSample{
-			{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/web", "event_type": "e", "model": "m", "token_type": "input"}, Value: "100"},
-			{Labels: map[string]string{"agent": "dev", "org": "acme", "repo": "acme/api", "event_type": "e", "model": "m", "token_type": "input"}, Value: "50"},
-			{Labels: map[string]string{"agent": "dev", "org": "other", "repo": "other/x", "event_type": "e", "model": "m", "token_type": "input"}, Value: "10"},
+			{Labels: map[string]string{"agent": "dev", "repo": "acme/web", "event_type": "e", "model": "m", "token_type": "input"}, Value: "100"},
+			{Labels: map[string]string{"agent": "dev", "repo": "acme/api", "event_type": "e", "model": "m", "token_type": "input"}, Value: "50"},
+			{Labels: map[string]string{"agent": "dev", "repo": "other/x", "event_type": "e", "model": "m", "token_type": "input"}, Value: "10"},
+			// No subject reported: must land in the "" bucket, not vanish.
+			{Labels: map[string]string{"agent": "dev", "repo": "", "event_type": "chat.message", "model": "m", "token_type": "input"}, Value: "5"},
 		})
 	})
 	defer srv.Close()
 	s := newServerWithTokensProm(t, prometheus.NewClient(srv.URL, nil))
 
-	// Default: per full subject, now carrying the org dimension.
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject", nil)
-	rec := httptest.NewRecorder()
-	s.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	get := func(query string) (int, TokensBySubject) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject"+query, nil)
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, req)
+		var body TokensBySubject
+		if rec.Code == http.StatusOK {
+			if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+				t.Fatalf("decode %q: %v", query, err)
+			}
+		}
+		return rec.Code, body
 	}
-	var full TokensBySubject
-	if err := json.NewDecoder(rec.Body).Decode(&full); err != nil {
-		t.Fatalf("decode: %v", err)
+	sum := func(rows []TokenSubjectRow) float64 {
+		total := 0.0
+		for _, row := range rows {
+			total += row.TotalTokens
+		}
+		return total
 	}
-	if len(full.Rows) != 3 {
-		t.Fatalf("want 3 per-subject rows, got %d: %+v", len(full.Rows), full.Rows)
+
+	// Default: per full subject; no org label is queried or returned.
+	code, full := get("")
+	if code != http.StatusOK || len(full.Rows) != 4 {
+		t.Fatalf("want 4 per-subject rows, got %d: %+v", code, full.Rows)
 	}
-	for _, row := range full.Rows {
-		if row.Org == "" {
-			t.Errorf("default rows must carry the org label: %+v", row)
+	for _, q := range queries {
+		if strings.Contains(q, "org") {
+			t.Errorf("PromQL must not group by org: %s", q)
 		}
 	}
 
-	// groupBy=org: rows collapse to one per (agent, org), summing tokens.
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject?groupBy=org", nil)
-	rec = httptest.NewRecorder()
-	s.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	// group={}/**: one row per (agent, first segment) — the old per-org view,
+	// with the same grand total as the per-subject rows.
+	code, grouped := get("?group=%7B%7D/**")
+	if code != http.StatusOK {
+		t.Fatalf("group={}/**: status %d", code)
 	}
-	var grouped TokensBySubject
-	if err := json.NewDecoder(rec.Body).Decode(&grouped); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(grouped.Rows) != 2 {
-		t.Fatalf("want 2 org rows, got %d: %+v", len(grouped.Rows), grouped.Rows)
-	}
-	acmeTotal := 0.0
+	byGroup := map[string]TokenSubjectRow{}
 	for _, row := range grouped.Rows {
-		if row.Org == "" || row.Repo != "" {
-			t.Errorf("org-grouped row must carry org and drop repo: %+v", row)
+		if row.Repo != "" || row.EventType != "" || row.Model != "" {
+			t.Errorf("grouped row must drop the subject dimensions: %+v", row)
 		}
-		if row.Org == "acme" {
-			acmeTotal = row.TotalTokens
-		}
+		byGroup[row.Group] = row
 	}
-	if acmeTotal != 150 {
-		t.Errorf("acme bucket must sum 100+50 input tokens, got %v", acmeTotal)
+	if len(byGroup) != 3 || byGroup["acme"].TotalTokens != 150 || byGroup["other"].TotalTokens != 10 || byGroup[""].TotalTokens != 5 {
+		t.Errorf("want buckets acme=150 other=10 \"\"=5, got %+v", grouped.Rows)
+	}
+	if !byGroup["acme"].CostReported || byGroup["acme"].CostUSD != 0.75 {
+		t.Errorf("acme bucket must sum cost 0.5+0.25 and stay reported: %+v", byGroup["acme"])
+	}
+	if sum(grouped.Rows) != sum(full.Rows) {
+		t.Errorf("grouping changed the total: %v != %v", sum(grouped.Rows), sum(full.Rows))
 	}
 
-	// An unknown groupBy is a 400.
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject?groupBy=team", nil)
-	rec = httptest.NewRecorder()
-	s.ServeHTTP(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for groupBy=team, got %d", rec.Code)
+	// group=acme/{}: buckets by the second segment, under acme/ only.
+	code, second := get("?group=acme/%7B%7D")
+	if code != http.StatusOK || len(second.Rows) != 2 || second.Rows[0].Group != "api" || second.Rows[1].Group != "web" {
+		t.Errorf("group=acme/{}: want api, web; got %d %+v", code, second.Rows)
 	}
 
-	// The grouped answer must not be served under the per-subject cache key:
-	// a fresh server answers the plain call with all three rows again.
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/observability/metrics/tokens/by-subject", nil)
-	rec = httptest.NewRecorder()
-	s.ServeHTTP(rec, req)
-	var plain TokensBySubject
-	if err := json.NewDecoder(rec.Body).Decode(&plain); err != nil {
-		t.Fatalf("decode: %v", err)
+	// match= filters full-subject rows.
+	code, matched := get("?match=acme/**")
+	if code != http.StatusOK || len(matched.Rows) != 2 {
+		t.Errorf("match=acme/**: want 2 rows, got %d %+v", code, matched.Rows)
 	}
-	if len(plain.Rows) != 3 {
-		t.Errorf("plain call after grouped call must not hit the grouped cache entry: %d rows", len(plain.Rows))
+
+	// Malformed patterns are a 400.
+	for _, q := range []string{"?group=acme/**", "?group=%7B%7D/%7B%7D", "?match=%7B%7D", "?group=a%7B%7D", "?match=a**", "?groupBy=org"} {
+		if code, _ := get(q); code != http.StatusBadRequest {
+			t.Errorf("expected 400 for %s, got %d", q, code)
+		}
+	}
+
+	// The grouped answers must not be served under the per-subject cache key.
+	code, plain := get("")
+	if code != http.StatusOK || len(plain.Rows) != 4 {
+		t.Errorf("plain call after grouped calls must not hit a grouped cache entry: %d rows", len(plain.Rows))
 	}
 }
 

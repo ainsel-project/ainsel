@@ -151,23 +151,20 @@ export function repoFullName(ctx: EventContext): string {
 }
 
 
-/** The subject labels the token views group by (repo / org / event type /
- *  issue). Single source of truth shared by setAinselEventEnv — which feeds
+/** The subject labels the token views group by (repo / event type / issue). Single source of truth shared by setAinselEventEnv — which feeds
  *  the agent_tokens_used_total counter labels — and the conversation-row
  *  payload, so the counter and the hub row report the same subject for a
  *  turn (issue #410). Pure and exported for unit testing. */
 export function eventSubject(ctx: EventContext): {
 	repo: string;
-	org: string;
 	eventType: string;
 	issueNumber: number;
 } {
 	if (ctx.type === "chat.message") {
-		return { repo: "", org: "", eventType: "chat.message", issueNumber: 0 };
+		return { repo: "", eventType: "chat.message", issueNumber: 0 };
 	}
 	return {
 		repo: repoFullName(ctx),
-		org: ctx.owner ?? "",
 		eventType: ctx.type ?? "",
 		issueNumber: ctx.number ?? 0,
 	};

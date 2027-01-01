@@ -56,7 +56,7 @@ type ListOptions struct {
 // window. The accounting rule is TokenUsageRow's: callers that need a single
 // figure sum all four components (see api.tokenTotal).
 //
-// Rows written before migration 0024 carry no subject — Org, Repo and
+// Rows written before migration 0024 carry no subject — Repo and
 // EventType are "" there. They are still consumption, so readers must render their
 // subject as unknown rather than drop them, or the table stops adding up
 // against the token summary over the same window.
@@ -69,7 +69,6 @@ type ListOptions struct {
 // that genuinely reports cached_tokens: 0 stays a real 0%.
 type TokenSubjectUsageRow struct {
 	AgentName        string
-	Org              string
 	Repo             string
 	EventType        string
 	Model            string
@@ -144,7 +143,6 @@ type ConversationMessage struct {
 	// disagree. Rows written before migration 0024 keep the zero values —
 	// readers must render those as "unknown", never drop the row.
 	Repo        string    `json:"repo,omitempty"`
-	Org         string    `json:"org,omitempty"`
 	EventType   string    `json:"eventType,omitempty"`
 	IssueNumber int       `json:"issueNumber,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`

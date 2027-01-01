@@ -2242,7 +2242,7 @@ and is deliberately drawn as a real value.
 
 ### GET /api/v1/observability/metrics/tokens/by-subject
 
-One row per `(agent, org, repo, eventType, model)` tuple over the requested
+One row per `(agent, repo, eventType, model)` tuple over the requested
 window, with the priced cost. The hub's conversation rows answer by default —
 plus the `token_rollups` daily rows for completed days past the raw retention —
 grouped by the subject columns migration 0024 added; the counters answer when
@@ -2251,21 +2251,23 @@ one answered in `source`. Rows written before migration 0024 carry no subject
 and group under the empty string.
 
 **Query parameters:** `range` — one of `1h`, `6h`, `24h`, `7d`, `30d`, `90d` (default `24h`), or an explicit window `from`/`to` as on `tokens/summary`.
-`groupBy` — `org` or `repo`: collapse the rows to one per `(agent, org)` or `(agent, repo)`, summing tokens and cost across the collapsed dimensions (the empty default keeps every subject row). The `cacheReported`/`costReported` flags of a collapsed row are `true` when any contributing row reported the figure, so the issue #75 "not reported" semantics survive the grouping.
+`match` — keep only rows whose subject (`repo`) matches a pattern. The hub treats the subject as an opaque string split on `/`: `*` matches within one segment, `**` matches any number of whole segments, so `match=acme/**` keeps everything under `acme/`.
+`group` — fold the rows to one per `(agent, captured segment)`, where the pattern holds exactly one whole-segment `{}`: `group={}/**` buckets by the first segment, `group=acme/{}` by the second segment under `acme/`. Rows the pattern does not match are left out; the empty (unknown) subject captures as `""`. A grouped row carries the capture in `group`, sums tokens and cost, and leaves `repo`, `eventType` and `model` empty. Its `cacheReported`/`costReported` flags are `true` when any contributing row reported the figure, so the issue #75 "not reported" semantics survive the grouping.
+A malformed `match` or `group` is `400`, and so is `groupBy`, which v0.5.0 accepted and this replaces (`group={}/**` is the old `groupBy=org`). The hub attaches no meaning to the segments; a caller that knows its domain (an owner, a project) maps the buckets back to its own names.
 
 **Response:** `200 OK`
 ```json
 {
   "range": "24h",
   "rows": [
-    {"agent": "a-3f9a2b", "agentId": "a-3f9a2b", "org": "ainsel-project", "repo": "ainsel-project/ainsel", "eventType": "issue.opened", "model": "gpt-4", "inputTokens": 2400, "outputTokens": 900, "cacheReadTokens": 38000, "cacheWriteTokens": 1500, "totalTokens": 42800, "costUsd": 0.31, "cacheReported": true, "costReported": true}
+    {"agent": "a-3f9a2b", "agentId": "a-3f9a2b", "repo": "ainsel-project/ainsel", "eventType": "issue.opened", "model": "gpt-4", "inputTokens": 2400, "outputTokens": 900, "cacheReadTokens": 38000, "cacheWriteTokens": 1500, "totalTokens": 42800, "costUsd": 0.31, "cacheReported": true, "costReported": true}
   ],
   "updatedAt": "2026-05-20T10:00:00Z",
   "source": "postgres"
 }
 ```
 
-Empty `org`/`repo` means unknown — the subject the runner did not report — and readers render it as such rather than dropping the row.
+An empty `repo` means unknown — the subject the runner did not report — and readers render it as such rather than dropping the row.
 
 Each row carries `agentId` — the agent's API id (its resource name), the route
 key for `GET /api/v1/agents/{id}`. Rows always carry `agentId` when the agent

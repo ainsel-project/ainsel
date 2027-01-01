@@ -489,7 +489,7 @@ Prometheus only.
 | `cache_read_tokens` | `INTEGER` (nullable since 0025) | 0022; `NULL` = not reported, `0` = measured zero. Legacy zeros were NULLed by 0025 |
 | `cache_write_tokens` | `INTEGER` (nullable since 0025) | 0022 |
 | `cost_usd` | `DOUBLE PRECISION` (nullable since 0025) | 0023; `usage.cost.total` from pi |
-| `repo` / `org` / `event_type` | `TEXT NOT NULL DEFAULT ''` | 0024 subject dimensions; readers show "unknown" for empty |
+| `repo` / `event_type` | `TEXT NOT NULL DEFAULT ''` | 0024 subject dimensions; readers show "unknown" for empty. 0024 also added `org`, dropped by 0040 |
 | `issue_number` | `INTEGER NOT NULL DEFAULT 0` | 0024 |
 | `stop_reason` | `TEXT NOT NULL DEFAULT ''` | |
 | `created_at` | `TIMESTAMPTZ NOT NULL DEFAULT now()` | |
@@ -516,13 +516,13 @@ and derive honest presence flags from `COUNT(col) > 0` (`CacheReported`,
 
 The daily fold of `task_conversations` the token endpoints read once the raw
 transcripts have aged out (issue #417): one row per completed UTC day per
-`(agent_name, org, repo, event_type, model)` subject, holding the summed token
+`(agent_name, repo, event_type, model)` subject, holding the summed token
 components, the summed priced cost and the invocation count.
 
 | Column | Type | Notes |
 |--------|------|-------|
 | `day` | `DATE` (PK part) | `date_trunc('day', created_at)::date` of the source rows |
-| `agent_name`, `org`, `repo`, `event_type`, `model` | `TEXT NOT NULL DEFAULT ''` (PK parts) | The subject as reported; empty string = unreported, as on the raw rows |
+| `agent_name`, `repo`, `event_type`, `model` | `TEXT NOT NULL DEFAULT ''` (PK parts) | The subject as reported; empty string = unreported, as on the raw rows |
 | `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` | `BIGINT NOT NULL` | Sums with `COALESCE` — a day whose cache figures were never reported sums to 0 here |
 | `cost_usd` | `DOUBLE PRECISION` | `COALESCE(SUM(cost_usd), 0)` |
 | `invocations` | `INTEGER NOT NULL` | `COUNT(DISTINCT invocation_id)` over the day's rows |
@@ -629,7 +629,7 @@ privacy/compliance lever, the cap is burst protection between sweeps.
 
 The same hourly sweep folds complete UTC days of `task_conversations` into
 `token_rollups` (token components, priced cost and the #75 reported/not-reported
-presence flags, one row per day × agent × org × repo × event_type × model)
+presence flags, one row per day × agent × repo × event_type × model)
 *before* it prunes conversation rows, and skips that pass's conversation prune
 entirely when the rollup itself failed — a failed sweep is retried next hour,
 and no day is ever pruned before it is folded. `ON CONFLICT DO NOTHING` makes
@@ -708,6 +708,7 @@ Useful when reading an old deployment's schema or reviewing a new migration.
 | 0033 | `personas.managed_by` — external-manager marker, mirroring `skills.managed_by` / `mcp_servers.managed_by` (issue #146) |
 | 0034 | `agent_tasks.expires_at` — the pickup deadline stamped at enqueue (`TASK_EXPIRY_SECONDS`), plus `expired` added to the `agent_tasks.status` CHECK; a queued task never picked up in time becomes terminal `expired` (issue #236) |
 | 0038 | `token_rollups` — the daily token/cost rollup the token endpoints read past the conversation retention (issue #417): PK `(day, agent_name, org, repo, event_type, model)`, nullable-cost presence flags snapshotted from the raw rows |
+| 0040 | Drops the forge-specific `org` column from `task_conversations` and `token_rollups` (issue #418) — it was always the first `/` segment of `repo`; rollup rows are refolded onto the `(day, agent_name, repo, event_type, model)` key. Grouping by owner is `tokens/by-subject?group={}/**` |
 
 ---
 

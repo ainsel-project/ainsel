@@ -34,16 +34,16 @@ func TestTokenRollupIdempotentAndPruneStable(t *testing.T) {
 
 	msgs := []*ConversationMessage{
 		{AgentName: agent, Role: "assistant", Content: "a", Model: "kimi",
-			Org: "acme", Repo: "acme/web", EventType: "pull_request.opened",
+			Repo: "acme/web", EventType: "pull_request.opened",
 			InputTokens: 100, OutputTokens: 10, CacheReadTokens: iptr(500), CacheWriteTokens: iptr(50), CostUSD: fptr(0.1)},
 		// NULL cost: the group's cost flag must stay false through the rollup
 		// (issue #75) — a summed NULL must not become a measured $0.
 		{AgentName: agent, Role: "assistant", Content: "b", Model: "kimi",
-			Org: "acme", Repo: "acme/web", EventType: "pull_request.opened",
+			Repo: "acme/web", EventType: "pull_request.opened",
 			InputTokens: 20, OutputTokens: 5},
 		// Reported zero cost is a measured free run, not "not reported".
 		{AgentName: agent, Role: "assistant", Content: "c", Model: "gpt",
-			Org: "acme", Repo: "acme/api", InputTokens: 7, OutputTokens: 3,
+			Repo: "acme/api", InputTokens: 7, OutputTokens: 3,
 			CacheReadTokens: iptr(0), CostUSD: fptr(0)},
 	}
 	for _, m := range msgs {
@@ -110,7 +110,7 @@ func TestTokenRollupIdempotentAndPruneStable(t *testing.T) {
 		t.Fatalf("want 2 subject groups, got %d: %+v", len(subjects), subjects)
 	}
 	for _, row := range subjects {
-		if row.Org != "acme" || row.AgentName != agent {
+		if (row.Repo != "acme/web" && row.Repo != "acme/api") || row.AgentName != agent {
 			t.Errorf("unexpected subject row: %+v", row)
 		}
 		if row.Repo == "acme/api" && row.CostReported {

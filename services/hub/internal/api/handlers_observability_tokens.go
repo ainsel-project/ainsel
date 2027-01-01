@@ -14,7 +14,7 @@ import (
 	"github.com/ainsel-project/ainsel/services/hub/internal/tasklogs"
 )
 
-// Agents publish token usage as agent_tokens_used_total{agent,repo,org,event_type,token_type,model}.
+// Agents publish token usage as agent_tokens_used_total{agent,repo,event_type,token_type,model}.
 // The handlers in this file expose those metrics to the observability dashboard.
 const (
 	metricTokensUsed = "agent_tokens_used_total"
@@ -191,19 +191,19 @@ func (s *Server) tokenUsageWindow(ctx context.Context, since, until time.Time) (
 }
 
 // tokenSubjectUsageWindow merges the rollup and raw halves of [since, until)
-// into one list of (agent, org, repo, event_type, model) groups — the same
+// into one list of (agent, repo, event_type, model) groups — the same
 // grain TokenUsageBySubject produces — with the presence flags ORed.
 func (s *Server) tokenSubjectUsageWindow(ctx context.Context, since, until time.Time) ([]tasklogs.TokenSubjectUsageRow, error) {
-	type key struct{ agent, org, repo, eventType, model string }
+	type key struct{ agent, repo, eventType, model string }
 	merged := map[key]*tasklogs.TokenSubjectUsageRow{}
 	order := make([]key, 0, 16)
 	add := func(rows []tasklogs.TokenSubjectUsageRow) {
 		for _, r := range rows {
-			k := key{r.AgentName, r.Org, r.Repo, r.EventType, r.Model}
+			k := key{r.AgentName, r.Repo, r.EventType, r.Model}
 			row, ok := merged[k]
 			if !ok {
 				row = &tasklogs.TokenSubjectUsageRow{
-					AgentName: r.AgentName, Org: r.Org, Repo: r.Repo,
+					AgentName: r.AgentName, Repo: r.Repo,
 					EventType: r.EventType, Model: r.Model,
 				}
 				merged[k] = row
@@ -240,33 +240,78 @@ func (s *Server) tokenSubjectUsageWindow(ctx context.Context, since, until time.
 	return out, nil
 }
 
-// collapseTokenSubjectRows folds by-subject rows onto one dimension
-// (?groupBy=org|repo, issue #417): each group keeps its agent, the summed
-// tokens and cost, and the grouped dimension's value; the other subject
-// dimensions collapse to "". An empty groupBy is the default — rows stay per
-// full subject and the response is untouched.
-func collapseTokenSubjectRows(rows []TokenSubjectRow, groupBy string) []TokenSubjectRow {
-	if groupBy == "" {
+// tokenSubjectSelector is the by-subject endpoint's optional pattern pair
+// (issues #417, #418): match= keeps only the rows whose subject matches, and
+// group= folds the kept rows into one row per (agent, captured segment).
+// Both are string patterns over the opaque subject — the hub learns no
+// owner, repository or other forge dimension from them.
+type tokenSubjectSelector struct {
+	match, group       string
+	matchPat, groupPat subjectPattern
+}
+
+// parseTokenSubjectSelector reads ?match= and ?group=. An empty value means
+// "no filter" / "no grouping"; a malformed pattern is the caller's error.
+func parseTokenSubjectSelector(match, group string) (tokenSubjectSelector, error) {
+	sel := tokenSubjectSelector{match: match, group: group}
+	if match != "" {
+		p, err := parseSubjectPattern(match, false)
+		if err != nil {
+			return sel, fmt.Errorf("invalid match: %w", err)
+		}
+		sel.matchPat = p
+	}
+	if group != "" {
+		p, err := parseSubjectPattern(group, true)
+		if err != nil {
+			return sel, fmt.Errorf("invalid group: %w", err)
+		}
+		sel.groupPat = p
+	}
+	return sel, nil
+}
+
+// cacheKey scopes a cached answer to its selector, so a grouped or filtered
+// answer is never served under a per-subject key or another pattern's key.
+func (sel tokenSubjectSelector) cacheKey() string {
+	return ":m:" + sel.match + ":g:" + sel.group
+}
+
+// apply filters and groups by-subject rows. Without group= the rows stay per
+// full subject. With it, each group keeps its agent, the summed tokens and
+// cost, and the captured segment in Group; the subject dimensions collapse
+// to "". Rows the group pattern does not match are left out, exactly as
+// match= would leave them out — group=acme/{} answers for acme/ only. The
+// presence flags are ORed, so the issue #75 "not reported" semantics survive
+// the grouping.
+func (sel tokenSubjectSelector) apply(rows []TokenSubjectRow) []TokenSubjectRow {
+	if sel.match != "" {
+		kept := rows[:0:0]
+		for _, row := range rows {
+			if _, ok := sel.matchPat.match(row.Repo); ok {
+				kept = append(kept, row)
+			}
+		}
+		rows = kept
+	}
+	if sel.group == "" {
 		return rows
 	}
 	type key struct{ agent, value string }
 	merged := map[key]*TokenSubjectRow{}
 	for i := range rows {
 		row := rows[i]
-		k := key{row.Agent, row.Org}
-		if groupBy == "repo" {
-			k.value = row.Repo
+		captured, ok := sel.groupPat.match(row.Repo)
+		if !ok {
+			continue
 		}
+		k := key{row.Agent, captured}
 		out, ok := merged[k]
 		if !ok {
 			out = &TokenSubjectRow{
 				Agent: row.Agent, AgentName: row.AgentName, AgentID: row.AgentID,
+				Group:         captured,
 				CacheReported: row.CacheReported, CostReported: row.CostReported,
-			}
-			if groupBy == "repo" {
-				out.Repo = k.value
-			} else {
-				out.Org = k.value
 			}
 			merged[k] = out
 		}
@@ -283,14 +328,13 @@ func collapseTokenSubjectRows(rows []TokenSubjectRow, groupBy string) []TokenSub
 	for _, row := range merged {
 		out = append(out, *row)
 	}
-	sortTokenSubjectRows(out)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Group != out[j].Group {
+			return out[i].Group < out[j].Group
+		}
+		return out[i].Agent < out[j].Agent
+	})
 	return out
-}
-
-// validGroupBy reports whether groupBy is the empty default or one of the
-// two supported dimensions.
-func validGroupBy(groupBy string) bool {
-	return groupBy == "" || groupBy == "org" || groupBy == "repo"
 }
 
 // promStepString renders a step duration as a Prometheus range string.
@@ -387,14 +431,15 @@ type TokenSubjectRow struct {
 	// console links a row onto. Both backends fill it from the agent label /
 	// reported agent name; empty means the row cannot be linked.
 	AgentID string `json:"agentId,omitempty"`
-	// Org is the organisation segment of the subject the runner reported
-	// (issue #417). Records fill it from the conversation column; Prometheus
-	// fills it from the org label. Empty means unknown — rows written before
-	// migration 0024 — and readers render it as such, never dropping the row.
-	Org              string  `json:"org"`
-	Repo             string  `json:"repo"`
-	EventType        string  `json:"eventType"`
-	Model            string  `json:"model"`
+	// Repo is the opaque subject the runner reported. Empty means unknown —
+	// rows written before migration 0024 — and readers render it as such,
+	// never dropping the row.
+	Repo      string `json:"repo"`
+	EventType string `json:"eventType"`
+	Model     string `json:"model"`
+	// Group is the segment a ?group= pattern captured (issue #418). Set only
+	// on grouped rows, where Repo, EventType and Model are "".
+	Group            string  `json:"group,omitempty"`
 	InputTokens      float64 `json:"inputTokens"`
 	OutputTokens     float64 `json:"outputTokens"`
 	CacheReadTokens  float64 `json:"cacheReadTokens"`
@@ -706,9 +751,16 @@ func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	groupBy := q.Get("groupBy")
-	if !validGroupBy(groupBy) {
-		httpx.WriteError(w, http.StatusBadRequest, "unsupported groupBy; allowed values: org, repo")
+	// groupBy=org|repo shipped in v0.5.0 and was replaced by group= (issue
+	// #418). Refuse it loudly: silently ignoring it would hand an old caller
+	// ungrouped rows it would read as grouped ones.
+	if q.Has("groupBy") {
+		httpx.WriteError(w, http.StatusBadRequest, "groupBy was removed; use group=<pattern>, e.g. group={}/** for the first subject segment")
+		return
+	}
+	sel, err := parseTokenSubjectSelector(q.Get("match"), q.Get("group"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -720,9 +772,9 @@ func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
 
 	// Keyed by source, as the summary and timeseries do: a hub that gains (or
 	// loses) a backend within the TTL cannot serve the other backend's figures
-	// under this one's name. Window and grouping are part of the key too, so a
-	// groupBy=org answer can never be served under a per-subject cache key.
-	cacheKey := "tokens-by-subject:" + source + ":" + win.cacheKey + ":g:" + groupBy
+	// under this one's name. Window and selector are part of the key too, so a
+	// grouped answer can never be served under a per-subject cache key.
+	cacheKey := "tokens-by-subject:" + source + ":" + win.cacheKey + sel.cacheKey()
 	if cached, ok := s.observabilityCache.get(cacheKey); ok {
 		httpx.WriteJSON(w, http.StatusOK, cached)
 		return
@@ -731,7 +783,6 @@ func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	var rows []TokenSubjectRow
-	var err error
 	if source == metricsSourcePostgres {
 		rows, err = s.tokensBySubjectFromRecords(ctx, win.since, win.until)
 	} else {
@@ -745,7 +796,7 @@ func (s *Server) getTokensBySubject(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	rows = collapseTokenSubjectRows(rows, groupBy)
+	rows = sel.apply(rows)
 	s.writeTokensBySubject(w, cacheKey, win.rangeKey, source, rows)
 }
 
@@ -770,7 +821,6 @@ func (s *Server) tokensBySubjectFromRecords(ctx context.Context, since, until ti
 			Agent:            row.AgentName,
 			AgentName:        row.AgentName,
 			AgentID:          row.AgentName,
-			Org:              row.Org,
 			Repo:             row.Repo,
 			EventType:        row.EventType,
 			Model:            row.Model,
@@ -795,7 +845,7 @@ func (s *Server) tokensBySubjectFromRecords(ctx context.Context, since, until ti
 // carries the exact user-facing message ("failed to query token metrics: " /
 // "failed to query cost metrics: "); the frontend surfaces it.
 func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey string) ([]TokenSubjectRow, error) {
-	tokensQ := fmt.Sprintf(`sum by (agent, org, repo, event_type, model, token_type) (increase(%s[%s]))`, metricTokensUsed, rangeKey)
+	tokensQ := fmt.Sprintf(`sum by (agent, repo, event_type, model, token_type) (increase(%s[%s]))`, metricTokensUsed, rangeKey)
 	tokensResult, err := s.prom.Query(ctx, tokensQ)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query token metrics: %s", err)
@@ -805,7 +855,7 @@ func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey str
 	// series (no token_type). Presence of the series is the report (issue
 	// #75): agents on unpriced models raise no series and their rows read
 	// costReported false — "not reported", not a measured $0.
-	costQ := fmt.Sprintf(`sum by (agent, org, repo, event_type, model) (increase(%s[%s]))`, metricCostUsed, rangeKey)
+	costQ := fmt.Sprintf(`sum by (agent, repo, event_type, model) (increase(%s[%s]))`, metricCostUsed, rangeKey)
 	costResult, err := s.prom.Query(ctx, costQ)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query cost metrics: %s", err)
@@ -821,7 +871,7 @@ func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey str
 		}
 		row, ok := rows[key]
 		if !ok {
-			row = &TokenSubjectRow{Agent: key.Agent, Org: key.Org, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
+			row = &TokenSubjectRow{Agent: key.Agent, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
 			rows[key] = row
 		}
 		switch m.Labels["token_type"] {
@@ -844,7 +894,7 @@ func (s *Server) tokensBySubjectFromPrometheus(ctx context.Context, rangeKey str
 		}
 		row, ok := rows[key]
 		if !ok {
-			row = &TokenSubjectRow{Agent: key.Agent, Org: key.Org, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
+			row = &TokenSubjectRow{Agent: key.Agent, Repo: key.Repo, EventType: key.EventType, Model: key.Model}
 			rows[key] = row
 		}
 		row.CostUSD += m.Value
@@ -900,7 +950,6 @@ func sortTokenSubjectRows(out []TokenSubjectRow) {
 // subjectKey identifies a row in the by-subject response.
 type subjectKey struct {
 	Agent     string
-	Org       string
 	Repo      string
 	EventType string
 	Model     string
@@ -912,7 +961,6 @@ type subjectKey struct {
 func subjectKeyFromLabels(labels map[string]string) subjectKey {
 	return subjectKey{
 		Agent:     labels["agent"],
-		Org:       labels["org"],
 		Repo:      labels["repo"],
 		EventType: labels["event_type"],
 		Model:     labels["model"],

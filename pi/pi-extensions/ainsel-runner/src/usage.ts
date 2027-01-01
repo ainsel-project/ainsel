@@ -28,7 +28,7 @@ import type { PiMessage, PiUsage } from "./pi-types.ts";
 const tokenCounter = new prom.Counter({
 	name: "agent_tokens_used_total",
 	help: "Total tokens consumed by the agent, by token_type (input, output, cache_read, cache_write)",
-	labelNames: ["agent", "repo", "org", "event_type", "token_type", "model"],
+	labelNames: ["agent", "repo", "event_type", "token_type", "model"],
 });
 
 // The USD counterpart of agent_tokens_used_total, raised from pi's
@@ -40,7 +40,7 @@ const tokenCounter = new prom.Counter({
 const costCounter = new prom.Counter({
 	name: "agent_cost_usd_total",
 	help: "Total USD cost incurred by the agent, from pi's usage.cost.total",
-	labelNames: ["agent", "repo", "org", "event_type", "model"],
+	labelNames: ["agent", "repo", "event_type", "model"],
 });
 
 /** Maps a pi usage object onto the [token_type, value] pairs to publish.
@@ -153,12 +153,11 @@ export function recordUsage(usage: PiUsage | undefined, model: string, source = 
 	if (!hasRecordableUsage(usage)) return false;
 	const agent = process.env.AINSEL_EVENT_AGENT ?? "";
 	const repo = process.env.AINSEL_EVENT_REPO ?? "";
-	const org = process.env.AINSEL_EVENT_ORG ?? "";
 	const eventType = process.env.AINSEL_EVENT_TYPE ?? "";
 	const modelLabel = model ?? "";
 	for (const [tokenType, value] of tokenComponents(usage)) {
 		tokenCounter.inc(
-			{ agent, repo, org, event_type: eventType, token_type: tokenType, model: modelLabel },
+			{ agent, repo, event_type: eventType, token_type: tokenType, model: modelLabel },
 			value,
 		);
 	}
@@ -169,7 +168,7 @@ export function recordUsage(usage: PiUsage | undefined, model: string, source = 
 	// reported" (issue #75). An unpriced model reports no figure (costOf
 	// returns undefined), so no zero-valued series is minted for it (issue #339).
 	if (cost !== undefined) {
-		costCounter.inc({ agent, repo, org, event_type: eventType, model: modelLabel }, cost);
+		costCounter.inc({ agent, repo, event_type: eventType, model: modelLabel }, cost);
 	}
 	logInfo("token usage recorded", {
 		source,

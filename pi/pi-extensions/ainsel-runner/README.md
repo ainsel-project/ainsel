@@ -94,8 +94,8 @@ The runner exports Prometheus metrics on `:9090/metrics`:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
-| `agent_tokens_used_total` | Counter | `agent`, `repo`, `org`, `event_type`, `token_type`, `model` | Total tokens consumed by the agent |
-| `agent_cost_usd_total` | Counter | `agent`, `repo`, `org`, `event_type`, `model` | Total USD cost incurred by the agent, from pi's `usage.cost.total` |
+| `agent_tokens_used_total` | Counter | `agent`, `repo`, `event_type`, `token_type`, `model` | Total tokens consumed by the agent |
+| `agent_cost_usd_total` | Counter | `agent`, `repo`, `event_type`, `model` | Total USD cost incurred by the agent, from pi's `usage.cost.total` |
 
 `token_type` is one of `input`, `output`, `cache_read`, `cache_write`. Pi reports
 prompt-cache traffic separately from billable input — `usage.input` excludes it and
