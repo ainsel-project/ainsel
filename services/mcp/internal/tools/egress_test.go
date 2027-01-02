@@ -38,15 +38,15 @@ func TestEgressToolsHitTheirRoutes(t *testing.T) {
 	text := userToolText(t, e.GetAgentEgress, map[string]any{"name": "a-1"})
 	userToolText(t, e.UpdateAgentEgress, map[string]any{"name": "a-1", "domains": []any{"pypi.org"}})
 	userToolText(t, e.UpdateGroupEgress, map[string]any{"id": "g-1", "presets": []any{"github"}})
-	userToolText(t, e.UpdatePlatformEgress, map[string]any{})
+	userToolText(t, e.UpdatePlatformEgress, map[string]any{"domains": []any{}, "presets": []any{}})
 
 	want := []egressCall{
 		{method: "GET", path: "/api/v1/egress/platform"},
 		{method: "GET", path: "/api/v1/groups/g-1/egress"},
 		{method: "GET", path: "/api/v1/agents/a-1/egress"},
-		{method: "PUT", path: "/api/v1/agents/a-1/egress", body: map[string][]string{"domains": {"pypi.org"}, "presets": {}}},
-		{method: "PUT", path: "/api/v1/groups/g-1/egress", body: map[string][]string{"domains": {}, "presets": {"github"}}},
-		// No arguments clears the list: the route replaces it whole.
+		{method: "PUT", path: "/api/v1/agents/a-1/egress", body: map[string][]string{"domains": {"pypi.org"}}},
+		{method: "PUT", path: "/api/v1/groups/g-1/egress", body: map[string][]string{"presets": {"github"}}},
+		// Clearing takes both lists, sent empty.
 		{method: "PUT", path: "/api/v1/egress/platform", body: map[string][]string{"domains": {}, "presets": {}}},
 	}
 	if !reflect.DeepEqual(*calls, want) {
@@ -69,5 +69,28 @@ func TestEgressToolsRequireTheirTarget(t *testing.T) {
 	}
 	if len(*calls) != 0 {
 		t.Errorf("called the hub without a target: %+v", *calls)
+	}
+}
+
+// An empty list allows everything, so a malformed or missing argument must not
+// turn into one.
+func TestEgressToolsNeverClearByAccident(t *testing.T) {
+	e, calls := newEgressStub(t)
+	for _, args := range []map[string]any{
+		{},
+		{"domains": "pypi.org"},
+		{"domains": "pypi.org", "presets": []any{}},
+		{"domains": []any{"pypi.org", 7.0}},
+		{"domains": nil, "presets": nil},
+		{"domains": []any{}},
+		{"presets": []any{}},
+		{"domain": []any{"pypi.org"}},
+	} {
+		if msg := userToolError(t, e.UpdatePlatformEgress, args); !strings.Contains(msg, "nothing was changed") {
+			t.Errorf("%v: error = %q", args, msg)
+		}
+	}
+	if len(*calls) != 0 {
+		t.Errorf("called the hub with a bad list: %+v", *calls)
 	}
 }

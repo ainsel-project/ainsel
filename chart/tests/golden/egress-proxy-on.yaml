@@ -38,6 +38,7 @@ spec:
               - ALL
             readOnlyRootFilesystem: true
             runAsNonRoot: true
+            runAsUser: 65532
           env:
             - name: HUB_URL
               value: "http://hub.ainsel.svc.cluster.local:8080"

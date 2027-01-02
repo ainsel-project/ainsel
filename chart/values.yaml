@@ -160,6 +160,9 @@ agentEgress:
       seccompProfile:
         type: RuntimeDefault
     securityContext:
+      # The image's user is a name ("nonroot"). runAsNonRoot needs the number:
+      # the kubelet cannot tell that a name is not root and refuses to start it.
+      runAsUser: 65532
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
       runAsNonRoot: true

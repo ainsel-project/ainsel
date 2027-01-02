@@ -152,18 +152,37 @@ func TestEgressLevelsCombineOnTheAgent(t *testing.T) {
 
 func TestEgressPutRefusesBadEntries(t *testing.T) {
 	s, audit := egressServer(t)
+	if code, body := egressCall(t, s, http.MethodPut, "/api/v1/agents/a-1/egress", `{"domains":["pypi.org"]}`, nil); code != http.StatusOK {
+		t.Fatalf("seed: %d %s", code, body)
+	}
+	seeded := len(audit.events)
 	for _, body := range []string{
 		`{"domains":["https://github.com"]}`,
 		`{"domains":["*.github.com"]}`,
 		`{"presets":["maven"]}`,
 		`not json`,
+		// An empty list allows everything, so none of these may clear it.
+		`{}`,
+		`null`,
+		`{"domain":["pypi.org"]}`,
+		`{"domains":[],"preset":["github"]}`,
+		`{"domains":[]}`,
+		`{"presets":[]}`,
+		`{"domains":null,"presets":null}`,
+		`{"domains":"pypi.org","presets":[]}`,
 	} {
 		if code, _ := egressCall(t, s, http.MethodPut, "/api/v1/agents/a-1/egress", body, nil); code != http.StatusBadRequest {
 			t.Errorf("PUT %s: %d, want 400", body, code)
 		}
 	}
-	if len(audit.events) != 0 {
+	if len(audit.events) != seeded {
 		t.Errorf("a refused change was audited: %+v", audit.events)
+	}
+	_, raw := egressCall(t, s, http.MethodGet, "/api/v1/agents/a-1/egress", "", nil)
+	var view AgentEgressView
+	_ = json.Unmarshal(raw, &view)
+	if want := []string{"pypi.org"}; !reflect.DeepEqual(view.Agent.Domains, want) {
+		t.Errorf("list after refused changes = %v, want %v", view.Agent.Domains, want)
 	}
 }
 

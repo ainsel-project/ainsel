@@ -27,7 +27,7 @@ func NewEgressTools(hubURL string) *EgressTools {
 	return &EgressTools{HubURL: hubURL, HTTPClient: &http.Client{Timeout: 10 * time.Second}}
 }
 
-const egressListHelp = "domains: host names; each also allows its subdomains (github.com covers api.github.com). No scheme, port, path, wildcard or IP. presets: named sets — github, npm, goproxy, pypi, crates. Send both empty to allow everything at this level. The list replaces the stored one; a running task picks up the change within 30 seconds."
+const egressListHelp = "domains: host names; each also allows its subdomains (github.com covers api.github.com). No scheme, port, path, wildcard or IP. presets: named sets — github, npm, goproxy, pypi, crates. To allow everything at this level, send both as empty lists; leaving one out does not clear it. The list replaces the stored one; a running task picks up the change within 30 seconds."
 
 func egressListOptions() []mcp.ToolOption {
 	return []mcp.ToolOption{
@@ -125,19 +125,25 @@ func (e *EgressTools) get(ctx context.Context, path, what string) (*mcp.CallTool
 	return mcp.NewToolResultText(string(body)), nil
 }
 
-// put sends the list as given. An omitted argument is sent as an empty list:
-// the route replaces the whole list, so there is no "leave unchanged".
+// put sends the arguments as given and refuses one of the wrong type: an empty
+// list allows everything, so dropping a malformed argument would lift the
+// restriction. Omitted arguments stay omitted; the hub only clears a list when
+// both are sent empty.
 func (e *EgressTools) put(ctx context.Context, req mcp.CallToolRequest, path, what string) (*mcp.CallToolResult, error) {
 	args, _ := req.Params.Arguments.(map[string]any)
-	list := struct {
-		Domains []string `json:"domains"`
-		Presets []string `json:"presets"`
-	}{Domains: []string{}, Presets: []string{}}
-	if v, ok := stringSliceArg(args, "domains"); ok {
-		list.Domains = v
+	list := map[string][]string{}
+	for _, key := range []string{"domains", "presets"} {
+		if _, given := args[key]; !given {
+			continue
+		}
+		v, ok := stringSliceArg(args, key)
+		if !ok {
+			return mcp.NewToolResultError(key + " must be a list of strings; nothing was changed"), nil
+		}
+		list[key] = v
 	}
-	if v, ok := stringSliceArg(args, "presets"); ok {
-		list.Presets = v
+	if len(list["domains"]) == 0 && len(list["presets"]) == 0 && len(list) < 2 {
+		return mcp.NewToolResultError("an empty list allows every destination: to clear it, send both domains and presets as empty lists; nothing was changed"), nil
 	}
 	payload, err := json.Marshal(list)
 	if err != nil {

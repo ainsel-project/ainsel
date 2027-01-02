@@ -3644,7 +3644,8 @@ components:
       type: object
       description: >-
         One level's egress allow-list. Both fields empty allows every HTTPS
-        destination at that level. A domain matches itself and every subdomain.
+        destination at that level; an update only clears a list when both are
+        sent as empty arrays. A domain matches itself and every subdomain.
       properties:
         domains:
           type: array

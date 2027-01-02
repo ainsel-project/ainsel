@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -237,16 +238,38 @@ func (s *Server) agentEgressGroups(ctx context.Context, name string) ([]AgentEgr
 	return []AgentEgressGroup{g}, nil
 }
 
+// decodeEgressList reads and normalizes a list from a request body. An empty
+// list allows everything, so a caller has to ask for it: both fields sent as
+// empty arrays. Otherwise a misspelled, missing or null field would silently
+// lift a restriction.
+func decodeEgressList(r io.Reader) (egress.List, error) {
+	var body struct {
+		Domains *[]string `json:"domains"`
+		Presets *[]string `json:"presets"`
+	}
+	dec := json.NewDecoder(r)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&body); err != nil {
+		return egress.List{}, fmt.Errorf("invalid egress list: %w", err)
+	}
+	var in egress.List
+	if body.Domains != nil {
+		in.Domains = *body.Domains
+	}
+	if body.Presets != nil {
+		in.Presets = *body.Presets
+	}
+	if in.Empty() && (body.Domains == nil || body.Presets == nil) {
+		return egress.List{}, errors.New("an empty list allows every destination: to clear it, send both domains and presets as empty arrays")
+	}
+	return in.Normalize()
+}
+
 // putEgress decodes, validates and stores one level's list, and records the
 // change in the audit trail. It writes the error response and returns false
 // when the list is not stored.
 func (s *Server) putEgress(w http.ResponseWriter, r *http.Request, scope egressrules.Scope, id string) bool {
-	var body egress.List
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid JSON")
-		return false
-	}
-	list, err := body.Normalize()
+	list, err := decodeEgressList(r.Body)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return false
