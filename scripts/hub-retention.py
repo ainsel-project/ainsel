@@ -67,6 +67,7 @@ DEFAULT_NAMESPACE = "dpinsel"
 #: entries in .github/workflows/dev-image-*.yml and release.yml.
 REPOS = [
     "ainsel-chat-mcp",
+    "ainsel-egress-proxy",
     "ainsel-hub-backend",
     "ainsel-hub-frontend",
     "ainsel-k8s-ai-agent-operator",

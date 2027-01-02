@@ -1,0 +1,29 @@
+name: CI - services/egress-proxy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/egress-proxy/**'
+      - 'shared/api/**'
+      - 'go.work'
+      - '.golangci.yml'
+      - '.github/workflows/ci-services-egress-proxy.yml'
+      - '.github/workflows/ci-component.yml'
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'services/egress-proxy/**'
+      - 'shared/api/**'
+      - 'go.work'
+      - '.golangci.yml'
+      - '.github/workflows/ci-services-egress-proxy.yml'
+      - '.github/workflows/ci-component.yml'
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci-component.yml
+    with:
+      component_path: services/egress-proxy
+      build_command: go build ./...

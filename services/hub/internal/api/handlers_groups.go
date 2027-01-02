@@ -73,6 +73,8 @@ func (s *Server) handleGroup(w http.ResponseWriter, r *http.Request) {
 		s.handleGroupMembers(w, r, id, strings.TrimPrefix(rest, "members"))
 	case rest == "resources":
 		s.handleGroupResources(w, r, id)
+	case rest == "egress":
+		s.handleGroupEgress(w, r, id)
 	default:
 		http.NotFound(w, r)
 	}

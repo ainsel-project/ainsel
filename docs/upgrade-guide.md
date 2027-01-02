@@ -298,6 +298,32 @@ What the sender's redeliver button does depends on the sender:
 Apply the updated `WebhookConnector` CRD (see [CRD upgrades](#crd-upgrades))
 before setting `deliveryHeader`.
 
+#### Egress allow-lists move into the hub
+
+The egress proxy now enforces a list per agent, made of platform, group and
+agent levels ([#478](https://github.com/ainsel-project/ainsel/issues/478)).
+The lists are hub data, edited in the console, and the Squid proxy is replaced
+by the project's own `ainsel-egress-proxy` image.
+
+- **Proxy off (the default): nothing changes.** The render is byte-identical.
+- **Proxy on: re-enter your list before upgrading the chart.**
+  `agentEgress.proxy.allowedDomains` and `agentEgress.proxy.presets` are gone,
+  and the render **fails** while either is still set — ignoring them would
+  turn your allow-list into "allow everything". So:
+  1. Upgrade the hub first, or upgrade with the proxy temporarily disabled.
+  2. Enter the old list as the platform list: Settings → Egress, or
+     `update_platform_egress` with the same `domains` and `presets`.
+  3. Remove both values from your values file and upgrade with the proxy on.
+- **An empty list now allows everything** at its level. The old chart refused
+  an empty list; the hub decides now, and empty at every level means open.
+- **Agents need their own hub tokens.** The proxy identifies an agent by the
+  token from [Every agent gets its own hub token](#every-agent-gets-its-own-hub-token);
+  pods are restarted by the operator to pick up the new `HTTPS_PROXY`.
+  Sidecars without an `mcpPath` hold no token and can no longer tunnel through
+  the proxy.
+- Denied hosts are logged by the proxy as JSON lines with the agent's name
+  (`"msg":"egress denied"`), not as Squid `TCP_DENIED/403` lines.
+
 #### Every agent gets its own hub token
 
 The agent-operator now mints a token per Agent into the Agent-owned Secret
@@ -373,8 +399,9 @@ modes:
   `kubectl -n kube-system get pods -L k8s-app,dns`.
 - **Fixed: the dangling `TODO(#652)` references** in the chart now point at #356.
 
-Enabling the proxy (`agentEgress.proxy.enabled: true` plus
-`agentEgress.proxy.allowedDomains` and/or `presets`) **is** behavior-breaking
+Enabling the proxy (`agentEgress.proxy.enabled: true`; the allow-lists moved
+into the hub later, see [Egress allow-lists move into the hub](#egress-allow-lists-move-into-the-hub))
+**is** behavior-breaking
 for tools that ignore `HTTP(S)_PROXY`: with the open 443 rule gone they fail
 closed. Verify the agent runtime itself completes a task through the proxy
 before enabling it in production (Node's built-in `fetch` ignores `HTTPS_PROXY`

@@ -2217,3 +2217,36 @@ fieldset.stack > legend {
   font-weight: 600;
   color: var(--ink-3);
 }
+
+/* Egress allow-list editor (issue #478): stacked rows, one per domain. */
+.egress-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.egress-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.egress-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.egress-row .input {
+  flex: 1 1 220px;
+}
+.egress-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.egress-preset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

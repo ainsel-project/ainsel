@@ -21,7 +21,6 @@ spec:
         app.kubernetes.io/name: ainsel-agent-egress-proxy
         app.kubernetes.io/instance: ainsel
         app.kubernetes.io/component: agent-egress-proxy
-      annotations:
     spec:
       serviceAccountName: agent-egress-proxy
       automountServiceAccountToken: false
@@ -30,46 +29,34 @@ spec:
           type: RuntimeDefault
       containers:
         - name: proxy
-          image: "ubuntu/squid:6.13-25.04_beta"
+          image: "ghcr.io/ainsel-project/ainsel-egress-proxy:0.5.0"
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
-              add:
-              - SETUID
-              - SETGID
               drop:
               - ALL
-          command:
-            - /usr/bin/squid
-            - -N
-            - -f
-            - /etc/ainsel/squid/squid.conf
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+          env:
+            - name: HUB_URL
+              value: "http://hub.ainsel.svc.cluster.local:8080"
+            - name: LISTEN_ADDR
+              value: ":3128"
           ports:
             - name: proxy
               containerPort: 3128
               protocol: TCP
           readinessProbe:
             exec:
-              command:
-                - /usr/bin/squidclient
-                - -h
-                - 127.0.0.1
-                - -p
-                - "3128"
-                - mgr:info
-            initialDelaySeconds: 5
+              command: ["/egress-proxy", "healthcheck"]
+            initialDelaySeconds: 2
             periodSeconds: 20
           livenessProbe:
             exec:
-              command:
-                - /usr/bin/squidclient
-                - -h
-                - 127.0.0.1
-                - -p
-                - "3128"
-                - mgr:info
-            initialDelaySeconds: 15
+              command: ["/egress-proxy", "healthcheck"]
+            initialDelaySeconds: 5
             periodSeconds: 20
           resources:
             limits:
@@ -78,14 +65,6 @@ spec:
             requests:
               cpu: 50m
               memory: 64Mi
-          volumeMounts:
-            - name: config
-              mountPath: /etc/ainsel/squid
-              readOnly: true
-      volumes:
-        - name: config
-          configMap:
-            name: agent-egress-proxy
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -232,6 +211,13 @@ spec:
         - port: 443
           protocol: TCP
     - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: hub
+      ports:
+        - port: 8080
+          protocol: TCP
+    - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
@@ -310,6 +296,12 @@ spec:
       ports:
         - port: 8080
     - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: agent-egress-proxy
+      ports:
+        - port: 8080
+    - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: ingress-nginx
@@ -382,50 +374,6 @@ spec:
               app.kubernetes.io/component: hub
       ports:
         - port: 5432
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: agent-egress-proxy
-  namespace: ainsel
-  labels:
-    app.kubernetes.io/part-of: ainsel
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/component: agent-egress-proxy
-data:
-  squid.conf: |
-    http_port 3128
-    visible_name ainsel-agent-egress-proxy
-
-    acl manager proto cache_object
-    acl localhost src 127.0.0.1/32 ::1
-    http_access allow manager localhost
-    http_access deny manager
-
-    acl SSL_ports port 443
-    acl Safe_ports port 443
-    http_access deny !Safe_ports
-    http_access deny CONNECT !SSL_ports
-
-    acl allowed_hosts dstdomain api.github.com
-    acl allowed_hosts dstdomain api.openai.com
-    acl allowed_hosts dstdomain codeload.github.com
-    acl allowed_hosts dstdomain github.com
-    acl allowed_hosts dstdomain githubusercontent.com
-    acl allowed_hosts dstdomain objects.githubusercontent.com
-    acl allowed_hosts dstdomain raw.githubusercontent.com
-    acl allowed_hosts dstdomain registry.npmjs.org
-    acl allowed_hosts dstdomain registry.yarnpkg.com
-
-    http_access deny !allowed_hosts
-    http_access allow CONNECT allowed_hosts
-    http_access deny all
-
-    cache deny all
-    coredump_dir /var/spool/squid
-
-    access_log daemon:/var/log/squid/access.log
-    cache_log daemon:/var/log/squid/cache.log
 ---
 apiVersion: v1
 kind: Service

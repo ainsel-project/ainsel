@@ -61,6 +61,7 @@ const SECTIONS: NavSection[] = [
       { name: 'Groups', to: '/groups', icon: 'groups' },
       { name: 'Connectors', to: '/connectors', icon: 'connectors' },
       { name: 'Audit', to: '/audit', icon: 'audit' },
+      { name: 'Egress', to: '/settings/egress', icon: 'audit' },
     ],
   },
 ]

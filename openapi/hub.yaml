@@ -2796,6 +2796,129 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /api/v1/egress/platform:
+    get:
+      operationId: getPlatformEgress
+      x-mcp-tool: get_platform_egress
+      summary: The platform egress allow-list and the available presets
+      description: >-
+        An empty list allows every HTTPS destination at the platform level.
+        Group and agent lists can only narrow what the platform allows (issue #478).
+      responses:
+        '200':
+          description: The platform list and the presets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformEgressView'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updatePlatformEgress
+      x-mcp-tool: update_platform_egress
+      summary: Replace the platform egress allow-list (admins only)
+      description: >-
+        Domains match themselves and every subdomain. Send empty `domains` and
+        `presets` to allow everything again. A running task keeps the policy
+        the proxy last read for it for up to 30 seconds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EgressList'
+      responses:
+        '200':
+          description: The stored list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformEgressView'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /api/v1/groups/{id}/egress:
+    get:
+      operationId: getGroupEgress
+      x-mcp-tool: get_group_egress
+      summary: A group's egress allow-list, with the platform list above it
+      parameters:
+        - $ref: '#/components/parameters/resourceId'
+      responses:
+        '200':
+          description: The group and platform lists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupEgressView'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateGroupEgress
+      x-mcp-tool: update_group_egress
+      summary: Replace a group's egress allow-list (group owners and admins)
+      description: >-
+        An agent in several groups may reach a domain when any of its groups
+        allows it; a group with an empty list allows everything.
+      parameters:
+        - $ref: '#/components/parameters/resourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EgressList'
+      responses:
+        '200':
+          description: The stored list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupEgressView'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /api/v1/agents/{name}/egress:
+    get:
+      operationId: getAgentEgress
+      x-mcp-tool: get_agent_egress
+      summary: An agent's egress allow-list, the levels above it, and what it can actually reach
+      parameters:
+        - $ref: '#/components/parameters/resourceName'
+      responses:
+        '200':
+          description: The three levels and the effective result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentEgressView'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateAgentEgress
+      x-mcp-tool: update_agent_egress
+      summary: Replace an agent's own egress allow-list
+      description: >-
+        The agent's list can only narrow what the platform and its groups
+        allow; the response's `effective` shows the result.
+      parameters:
+        - $ref: '#/components/parameters/resourceName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EgressList'
+      responses:
+        '200':
+          description: The three levels and the effective result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentEgressView'
+        default:
+          $ref: '#/components/responses/Error'
+
   /api/v1/auth/login:
     post:
       operationId: login
@@ -2977,6 +3100,28 @@ paths:
               $ref: '#/components/schemas/QueueEvent'
       responses:
         '202': { description: 'Stored.' }
+        default:
+          $ref: '#/components/responses/Error'
+  /api/internal/agents/{name}/egress:
+    get:
+      operationId: getAgentEgressPolicy
+      x-mcp-not-exposed: "internal /api/internal/* surface for the egress proxy, authenticated by the agent's own token and not published by the ingress"
+      summary: The effective egress policy of the calling agent (read by the egress proxy)
+      description: >-
+        Only the agent's own token opens this route; the shared internal secret
+        names no agent and is refused.
+      tags: [internal]
+      security:
+        - agentToken: []
+      parameters:
+        - $ref: '#/components/parameters/resourceName'
+      responses:
+        '200':
+          description: The agent and what it may reach.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentEgressPolicy'
         default:
           $ref: '#/components/responses/Error'
   /api/internal/agents/{name}/tasks/{id}:
@@ -3495,6 +3640,80 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    EgressList:
+      type: object
+      description: >-
+        One level's egress allow-list. Both fields empty allows every HTTPS
+        destination at that level; an update only clears a list when both are
+        sent as empty arrays. A domain matches itself and every subdomain.
+      properties:
+        domains:
+          type: array
+          items: { type: string }
+          description: Host names, e.g. `github.com`. No scheme, port, path, wildcard or IP.
+        presets:
+          type: array
+          items: { type: string, enum: [crates, github, goproxy, npm, pypi] }
+    EgressRule:
+      allOf:
+        - $ref: '#/components/schemas/EgressList'
+        - type: object
+          properties:
+            updatedBy: { type: string }
+            updatedAt: { type: string, format: date-time }
+    EgressEffective:
+      type: object
+      properties:
+        allowAll:
+          type: boolean
+          description: True when no level restricts anything.
+        domains:
+          type: array
+          items: { type: string }
+          description: The domains (and their subdomains) the agent may reach, when allowAll is false. Empty means nothing.
+    PlatformEgressView:
+      type: object
+      properties:
+        enforced:
+          type: boolean
+          description: Whether the egress proxy that applies these lists is deployed. False means the lists are stored but not enforced.
+        platform: { $ref: '#/components/schemas/EgressRule' }
+        presets:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    GroupEgressView:
+      type: object
+      properties:
+        enforced:
+          type: boolean
+          description: Whether the egress proxy that applies these lists is deployed. False means the lists are stored but not enforced.
+        group: { $ref: '#/components/schemas/EgressRule' }
+        platform: { $ref: '#/components/schemas/EgressRule' }
+    AgentEgressView:
+      type: object
+      properties:
+        enforced:
+          type: boolean
+          description: Whether the egress proxy that applies these lists is deployed. False means the lists are stored but not enforced.
+        agent: { $ref: '#/components/schemas/EgressRule' }
+        groups:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              rule: { $ref: '#/components/schemas/EgressRule' }
+        platform: { $ref: '#/components/schemas/EgressRule' }
+        effective: { $ref: '#/components/schemas/EgressEffective' }
+    AgentEgressPolicy:
+      allOf:
+        - $ref: '#/components/schemas/EgressEffective'
+        - type: object
+          properties:
+            agent: { type: string }
     Error:
       type: object
       description: >-

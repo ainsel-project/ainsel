@@ -10,6 +10,7 @@ import {
   AgentMCPSection,
   AgentSkillsSection,
 } from '../AgentImageSection'
+import { EgressSection } from './EgressSection'
 import { RuntimeSettings } from './RuntimeSettings'
 import { PluginSlot } from '../../../plugins/PluginSlot'
 import { SectionPage } from './SectionPage'
@@ -92,6 +93,7 @@ const BUILT_IN_VIEWS: Record<BuiltInSection, ComponentType> = {
   runtime: RuntimeSection,
   tools: ToolsSection,
   skills: SkillsSection,
+  egress: EgressSection,
   triggers: TriggersSection,
   channel: ChannelSection,
 }

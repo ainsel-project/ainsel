@@ -238,6 +238,11 @@ jobs:
             file: services/webhook-receiver/Dockerfile
             context: .
             versioned: true
+          - component: egress-proxy
+            image: ainsel-egress-proxy
+            file: services/egress-proxy/Dockerfile
+            context: .
+            versioned: true
           - component: pi
             image: ainsel-pi
             file: pi/Dockerfile

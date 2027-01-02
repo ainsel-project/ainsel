@@ -82,6 +82,16 @@ spec:
               ainsel.io/plugin: "true"
       ports:
         - port: {{ .Values.hub.port }}
+    {{- if .Values.agentEgress.proxy.enabled }}
+    # From the egress proxy (issue #478): it reads each agent's allow-list
+    # from /api/internal/agents/<name>/egress with that agent's token.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: agent-egress-proxy
+      ports:
+        - port: {{ .Values.hub.port }}
+    {{- end }}
     # From the ingress controller (browser API traffic: UI -> ingress -> hub)
     - from:
         - namespaceSelector:
@@ -291,9 +301,9 @@ spec:
 {{- if .Values.agentEgress.proxy.enabled }}
 ---
 # Egress proxy: the only pod in the namespace with open 443/TCP egress. It
-# terminates the CONNECT and re-resolves the requested host against the
-# allow-list (ConfigMap agent-egress-proxy), so the CONNECT authority is the
-# enforced name — a client that puts host A in CONNECT and SNI B can only ever
+# terminates the CONNECT, checks the requested host against the calling
+# agent's allow-list (read from the hub) and resolves it itself, so the
+# CONNECT authority is the enforced name — a client that puts host A in CONNECT and SNI B can only ever
 # reach an allowed host's IP (documented limitation, issue #356).
 # Ingress is default-deny for the whole namespace and NetworkPolicy is enforced
 # on both ends, so the agent-egress egress side alone does NOT open the path:
@@ -329,6 +339,14 @@ spec:
     # HTTP/3 and bypass the proxy.
     - ports:
         - port: 443
+          protocol: TCP
+    # The hub, for each agent's allow-list (issue #478).
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: hub
+      ports:
+        - port: {{ .Values.hub.port }}
           protocol: TCP
     # DNS (the proxy resolves the CONNECT host itself)
     - to:

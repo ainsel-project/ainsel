@@ -902,6 +902,42 @@ on old pods finish on old config; new invocations land on new
 config. There is no zero-downtime guarantee for invocations that
 span a rollout.
 
+### Restricting where agents can connect (egress allow-lists)
+
+With the chart's egress proxy on (`agentEgress.proxy.enabled`), agents reach
+HTTPS hosts only through it, and it enforces an allow-list per agent made of
+three levels:
+
+| Level | Set on | Who edits it | Shown read-only on |
+|---|---|---|---|
+| Platform | Settings → Egress | admins | every group and agent page |
+| Group | the group page | group owners and admins | the pages of the group's agents |
+| Agent | the agent's Egress section | whoever may edit the agent | — |
+
+- **Empty allows everything** at that level; with all three empty the agent can
+  reach any HTTPS host.
+- **Each level only narrows.** An agent cannot reach a domain the platform or
+  its groups rule out. If the agent is in several groups, a domain is allowed
+  when any of them allows it.
+- **A domain covers its subdomains** (`github.com` allows `api.github.com`).
+  Presets switch on known sets: `github`, `npm`, `goproxy`, `pypi`, `crates`.
+- **The agent page shows the effective list** — exactly what the proxy lets
+  through. Changes reach a running task within 30 seconds.
+- **Every change is in the audit trail** (`egress_allow_list_changed`).
+
+To see what an agent tried and was refused:
+
+```bash
+kubectl -n <ns> logs deploy/agent-egress-proxy | grep '"egress denied"'
+```
+
+An allow-list does not stop an agent from leaking data *through* a host it is
+allowed to reach, such as the forge it pushes to (#467). Keep each agent's list
+to what its job needs. Without the proxy (the chart default) the lists are
+stored but nothing enforces them; the console says so on every egress page. See
+[network-policies.md](network-policies.md#egress-allow-lists-platform-group-agent)
+for the enforcement model.
+
 ### Disabling an agent quickly
 
 ![The Code Reviewer agent's overview: Ready, on claude-sonnet-4.5 with the

@@ -31,8 +31,9 @@
 Without the proxy, `agent-egress` gives agent pods open 443/TCP egress (LLM
 APIs, forge, package registries) — the only guard against a prompt-injected
 agent exfiltrating through it is the model behaving. `agentEgress.proxy.enabled`
-replaces the open rule with a domain allow-list enforced by an in-cluster Squid
-forward proxy (issue #356). See
+replaces the open rule with domain allow-lists enforced by an in-cluster
+forward proxy (issues #356, #478). The lists themselves are hub data — set per
+platform, group and agent in the console — not chart values. See
 [docs/network-policies.md](../../docs/network-policies.md#domain-filtered-https-egress-agentegressproxy)
 for the enforcement model, the fail-closed behaviour, and the list of tools
 known to ignore `HTTPS_PROXY` (verify your agent runtime honors the proxy before
@@ -40,11 +41,10 @@ enabling — Node's built-in `fetch` does not).
 
 | Value | Type | Default | Description |
 |-------|------|---------|-------------|
-| `agentEgress.proxy.enabled` | bool | `false` | Replace the open 443/TCP agent egress rule with the allow-listing Squid proxy. Off by default so existing installs render byte-identical. When on, tools that ignore `HTTP(S)_PROXY` fail closed (intended) |
-| `agentEgress.proxy.image` | object | `ubuntu/squid:6.13-25.04_beta` | Proxy image. Set `image.digest` to pin the build you validated |
-| `agentEgress.proxy.port` | int | `3128` | Proxy port (rendered into squid config, Service, and the NetworkPolicies) |
-| `agentEgress.proxy.allowedDomains` | list | `[]` | Free-form allow-list. Squid dstdomain semantics: an entry matches that domain **and every subdomain of it**, with or without a leading dot (`"example.com"` and `example.com` both allow `api.example.com`; only whether the bare apex itself must appear differs). This config offers no exact-match form, so an entry is never narrower than the domain you write — adding `api.openai.com` also allows `anything.api.openai.com`. Enabling the proxy with an empty merged list fails the render (it would deny every agent HTTPS request) |
-| `agentEgress.proxy.presets` | list | `[]` | Named domain sets switched on by name, rendered from the chart's preset map (`ainsel.egressPresets` in `_helpers.tpl`): `github`, `npm`, `goproxy`, `pypi`, `crates`. Unknown names fail the render |
+| `agentEgress.proxy.enabled` | bool | `false` | Replace the open 443/TCP agent egress rule with the allow-listing egress proxy. Off by default so existing installs render byte-identical. When on, tools that ignore `HTTP(S)_PROXY` fail closed (intended) |
+| `agentEgress.proxy.image` | object | `ainsel-egress-proxy`, chart appVersion | Proxy image (`services/egress-proxy`). Follows `global.imageRegistry`; set `image.digest` to pin a build |
+| `agentEgress.proxy.port` | int | `3128` | Proxy port (Service, NetworkPolicies, and the `HTTP(S)_PROXY` the operator injects) |
+| `agentEgress.proxy.allowedDomains`, `agentEgress.proxy.presets` | — | removed | Moved into the hub (issue #478): set the lists in the console. Rendering fails while either is still set, so an upgrade cannot silently turn a list into "allow all" — see the upgrade guide |
 | `agentEgress.proxy.noProxy` | list | `[]` | Extra destinations that bypass the proxy (joined into `NO_PROXY`; comma-separated entries allowed). The hub service, the namespace's svc domains, the cluster DNS suffix and the proxy itself are always included. `NO_PROXY` alone does not open a path — direct traffic also needs an `extraEgress` rule |
 | `agentEgress.proxy.extraEgress` | list | `[]` | Extra agent egress peers, as `{to: [<NetworkPolicy peer>], ports: [...]}` objects (mirrors `networkPolicy.connectorWebhookSources`). Use for in-cluster HTTPS LLM endpoints reached via `noProxy` — with the proxy on there is no open 443 rule anymore |
 | `agentEgress.proxy.resources` | object | 50m/64Mi → 200m/256Mi | Proxy resources (small tier; single replica — the proxy is not an HA promise in this first cut) |

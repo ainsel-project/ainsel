@@ -1,8 +1,10 @@
+{{- include "ainsel.egressRemovedValues" . }}
 {{- if .Values.agentEgress.proxy.enabled }}
-# Domain-filtering HTTPS egress proxy (issue #356). Agents get no open 443
-# egress once this is on (see the agent-egress policy); this Deployment is the
-# only pod in the namespace allowed to reach arbitrary 443 destinations, and
-# it tunnels only to the allow-list rendered into the squid ConfigMap.
+# Domain-filtering HTTPS egress proxy (issues #356, #478). Agents get no open
+# 443 egress once this is on (see the agent-egress policy); this Deployment is
+# the only pod in the namespace allowed to reach arbitrary 443 destinations.
+# Each agent logs in with its own hub token, and the proxy tunnels only to the
+# hosts that agent's effective allow-list (read from the hub) covers.
 # Single replica on purpose: the chart is small-tier-first and the proxy is
 # not made an HA promise in this first cut — it is already a single point of
 # failure for every agent task when enabled.
@@ -31,11 +33,10 @@ spec:
         {{- with .Values.agentEgress.proxy.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      {{- with .Values.agentEgress.proxy.podAnnotations }}
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/agent-egress-proxy/configmap.yaml") . | sha256sum }}
-        {{- with .Values.agentEgress.proxy.podAnnotations }}
         {{- toYaml . | nindent 8 }}
-        {{- end }}
+      {{- end }}
     spec:
       serviceAccountName: agent-egress-proxy
       automountServiceAccountToken: false
@@ -64,53 +65,34 @@ spec:
       {{- end }}
       containers:
         - name: proxy
-          image: "{{ .Values.agentEgress.proxy.image.repository }}:{{ .Values.agentEgress.proxy.image.tag }}{{ if .Values.agentEgress.proxy.image.digest }}@{{ .Values.agentEgress.proxy.image.digest }}{{ end }}"
+          image: "{{ include "ainsel.image" (dict "root" . "repo" .Values.agentEgress.proxy.image.repository "tag" .Values.agentEgress.proxy.image.tag "digest" .Values.agentEgress.proxy.image.digest) }}"
           imagePullPolicy: {{ .Values.agentEgress.proxy.image.pullPolicy }}
           {{- with .Values.agentEgress.proxy.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          # Bypass the image entrypoint (it regenerates /etc/squid/squid.conf
-          # from its own template) and run the generated allow-list config.
-          command:
-            - /usr/bin/squid
-            - -N
-            - -f
-            - /etc/ainsel/squid/squid.conf
+          env:
+            # The proxy reads each agent's effective allow-list from the hub,
+            # showing the hub the agent's own token. It holds no credential.
+            - name: HUB_URL
+              value: "http://hub.{{ .Values.namespace }}.svc.cluster.local:{{ .Values.hub.port | default 8080 }}"
+            - name: LISTEN_ADDR
+              value: ":{{ .Values.agentEgress.proxy.port }}"
           ports:
             - name: proxy
               containerPort: {{ .Values.agentEgress.proxy.port }}
               protocol: TCP
+          # Exec probes: the ingress side of this pod admits agent pods only.
           readinessProbe:
             exec:
-              command:
-                - /usr/bin/squidclient
-                - -h
-                - 127.0.0.1
-                - -p
-                - "{{ .Values.agentEgress.proxy.port }}"
-                - mgr:info
-            initialDelaySeconds: 5
+              command: ["/egress-proxy", "healthcheck"]
+            initialDelaySeconds: 2
             periodSeconds: 20
           livenessProbe:
             exec:
-              command:
-                - /usr/bin/squidclient
-                - -h
-                - 127.0.0.1
-                - -p
-                - "{{ .Values.agentEgress.proxy.port }}"
-                - mgr:info
-            initialDelaySeconds: 15
+              command: ["/egress-proxy", "healthcheck"]
+            initialDelaySeconds: 5
             periodSeconds: 20
           resources:
             {{- toYaml .Values.agentEgress.proxy.resources | nindent 12 }}
-          volumeMounts:
-            - name: config
-              mountPath: /etc/ainsel/squid
-              readOnly: true
-      volumes:
-        - name: config
-          configMap:
-            name: agent-egress-proxy
 {{- end }}

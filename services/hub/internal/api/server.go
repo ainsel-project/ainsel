@@ -112,6 +112,8 @@ type Server struct {
 	chat                   *chat.Store
 	taskLogs               *tasklogs.Store
 	authEvents             authEventsStore
+	egress                 egressStore
+	egressEnforced         bool
 	authzStore             AuthzStore
 	authzChecker           *authz.Checker
 	userTokens             *usertokens.Store
@@ -282,6 +284,12 @@ type Deps struct {
 	SignIn          signin.Store
 	TaskLogs        *tasklogs.Store
 	AuditEvents     authEventsStore
+	// Egress stores the platform, group and agent egress allow-lists.
+	Egress egressStore
+	// EgressEnforced is HUB_EGRESS_PROXY_ENABLED: whether the chart deployed
+	// the egress proxy that applies those lists. The egress answers carry it
+	// so a console can say when the lists are stored but not applied.
+	EgressEnforced bool
 	// Telemetry answers the event metric panels from the hub's own records.
 	// Required as a store; whether it *answers* is decided per request by
 	// metricsBackend, which also weighs MetricsSource and Prom.
@@ -393,6 +401,7 @@ func (d Deps) missingRequired() []string {
 		{"SignIn", d.SignIn != nil},
 		{"TaskLogs", d.TaskLogs != nil},
 		{"AuditEvents", d.AuditEvents != nil},
+		{"Egress", d.Egress != nil},
 		{"Telemetry", d.Telemetry != nil},
 	}
 	var missing []string
@@ -509,6 +518,8 @@ func New(deps Deps) (*Server, error) {
 		chat:                   deps.Chat,
 		taskLogs:               deps.TaskLogs,
 		authEvents:             deps.AuditEvents,
+		egress:                 deps.Egress,
+		egressEnforced:         deps.EgressEnforced,
 		authzStore:             deps.AuthzStore,
 		authzChecker:           deps.AuthzChecker,
 		userTokens:             deps.UserTokens,
@@ -640,6 +651,7 @@ func New(deps Deps) (*Server, error) {
 	mux.HandleFunc("/api/v1/groups/", s.handleGroup)
 	mux.HandleFunc("/api/v1/me/resources", s.handleMyResources)
 	mux.HandleFunc("/api/v1/audit/auth-events", s.handleAuditAuthEvents)
+	mux.HandleFunc("/api/v1/egress/platform", s.handlePlatformEgress)
 	mux.HandleFunc("/api/v1/chat/sessions", s.handleChatSessions)
 	mux.HandleFunc("/api/v1/chat/sessions/", s.handleChatSession)
 	s.registerChannelRoutes()

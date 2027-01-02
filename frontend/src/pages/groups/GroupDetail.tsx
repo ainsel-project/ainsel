@@ -10,7 +10,13 @@ import {
   type GroupResourceType,
   type GroupRole,
 } from '../../api/groups'
+import { useGroupEgress, useSaveGroupEgress } from '../../api/egress'
 import { useUsers, userDisplayName } from '../../api/users'
+import {
+  EgressListEditor,
+  EgressNotEnforcedNotice,
+  InheritedEgressRule,
+} from '../../components/egress/EgressListEditor'
 import { Button } from '../../primitives/Button'
 import { ConfirmModal } from '../../primitives/ConfirmModal'
 import { Panel } from '../../primitives/Panel'
@@ -82,6 +88,8 @@ export function GroupDetail() {
   const { data, isLoading, error } = useGroup(id)
   const resources = useGroupResources(id)
   const users = useUsers()
+  const egress = useGroupEgress(id)
+  const saveEgress = useSaveGroupEgress(id)
   const addMembers = useAddGroupMembers()
   const removeMember = useRemoveGroupMember()
   const [confirmUserId, setConfirmUserId] = useState<string | null>(null)
@@ -258,6 +266,24 @@ export function GroupDetail() {
                 </Button>
               </div>
             </Panel>
+
+            {egress.data ? (
+              <>
+                <EgressNotEnforcedNotice enforced={egress.data.enforced} />
+                <InheritedEgressRule
+                  title="Egress · Platform"
+                  rule={egress.data.platform}
+                  href="/settings/egress"
+                  linkLabel="Edit in Settings"
+                />
+                <EgressListEditor
+                  title="Egress · This group"
+                  rule={egress.data.group}
+                  hint="Agents in this group can only narrow this list. Changes reach a running task within 30 seconds."
+                  onSave={(body) => saveEgress.mutateAsync(body)}
+                />
+              </>
+            ) : null}
 
             {resources.isLoading ? <p className="label">Loading resources…</p> : null}
             {resources.isError ? (

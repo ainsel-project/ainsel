@@ -5,6 +5,7 @@ export type SectionId =
   | 'runtime'
   | 'tools'
   | 'skills'
+  | 'egress'
   | 'triggers'
   | 'channel'
   | `plugin:${string}`
@@ -26,6 +27,7 @@ const BUILT_IN: SectionItem[] = [
   { group: 'Configure', id: 'runtime', label: 'Runtime & env' },
   { group: 'Configure', id: 'tools', label: 'Tools & MCP' },
   { group: 'Configure', id: 'skills', label: 'Skills' },
+  { group: 'Configure', id: 'egress', label: 'Egress' },
   { group: 'Wiring', id: 'triggers', label: 'Triggers' },
   { group: 'Wiring', id: 'channel', label: 'Channel' },
 ]

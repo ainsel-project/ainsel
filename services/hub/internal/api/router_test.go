@@ -94,6 +94,7 @@ var goldenRoutePatterns = []string{
 	"/api/v1/connectors/",
 	"/api/v1/cron-triggers",
 	"/api/v1/cron-triggers/",
+	"/api/v1/egress/platform",
 	"/api/v1/errors",
 	"/api/v1/events",
 	"/api/v1/events/",
