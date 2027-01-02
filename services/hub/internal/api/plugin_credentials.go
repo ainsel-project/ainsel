@@ -164,9 +164,9 @@ func (p *PluginCredentialChain) handle(w http.ResponseWriter, r *http.Request, n
 	effectivePerms := intersect(claims.Permissions, plugin.Spec.ApprovedPermissions)
 
 	// Compute effective groups. A plugin's background identity acts for the
-	// groups its live spec.groupAccess names, not the ones copied into the
-	// token at mint: otherwise a group added after the mint stays invisible
-	// until the token expires (#440), while a removed one drops out at once.
+	// groups its live spec.groupAccess names. Its token carries none: a copy
+	// made at mint would hide a group added later until the token expires
+	// (#440).
 	// Agent and user credentials keep their claims (an agent its owning
 	// group; groupAccess only governs the plugin's own background identity).
 	effectiveGroups := claims.Groups
@@ -331,15 +331,14 @@ func (s *Server) MintPluginBackgroundCredential(ctx context.Context, pluginID st
 		return "", time.Time{}, err
 	}
 
-	// The groups are recorded in the token for plugins that read their own
-	// claims, but the hub does not trust them: every request re-reads
-	// spec.groupAccess (see PluginCredentialChain.handle).
+	// No groups in the token: every request reads them from the live
+	// spec.groupAccess (see PluginCredentialChain.handle), and a copy here
+	// would only go stale.
 	claims := plugincreds.Claims{
 		PluginID:    pluginID,
 		Kind:        plugincreds.KindPlugin,
 		Sub:         "plugin:" + pluginID,
 		Permissions: plugin.Spec.ApprovedPermissions,
-		Groups:      pluginGroupGrants(plugin.Spec.GroupAccess),
 	}
 
 	return s.pluginCreds.Issue(claims)

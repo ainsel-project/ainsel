@@ -293,8 +293,9 @@ admin has granted the plugin.
 
 Plugin credential tokens are prefixed `ainselp_` and use HS256 JWT signing.
 Each token carries claims for `kind` (user, agent, or plugin), `sub` (the
-caller's subject), `permissions`, and `groups`. Tokens expire in 5 minutes and
-the `exp` claim is always present.
+caller's subject) and `permissions`; an agent token also carries its owning
+group in `groups`. Tokens expire in 5 minutes and the `exp` claim is always
+present.
 
 ### Signed Caller Context
 
@@ -337,9 +338,9 @@ Every request is gated by the intersection of:
 
 For plugin kind, effective groups are re-read from the plugin's current
 `spec.groupAccess` on every request. Each listed group is granted the
-`writer` role; the token establishes the plugin's identity but does not
-limit which of those groups are effective. Admins can therefore add or
-remove group access immediately, even if credentials are already issued.
+`writer` role; the token establishes the plugin's identity and carries no
+groups. Admins can therefore add or remove group access immediately, even if
+credentials are already issued.
 
 Narrowing `spec.approvedPermissions` also revokes permission access
 immediately.

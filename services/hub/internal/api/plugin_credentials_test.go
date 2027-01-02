@@ -786,6 +786,13 @@ func TestPluginCredential_AddedGroupAccessAppliesImmediately(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint: %v", err)
 	}
+	claims, err := s.pluginCreds.Verify(tok)
+	if err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	if len(claims.Groups) != 0 {
+		t.Errorf("token groups = %v, want none: they are read live", claims.Groups)
+	}
 
 	var principalGroups map[string]authz.GroupRole
 	handler := s.PluginCredentialMiddleware(
