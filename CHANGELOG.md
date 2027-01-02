@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.6.0](https://github.com/ainsel-project/ainsel/compare/v0.5.0...v0.6.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **chart:** run the egress proxy, move the allow-list into the hub
+
+### Features
+
+* **agents:** configurable output token limit per agent ([0044a01](https://github.com/ainsel-project/ainsel/commit/0044a016562d70128e58b0ee3cb72515c011a176))
+* **agents:** configurable output token limit per agent ([196504a](https://github.com/ainsel-project/ainsel/commit/196504a635a0d927b22c99d25aea111f417f3fb5))
+* **agents:** give every agent its own hub token ([77fad85](https://github.com/ainsel-project/ainsel/commit/77fad855aa94c4b95c555edf5c79bfa57af6a160))
+* **agents:** give every agent its own hub token ([990a550](https://github.com/ainsel-project/ainsel/commit/990a550622b1d5087565bb46806c63ee5e714a73)), refs [#458](https://github.com/ainsel-project/ainsel/issues/458)
+* **agents:** log agents in to the egress proxy with their token ([b7e5cf0](https://github.com/ainsel-project/ainsel/commit/b7e5cf0a1f90d1c8f128815a1ad49bcb00aee8d4))
+* **chart:** preserve Postgres data and document recovery ([a5218b2](https://github.com/ainsel-project/ainsel/commit/a5218b2ffde6e67385c32d3134b4b6299583d66f))
+* **chart:** run the egress proxy, move the allow-list into the hub ([de3e8a8](https://github.com/ainsel-project/ainsel/commit/de3e8a8548742a10ab55b6802f43f161deaca9b9))
+* **console:** edit egress allow-lists on settings, group and agent pages ([a6f1e97](https://github.com/ainsel-project/ainsel/commit/a6f1e97a69ce2450a891825f78e498d24572ea73))
+* **egress-proxy:** per-agent egress proxy ([fc149b1](https://github.com/ainsel-project/ainsel/commit/fc149b1b4e03f94644367b482b2631a796685eec))
+* **egress:** shared allow-list semantics for hub and proxy ([08225dd](https://github.com/ainsel-project/ainsel/commit/08225dd5742fb9130859c2588160983cf32491d4))
+* **hub:** add event queue retention pruning ([2b7326d](https://github.com/ainsel-project/ainsel/commit/2b7326d6948843cdcb636221809fef73be7e400f))
+* **hub:** add event queue retention pruning ([9eea65a](https://github.com/ainsel-project/ainsel/commit/9eea65a724dfa737ad3c88dd4effa8f843a3e164))
+* **hub:** egress allow-lists per platform, group and agent ([0073e06](https://github.com/ainsel-project/ainsel/commit/0073e068cf5ebf53da012fbb6ae59630acb9091e))
+* **mcp:** get and update tools for the egress allow-lists ([fad5df2](https://github.com/ainsel-project/ainsel/commit/fad5df270d6066384f37ed09a75a3e5849c17ea2))
+* **mcp:** tool group administration and skill assignments ([5d29403](https://github.com/ainsel-project/ainsel/commit/5d294033024570bb805eb0add4ff34b79497c834))
+* **mcp:** tool group administration and skill assignments ([8380da2](https://github.com/ainsel-project/ainsel/commit/8380da2fa34974fa54c477a95446d7c0104c53ac)), refs [#359](https://github.com/ainsel-project/ainsel/issues/359)
+* **release:** sign images and add supply-chain scans ([a56f850](https://github.com/ainsel-project/ainsel/commit/a56f850000d02b4017289dc6fda909005ff8fe59))
+* sign release images and add supply-chain scans ([5fe131e](https://github.com/ainsel-project/ainsel/commit/5fe131e8af0b7a519b8c3fa780a7ff073d2b3443))
+
+
+### Bug Fixes
+
+* **chart:** preserve postgres PVC on upgrade and uninstall ([c9c4e2d](https://github.com/ainsel-project/ainsel/commit/c9c4e2d57d9e78b4449661bb7459dc9f3f31fcd3))
+* **chart:** quote internal validation Secret refs ([dda4cbb](https://github.com/ainsel-project/ainsel/commit/dda4cbbfea8e38d991e0be5304f5322314aa9f68))
+* **chart:** use Secret for internal validation credential ([f79c1c4](https://github.com/ainsel-project/ainsel/commit/f79c1c4320df215d36dfc3c48118dd0cc417d394))
+* **chart:** use Secret for internal validation credential ([5ef5f0d](https://github.com/ainsel-project/ainsel/commit/5ef5f0d5c380fb4c2d6d28fe11a00bc5e0339ef7))
+* **chat:** give chat tasks their reply tools and fail runs that never reply ([5a5e016](https://github.com/ainsel-project/ainsel/commit/5a5e016184559f6f77674c83d43f0c4d4db293c4))
+* **chat:** give chat tasks their reply tools and fail runs that never reply ([5a1940f](https://github.com/ainsel-project/ainsel/commit/5a1940f6fc67175f53062e5f3a13292d9b8df278)), refs [#441](https://github.com/ainsel-project/ainsel/issues/441)
+* **console:** theme the dropdowns - no raw &lt;select&gt;, per-theme color-scheme ([fc93f10](https://github.com/ainsel-project/ainsel/commit/fc93f106472a42146770f064f5fa3e0063c84f2b))
+* **console:** theme the dropdowns - no raw &lt;select&gt;, per-theme color-scheme ([0342766](https://github.com/ainsel-project/ainsel/commit/0342766ddf6cd7b910373b678ba5196a02d23b57)), refs [#442](https://github.com/ainsel-project/ainsel/issues/442)
+* **egress:** never clear an allow-list by accident; give the proxy a numeric user ([5b41c6c](https://github.com/ainsel-project/ainsel/commit/5b41c6c43fdf223dcc451cbc2b85461f9be1d0b8))
+* **hub:** remove GET /api/v1/me, which trusted Remote-User headers ([cd3a708](https://github.com/ainsel-project/ainsel/commit/cd3a70822f807e99d8f42b14ee1339cf61ca7033))
+* **hub:** remove GET /api/v1/me, which trusted Remote-User headers ([cf11c45](https://github.com/ainsel-project/ainsel/commit/cf11c458c43cb5155e83a9bac88aed5fbc3d6b75)), refs [#457](https://github.com/ainsel-project/ainsel/issues/457)
+* **hub:** satisfy staticcheck in retention pruning ([384fb0d](https://github.com/ainsel-project/ainsel/commit/384fb0d1be8a5672cd5cd89fd58488d73a0f4158))
+* **hub:** store a list without presets, pin migration 0040; fix the proxy workflows' own paths ([7a67102](https://github.com/ainsel-project/ainsel/commit/7a671026ab9b446b6243b18cbc3c1b481e8d5ce4))
+* **runner:** nack runs that end with their work undone ([309fc72](https://github.com/ainsel-project/ainsel/commit/309fc72d2bfaa621a4806ff1e971e62ca1d7f1b7))
+* **runner:** nack runs that end with their work undone ([1d5ac22](https://github.com/ainsel-project/ainsel/commit/1d5ac22239b78e1fd6c9bbf98b2d416164fd7637))
+* **webhook-receiver:** dedupe redelivered webhooks on the delivery id ([94dce77](https://github.com/ainsel-project/ainsel/commit/94dce77e0557bc278244175cf2eaf617e30330fb))
+* **webhook-receiver:** dedupe redelivered webhooks on the delivery id ([46955af](https://github.com/ainsel-project/ainsel/commit/46955af645325372d5b9daaad7995897606f49c7)), refs [#452](https://github.com/ainsel-project/ainsel/issues/452)
+* **webhook-receiver:** hash the delivery id so distinct deliveries stay distinct ([381e98c](https://github.com/ainsel-project/ainsel/commit/381e98ce830675d343bda0379067cf90f990316e)), refs [#452](https://github.com/ainsel-project/ainsel/issues/452)
+
 ## [0.5.0](https://github.com/ainsel-project/ainsel/compare/v0.4.0...v0.5.0) (2026-12-30)
 
 
