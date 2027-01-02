@@ -335,12 +335,14 @@ Every request is gated by the intersection of:
 - The credential's token permissions
 - The plugin's current `spec.approvedPermissions`
 
-Similarly, for plugin kind:
-- The token's group grants
-- The plugin's current `spec.groupAccess`
+For plugin kind, effective groups are re-read from the plugin's current
+`spec.groupAccess` on every request. Each listed group is granted the
+`writer` role; the token establishes the plugin's identity but does not
+limit which of those groups are effective. Admins can therefore add or
+remove group access immediately, even if credentials are already issued.
 
-This means admins can immediately revoke access by narrowing approvals or
-removing groups, even if credentials are already issued.
+Narrowing `spec.approvedPermissions` also revokes permission access
+immediately.
 
 ### Route Access
 
