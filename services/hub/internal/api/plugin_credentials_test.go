@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -758,5 +759,90 @@ func TestStatusCaptureWriter_PassesThroughFlushAndUnwrap(t *testing.T) {
 	}
 	if w.Unwrap() != rec {
 		t.Error("Unwrap does not return the wrapped writer")
+	}
+}
+
+// TestPluginCredential_AddedGroupAccessAppliesImmediately pins #440: a group
+// granted after a background credential was minted is visible to the same
+// token at once — in GET /api/v1/plugin-context and in the authz principal —
+// just as a revoked one drops out at once.
+func TestPluginCredential_AddedGroupAccessAppliesImmediately(t *testing.T) {
+	s, _, _, _ := pluginCredentialTestServer(t)
+	ctx := context.Background()
+	setGroupAccess := func(groups ...string) {
+		t.Helper()
+		var p connectorv1alpha1.Plugin
+		if err := s.client.Get(ctx, types.NamespacedName{Name: "mem0", Namespace: s.ns}, &p); err != nil {
+			t.Fatalf("get plugin: %v", err)
+		}
+		p.Spec.GroupAccess = groups
+		if err := s.client.Update(ctx, &p); err != nil {
+			t.Fatalf("update plugin: %v", err)
+		}
+	}
+	setGroupAccess("g1")
+
+	tok, _, err := s.MintPluginBackgroundCredential(ctx, "mem0")
+	if err != nil {
+		t.Fatalf("mint: %v", err)
+	}
+	claims, err := s.pluginCreds.Verify(tok)
+	if err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	if len(claims.Groups) != 0 {
+		t.Errorf("token groups = %v, want none: they are read live", claims.Groups)
+	}
+
+	var principalGroups map[string]authz.GroupRole
+	handler := s.PluginCredentialMiddleware(
+		authz.NewDisabledGuard(s.authzStore),
+		func(next http.Handler) http.Handler { return next },
+	)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		principalGroups = nil
+		if p, ok := authz.PrincipalFrom(r.Context()); ok {
+			principalGroups = p.Groups
+		}
+		s.handlePluginContext(w, r)
+	}))
+	contextGroups := func() []string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/plugin-context", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("plugin-context = %d: %s", rec.Code, rec.Body.String())
+		}
+		var body pluginContextResponse
+		if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		var ids []string
+		for _, g := range body.Groups {
+			ids = append(ids, g.ID)
+		}
+		sort.Strings(ids)
+		return ids
+	}
+
+	if got := contextGroups(); strings.Join(got, ",") != "g1" {
+		t.Fatalf("before grant: groups = %v, want [g1]", got)
+	}
+
+	setGroupAccess("g1", "g2")
+	if got := contextGroups(); strings.Join(got, ",") != "g1,g2" {
+		t.Fatalf("after grant, same token: groups = %v, want [g1 g2]", got)
+	}
+	if principalGroups["g2"] != authz.RoleWriter {
+		t.Fatalf("after grant, same token: principal groups = %v, want g2 writer", principalGroups)
+	}
+
+	setGroupAccess("g2")
+	if got := contextGroups(); strings.Join(got, ",") != "g2" {
+		t.Fatalf("after revoke, same token: groups = %v, want [g2]", got)
+	}
+	if _, ok := principalGroups["g1"]; ok {
+		t.Fatalf("after revoke, same token: principal still has g1: %v", principalGroups)
 	}
 }
